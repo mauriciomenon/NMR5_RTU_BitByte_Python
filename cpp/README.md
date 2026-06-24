@@ -157,6 +157,8 @@ Os temas disponiveis ficam no menu `Tema` da propria janela:
 
 - `Escuro`
 - `Claro`
+- `Cinza`
+- `Azul`
 - `Gruvbox`
 - `Dracula`
 

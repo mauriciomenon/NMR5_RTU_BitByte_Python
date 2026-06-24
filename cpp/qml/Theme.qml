@@ -34,28 +34,78 @@ QtObject {
     })
 
     readonly property var light: ({
-        window: "#e8eaed",
-        text: "#202124",
-        labelText: "#2f3438",
-        mutedText: "#5f6972",
-        resultText: "#202124",
-        summaryText: "#334155",
+        window: "#f3f5f7",
+        text: "#1f2933",
+        labelText: "#26323f",
+        mutedText: "#5b6673",
+        resultText: "#1f2933",
+        summaryText: "#2f3b47",
         warning: "#b45309",
-        inputBg: "#f8fafc",
-        inputBorder: "#4b5563",
-        readOnlyBg: "#eef2f7",
-        readOnlyBorder: "#9aa3ab",
-        sectionBg: "#dfe3e8",
-        labelBg: "#cfd6dd",
-        tableBg: "#f8fafc",
-        tableBorder: "#9aa3ab",
-        tableHeaderBg: "#d3d9df",
-        tableHeaderBorder: "#8b949e",
-        rowEven: "#f8fafc",
-        rowOdd: "#edf2f7",
-        scrollbar: "#7b8794",
-        buttonBg: "#d3d9df",
+        inputBg: "#ffffff",
+        inputBorder: "#64748b",
+        readOnlyBg: "#eef2f6",
+        readOnlyBorder: "#a7b0ba",
+        sectionBg: "#e4e8ed",
+        labelBg: "#d8dee6",
+        tableBg: "#ffffff",
+        tableBorder: "#a7b0ba",
+        tableHeaderBg: "#dce3ea",
+        tableHeaderBorder: "#8792a0",
+        rowEven: "#ffffff",
+        rowOdd: "#f0f4f8",
+        scrollbar: "#697586",
+        buttonBg: "#dce3ea",
         accent: "#2563eb"
+    })
+
+    readonly property var gray: ({
+        window: "#d8dde2",
+        text: "#20252b",
+        labelText: "#252b32",
+        mutedText: "#59636e",
+        resultText: "#20252b",
+        summaryText: "#303942",
+        warning: "#9a4f00",
+        inputBg: "#f1f3f5",
+        inputBorder: "#66727e",
+        readOnlyBg: "#e7ebef",
+        readOnlyBorder: "#9aa4ae",
+        sectionBg: "#cbd2d9",
+        labelBg: "#bcc5ce",
+        tableBg: "#f1f3f5",
+        tableBorder: "#98a3ad",
+        tableHeaderBg: "#c2cad3",
+        tableHeaderBorder: "#828d98",
+        rowEven: "#f1f3f5",
+        rowOdd: "#e6ebf0",
+        scrollbar: "#6f7b86",
+        buttonBg: "#c2cad3",
+        accent: "#4b6f8f"
+    })
+
+    readonly property var blue: ({
+        window: "#dcecff",
+        text: "#102033",
+        labelText: "#102a43",
+        mutedText: "#526b85",
+        resultText: "#102033",
+        summaryText: "#19344f",
+        warning: "#a65300",
+        inputBg: "#f7fbff",
+        inputBorder: "#4b6f93",
+        readOnlyBg: "#e8f3ff",
+        readOnlyBorder: "#8aa8c7",
+        sectionBg: "#c8def5",
+        labelBg: "#b7d2ec",
+        tableBg: "#f7fbff",
+        tableBorder: "#87a6c7",
+        tableHeaderBg: "#b9d5f0",
+        tableHeaderBorder: "#6e91b5",
+        rowEven: "#f7fbff",
+        rowOdd: "#eaf4ff",
+        scrollbar: "#5f82a6",
+        buttonBg: "#b9d5f0",
+        accent: "#1d64b7"
     })
 
     readonly property var gruvbox: ({
@@ -111,6 +161,16 @@ QtObject {
     function setTheme(name) {
         if (name === "light") {
             colors = light
+            currentName = name
+            return
+        }
+        if (name === "gray") {
+            colors = gray
+            currentName = name
+            return
+        }
+        if (name === "blue") {
+            colors = blue
             currentName = name
             return
         }

@@ -49,6 +49,18 @@ ApplicationWindow {
                 onTriggered: Theme.setTheme("light")
             }
             Action {
+                text: "Cinza"
+                checkable: true
+                checked: Theme.currentName === "gray"
+                onTriggered: Theme.setTheme("gray")
+            }
+            Action {
+                text: "Azul"
+                checkable: true
+                checked: Theme.currentName === "blue"
+                onTriggered: Theme.setTheme("blue")
+            }
+            Action {
                 text: "Gruvbox"
                 checkable: true
                 checked: Theme.currentName === "gruvbox"

@@ -90,11 +90,19 @@ ColumnLayout {
                         border.color: Theme.colors.tableHeaderBorder
 
                         Text {
-                            anchors.centerIn: parent
+                            anchors.fill: parent
+                            anchors.leftMargin: 4
+                            anchors.rightMargin: 4
                             text: headers[index]
                             color: Theme.colors.text
                             font.pixelSize: 10
+                            minimumPixelSize: 8
+                            fontSizeMode: Text.HorizontalFit
                             font.bold: true
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideNone
+                            clip: true
                         }
                     }
                 }
@@ -149,7 +157,10 @@ ColumnLayout {
                                     : ""
                                 color: Theme.colors.text
                                 font.pixelSize: 12
-                                elide: Text.ElideRight
+                                minimumPixelSize: 9
+                                fontSizeMode: Text.HorizontalFit
+                                elide: Text.ElideNone
+                                clip: true
                             }
                         }
                     }
