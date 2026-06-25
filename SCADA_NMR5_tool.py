@@ -34,8 +34,8 @@ from PyQt6.QtWidgets import (
 )
 
 
-ANALOG_LABEL_WIDTH = 86
-ANALOG_CONTROL_WIDTH = 84
+ANALOG_LABEL_WIDTH = 108
+ANALOG_CONTROL_WIDTH = 96
 ANALOG_ROW_HEIGHT = 30
 SEARCH_ROW_HEIGHT = 34
 SUBTITLE_ROW_HEIGHT = 28
@@ -77,6 +77,7 @@ QGroupBox { border-color: #c5ccd5; background: #f8fafc; }
 QGroupBox#sostatPanel { background: #f2f4f8; }
 QGroupBox#calcSection { background: #ffffff; }
 QLabel { color: #1f2a32; }
+QLabel#analogInlineLabel, QLabel#analogResultLabel { background: #eef2f6; color: #1f2a32; }
 QLabel#analogPrimaryValue, QLabel#analogPrimaryIntValue, QLabel#analogOutputValue { background: #ffffff; border-color: #c5ccd5; color: #1f2a32; }
 QLineEdit { background: #ffffff; color: #1f2a32; border-color: #9ca6b2; }
 QLineEdit#analogInputNarrow, QLineEdit#analogInputWide, QComboBox#analogInputMode { border-color: #9ca6b2; }
@@ -88,7 +89,9 @@ QHeaderView::section { background: #e5eaf2; color: #1f2a32; border-color: #c9d1d
     "gray": """
 QMainWindow, QWidget { background: #d8dce0; color: #242c33; }
 QGroupBox { border-color: #8f969f; background: #ebeef1; }
+QGroupBox#sostatPanel { background: #d8dce0; }
 QLabel { color: #20252b; }
+QLabel#analogInlineLabel, QLabel#analogResultLabel { background: #d6dbe0; color: #20252b; }
 QGroupBox#calcSection { background: #f4f5f7; border-color: #a0a7b0; }
 QLineEdit { background: #ffffff; color: #20252b; border-color: #8f969f; }
 QPushButton { background: #f0f2f5; border-color: #8f969f; }
@@ -99,9 +102,13 @@ QHeaderView::section { background: #d2d8de; color: #20252b; border-color: #a0a7b
     "blue": """
 QMainWindow, QWidget { background: #12324f; color: #ecf4ff; }
 QGroupBox { border-color: #4d7190; background: #194b75; }
+QGroupBox#sostatPanel { background: #12324f; }
 QLabel { color: #ecf4ff; }
+QLabel#analogInlineLabel, QLabel#analogResultLabel { background: #0f344f; color: #ecf4ff; }
+QLabel#analogPrimaryValue, QLabel#analogPrimaryIntValue, QLabel#analogOutputValue { background: #0f344f; border-color: #5e89aa; color: #ecf4ff; }
 QGroupBox#calcSection { background: #1e5a87; border-color: #3f6688; }
 QLineEdit { background: #163f5f; color: #ecf4ff; border-color: #3f6688; }
+QLineEdit#analogInputNarrow, QLineEdit#analogInputWide, QComboBox#analogInputMode { border-color: #86aeca; }
 QPushButton { background: #2f6891; border-color: #4e7ca4; }
 QPushButton:hover { background: #3e84ad; }
 QTableWidget { background: #163f5f; alternate-background-color: #194b75; gridline-color: #3f6688; selection-background-color: #2f6891; selection-color: #ecf4ff; }
@@ -450,8 +457,8 @@ class App(QMainWindow):
         layout.setSpacing(8)
 
         controls_panel = QWidget()
-        controls_panel.setMinimumWidth(390)
-        controls_panel.setMaximumWidth(410)
+        controls_panel.setMinimumWidth(430)
+        controls_panel.setMaximumWidth(450)
         controls_layout = QVBoxLayout(controls_panel)
         controls_layout.setContentsMargins(0, 0, 0, 0)
         controls_layout.setSpacing(5)
@@ -484,7 +491,7 @@ class App(QMainWindow):
         tables_layout.addLayout(tables_body_layout)
         layout.addWidget(tables_panel, 1)
 
-        self.resize(1220, 680)
+        self.resize(1440, 680)
 
     def _setup_menus(self):
         menu_bar = cast(QMenuBar, self.menuBar())
@@ -562,9 +569,9 @@ class App(QMainWindow):
             self.table.setColumnWidth(2, 34)
             self.table.setColumnWidth(3, 28)
             self.table.setColumnWidth(4, 114)
-            self.table.setColumnWidth(5, 46)
-            self.table.setColumnWidth(6, 52)
-            self.table.setColumnWidth(7, 44)
+            self.table.setColumnWidth(5, 56)
+            self.table.setColumnWidth(6, 62)
+            self.table.setColumnWidth(7, 54)
         layout.addWidget(panel, 3)
 
     def setupSecondTable(self, layout):
@@ -596,10 +603,10 @@ class App(QMainWindow):
             header.setStretchLastSection(False)
             self.second_table.setColumnWidth(0, 68)
             self.second_table.setColumnWidth(1, 60)
-            self.second_table.setColumnWidth(2, 30)
-            self.second_table.setColumnWidth(3, 34)
-            self.second_table.setColumnWidth(4, 14)
-            self.second_table.setColumnWidth(5, 70)
+            self.second_table.setColumnWidth(2, 36)
+            self.second_table.setColumnWidth(3, 42)
+            self.second_table.setColumnWidth(4, 48)
+            self.second_table.setColumnWidth(5, 76)
         layout.addWidget(panel, 2)
 
     def createButton(self, text, function, layout, compact=False):
