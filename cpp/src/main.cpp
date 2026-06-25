@@ -5,59 +5,20 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
-#include <QProcess>
+#include <QtGlobal>
 
 namespace
 {
 
-QString readVersionFromCommand(const QString& program, const QStringList& args, const QString& fallback)
+QString cppStandardLabel()
 {
-    QProcess process;
-    process.start(program, args);
-    if (!process.waitForFinished(1200)) {
-        process.kill();
-        return fallback;
-    }
-    if (process.exitCode() != 0) {
-        return fallback;
-    }
-
-    QString output = QString::fromLocal8Bit(process.readAllStandardOutput()).trimmed();
-    if (output.isEmpty()) {
-        output = QString::fromLocal8Bit(process.readAllStandardError()).trimmed();
-    }
-    if (output.isEmpty()) {
-        return fallback;
-    }
-    return output;
-}
-
-QString normalizePythonVersion(const QString& output)
-{
-    if (output.startsWith("Python ")) {
-        return output.mid(7);
-    }
-    return output;
-}
-
-QString detectPyQtVersion()
-{
-    const QString fallback = QStringLiteral("Nao encontrado");
-    QString version = readVersionFromCommand(QStringLiteral("python3"),
-                                            QStringList{
-                                                QStringLiteral("-c"),
-                                                QStringLiteral("from PyQt6.QtCore import PYQT_VERSION_STR; print(PYQT_VERSION_STR)")
-                                            },
-                                            fallback);
-    if (version != fallback) {
-        return version;
-    }
-    return readVersionFromCommand(QStringLiteral("python"),
-                                 QStringList{
-                                     QStringLiteral("-c"),
-                                     QStringLiteral("from PyQt6.QtCore import PYQT_VERSION_STR; print(PYQT_VERSION_STR)")
-                                 },
-                                 fallback);
+#if __cplusplus >= 202002L
+    return QStringLiteral("C++20");
+#elif __cplusplus >= 201703L
+    return QStringLiteral("C++17");
+#else
+    return QStringLiteral("C++");
+#endif
 }
 
 } // namespace
@@ -71,19 +32,6 @@ int main(int argc, char* argv[])
     QGuiApplication::setApplicationVersion(QStringLiteral("0.1.0"));
     QQuickStyle::setStyle(QStringLiteral("Fusion"));
 
-    const QString uvVersion = readVersionFromCommand(QStringLiteral("uv"),
-                                                   {QStringLiteral("--version")},
-                                                   QStringLiteral("Nao encontrado"));
-    const QString pythonVersion = normalizePythonVersion(
-        readVersionFromCommand(QStringLiteral("python3"),
-                               {QStringLiteral("--version")},
-                               readVersionFromCommand(QStringLiteral("python"),
-                                                     {QStringLiteral("--version")},
-                                                     QStringLiteral("Nao encontrado"))
-        )
-    );
-    const QString pyqtVersion = detectPyQtVersion();
-
     AppBackend backend;
     TableProvider tables;
     QQmlApplicationEngine engine;
@@ -92,9 +40,8 @@ int main(int argc, char* argv[])
     context->setContextProperty(QStringLiteral("tables"), &tables);
     context->setContextProperty(QStringLiteral("aboutAuthor"), QStringLiteral("Menon"));
     context->setContextProperty(QStringLiteral("aboutAppVersion"), QGuiApplication::applicationVersion());
-    context->setContextProperty(QStringLiteral("aboutToolUvVersion"), uvVersion);
-    context->setContextProperty(QStringLiteral("aboutPythonVersion"), pythonVersion);
-    context->setContextProperty(QStringLiteral("aboutPyQtVersion"), pyqtVersion);
+    context->setContextProperty(QStringLiteral("aboutQtVersion"), QStringLiteral(QT_VERSION_STR));
+    context->setContextProperty(QStringLiteral("aboutCppStandard"), cppStandardLabel());
     engine.loadFromModule(QStringLiteral("NMR5"), QStringLiteral("Main"));
 
     if (engine.rootObjects().isEmpty()) {

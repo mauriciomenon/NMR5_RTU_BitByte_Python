@@ -67,19 +67,13 @@ ApplicationWindow {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "UV: " + aboutToolUvVersion
+                    text: "Qt: " + aboutQtVersion
                     color: Theme.colors.text
                     wrapMode: Text.Wrap
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "Python: " + aboutPythonVersion
-                    color: Theme.colors.text
-                    wrapMode: Text.Wrap
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: "PyQt6: " + aboutPyQtVersion
+                    text: "C++: " + aboutCppStandard
                     color: Theme.colors.text
                     wrapMode: Text.Wrap
                 }
