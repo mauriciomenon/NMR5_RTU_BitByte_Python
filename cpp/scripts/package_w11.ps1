@@ -14,7 +14,7 @@ $ErrorActionPreference = "Stop"
 $InstallParent = Split-Path $InstallDir -Parent
 $StageRoot = Join-Path $InstallParent ".stage"
 $StageInstallDir = Join-Path $StageRoot "package-$PID\nmr5_qml"
-$StageZipPath = Join-Path $StageRoot "package-$PID\nmr5-qml-$Version-windows-with-qt.zip"
+$StageZipPath = Join-Path $StageRoot "package-$PID\nmr5-qml-$Version-w11-with-qt.zip"
 
 try {
     if (Test-Path $StageInstallDir) {
@@ -24,24 +24,22 @@ try {
 
     cmake --install $BuildDir --prefix $StageInstallDir
 
-    $exePath = Join-Path $StageInstallDir "bin\nmr5_qml.exe"
-    if (-not (Test-Path $exePath)) {
-        throw "Executable not found: $exePath"
+    $ExePath = Join-Path $StageInstallDir "bin\nmr5_qml.exe"
+    if (-not (Test-Path $ExePath)) {
+        throw "Executable not found: $ExePath"
     }
 
-    $windeployqt = $env:WINDEPLOYQT
-    if (-not $windeployqt) {
-        $command = Get-Command windeployqt.exe -ErrorAction SilentlyContinue
-        if ($command) {
-            $windeployqt = $command.Source
+    $WinDeployQt = $env:WINDEPLOYQT
+    if (-not $WinDeployQt) {
+        $Command = Get-Command windeployqt.exe -ErrorAction SilentlyContinue
+        if ($Command) {
+            $WinDeployQt = $Command.Source
         }
     }
-    if (-not $windeployqt -or -not (Test-Path $windeployqt)) {
-        throw "windeployqt.exe not found. Install Qt tools or set WINDEPLOYQT."
+    if ($WinDeployQt -and (Test-Path $WinDeployQt)) {
+        $QmlDir = Join-Path $PSScriptRoot "..\qml"
+        & $WinDeployQt --qmldir $QmlDir $ExePath
     }
-
-    $qmlDir = Join-Path $PSScriptRoot "..\qml"
-    & $windeployqt --qmldir $qmlDir $exePath
 
     if (Test-Path $StageZipPath) {
         Remove-Item -Force $StageZipPath
@@ -49,17 +47,18 @@ try {
     New-Item -ItemType Directory -Force -Path (Split-Path $StageZipPath -Parent) | Out-Null
     Compress-Archive -Path (Join-Path $StageInstallDir "*") -DestinationPath $StageZipPath
 
-    $zipPath = Join-Path $InstallParent "nmr5-qml-$Version-windows-with-qt.zip"
+    $ZipPath = Join-Path $InstallParent "nmr5-qml-$Version-w11-with-qt.zip"
     if (Test-Path $InstallDir) {
         Remove-Item -Recurse -Force $InstallDir
     }
-    if (Test-Path $zipPath) {
-        Remove-Item -Force $zipPath
+    if (Test-Path $ZipPath) {
+        Remove-Item -Force $ZipPath
     }
     Move-Item -Force $StageInstallDir $InstallDir
-    Move-Item -Force $StageZipPath $zipPath
+    Move-Item -Force $StageZipPath $ZipPath
+    Copy-Item -Force (Join-Path $InstallDir "bin\nmr5_qml.exe") (Join-Path $InstallParent "nmr5_qml.exe")
 
-    Write-Output "Created $zipPath"
+    Write-Output "Created $ZipPath"
 } finally {
     if (Test-Path $StageRoot) {
         Remove-Item -Recurse -Force $StageRoot

@@ -13,6 +13,23 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
+string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" NMR5_SYSTEM_PROCESSOR)
+if(NMR5_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64)$")
+    set(NMR5_DIST_ARCH "arm64")
+elseif(NMR5_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64)$")
+    set(NMR5_DIST_ARCH "amd64")
+else()
+    set(NMR5_DIST_ARCH "${NMR5_SYSTEM_PROCESSOR}")
+endif()
+
+if(APPLE)
+    set(NMR5_DIST_OS "macos")
+elseif(WIN32)
+    set(NMR5_DIST_OS "w11")
+else()
+    set(NMR5_DIST_OS "linux")
+endif()
+
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
 
 if(Qt6_VERSION VERSION_GREATER_EQUAL "6.8.0")
@@ -130,10 +147,14 @@ set(CPACK_PACKAGE_VENDOR "NMR5")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "NMR5 Qt/QML interface slice")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
 set(NMR5_DIST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dist")
-set(NMR5_PACKAGE_PURE_DIR "${NMR5_DIST_DIR}/package-pure")
-set(NMR5_PACKAGE_PURE_STAGE_DIR "${NMR5_DIST_DIR}/package-pure.stage")
+set(NMR5_PLATFORM_DIST_DIR "${NMR5_DIST_DIR}/${NMR5_DIST_OS}/${NMR5_DIST_ARCH}")
+set(NMR5_PACKAGE_PURE_DIR "${NMR5_PLATFORM_DIST_DIR}/pure")
+set(NMR5_PACKAGE_PURE_STAGE_DIR "${NMR5_PLATFORM_DIST_DIR}/pure.stage")
 set(CPACK_PACKAGE_DIRECTORY "${NMR5_PACKAGE_PURE_DIR}")
 set(CPACK_GENERATOR "TGZ;ZIP")
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Menon")
+set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
+set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS OFF)
 
 include(CPack)
 
@@ -150,12 +171,12 @@ add_custom_target(package_pure
 
 if(APPLE)
     add_custom_target(package_with_qt
-        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_macos_qt.sh"
+        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_macos.sh"
             "$<TARGET_FILE:nmr5_qml>"
-            "${NMR5_DIST_DIR}/macos-with-qt"
+            "${NMR5_PLATFORM_DIST_DIR}"
             "${PROJECT_VERSION}"
         COMMAND ${CMAKE_COMMAND} -E rm -f
-            "${NMR5_DIST_DIR}/macos-with-qt/.DS_Store"
+            "${NMR5_PLATFORM_DIST_DIR}/.DS_Store"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         DEPENDS nmr5_qml
         COMMENT "Generating macOS package with bundled Qt runtime"
@@ -163,9 +184,9 @@ if(APPLE)
 elseif(WIN32)
     add_custom_target(package_with_qt
         COMMAND powershell -ExecutionPolicy Bypass -File
-            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_windows_qt.ps1"
+            "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_w11.ps1"
             -BuildDir "${CMAKE_BINARY_DIR}"
-            -InstallDir "${NMR5_DIST_DIR}/windows-with-qt/nmr5_qml"
+            -InstallDir "${NMR5_PLATFORM_DIST_DIR}/nmr5_qml"
             -Version "${PROJECT_VERSION}"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         DEPENDS nmr5_qml
@@ -173,9 +194,9 @@ elseif(WIN32)
     )
 elseif(UNIX)
     add_custom_target(package_with_qt
-        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_linux_qt.sh"
+        COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_debian.sh"
             "$<TARGET_FILE:nmr5_qml>"
-            "${NMR5_DIST_DIR}/linux-with-qt"
+            "${NMR5_PLATFORM_DIST_DIR}"
             "${PROJECT_VERSION}"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         DEPENDS nmr5_qml

@@ -100,37 +100,40 @@ cmake --build build
 ./build/nmr5_qml
 ```
 
-### Build limpo (recomendado para diagnostico de build)
+### Build limpo e distribuivel
 
 ```bash
 cd cpp
-./build_clean.sh
+./build_macos.sh
 ```
 
-O script `cpp/build_clean.sh` remove os artefatos temporarios e a pasta de
-build (`build/`) e reconstrui da pasta correta local.
-Use opcionalmente `./build_clean.sh /caminho/alternativo` para trocar a pasta de
-build destino.
+O script de build publica somente depois de build, teste e empacotamento
+concluidos. A pasta `build/` e removida no fim do processo; os produtos finais
+ficam em `dist/<os>/<arch>/`.
 
 Debian:
 
 ```bash
 cd cpp
-./build_clean_linux.sh
+./build_debian.sh
 ```
 
-O script `cpp/build_clean_linux.sh` executa o mesmo fluxo de clean+configure+build
-com foco em ambiente Debian e usa o generator `Ninja` por padrao.
+Arch/Artix:
+
+```bash
+cd cpp
+./build_arch.sh
+```
 
 Windows 11 (PowerShell):
 
 ```powershell
 cd cpp
-powershell -NoProfile -ExecutionPolicy Bypass -File .\build_clean.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build_w11.ps1
 ```
 
-O script `cpp/build_clean.ps1` executa a mesma limpeza padronizada para build em
-PowerShell e funciona com `cmake` ou `qt-cmake` quando disponiveis.
+Para build+run, use `build_run_macos.sh`, `build_run_debian.sh`,
+`build_run_arch.sh` ou `build_run_w11.ps1`.
 
 ### Debian e Artix
 
@@ -172,7 +175,7 @@ Verificar o log de inicializacao QML por erros comuns:
 
 ```bash
 cd cpp
-./check_runtime_log.sh
+./check_runtime_log_macos.sh
 ```
 
 Capturar uma imagem macOS para revisao visual antes de alterar layout:
@@ -207,71 +210,16 @@ ctest --test-dir build --output-on-failure
 
 ## Gerar distribuivel
 
-### Pacote local leve
+Os scripts de build sao o caminho canonico. Eles usam staging e so substituem a
+pasta final depois de sucesso:
 
-O target `package_pure` gera `.tar.gz` e `.zip` em `cpp/dist/package-pure/`:
-
-```bash
-cd cpp
-cmake --build build --target package_pure
-```
-
-Exemplos de saida:
-
-- `cpp/dist/package-pure/nmr5-qml-0.1.0-Darwin.tar.gz`
-- `cpp/dist/package-pure/nmr5-qml-0.1.0-Darwin.zip`
-- `cpp/dist/package-pure/nmr5-qml-0.1.0-Linux.tar.gz`
-- `cpp/dist/package-pure/nmr5-qml-0.1.0-Linux.zip`
-- `cpp/dist/package-pure/nmr5-qml-0.1.0-win64.zip`
-
-Este pacote e um artefato local leve. Ele pressupoe que Qt ja existe no ambiente
-onde o executavel sera rodado.
-
-### Windows portavel com DLLs Qt
-
-Para uma pasta distribuivel no Windows, use o target com Qt:
-
-```powershell
-cd C:\path\Hitachi_NMR5_bibyte_java2qt6_port\cpp
-cmake --build build --target package_with_qt
-```
-
-O target roda `scripts\package_windows_qt.ps1`, instala o executavel em uma pasta
-temporaria do build, executa `windeployqt` e gera um ZIP com as DLLs Qt.
-
-### macOS portavel
-
-Para gerar `.app` com Qt embutido:
-
-```bash
-cd cpp
-cmake --build build --target package_with_qt
-```
-
-O target roda `scripts/package_macos_qt.sh`, cria um bundle `.app`, executa
-`macdeployqt` e gera `nmr5-qml-<versao>-macos-with-qt.zip` e
-`nmr5-qml-<versao>-macos-with-qt.dmg` em `cpp/dist/macos-with-qt/`.
-
-Observacao: o zip e gerado sempre. O dmg e criado quando `hdiutil` esta
-disponivel; em ambiente sem suporte, o target finaliza sem erro e mantem o zip.
-
-### Debian e Artix
-
-Para Linux, `package_pure` e o caminho recomendado em ambiente controlado com Qt
-instalado via gerenciador do sistema. O target `package_with_qt` usa
-`linuxdeployqt` quando essa ferramenta estiver disponivel:
-
-```bash
-cd cpp
-cmake --build build --target package_with_qt
-```
-
-Gerar ambos quando a ferramenta de deploy da plataforma estiver instalada:
-
-```bash
-cd cpp
-cmake --build build --target package_all
-```
+- macOS: `dist/macos/<amd64|arm64>/` com executavel, `.app`, `.zip` e `.dmg`
+  quando `hdiutil` esta disponivel.
+- Debian: `dist/debian/<amd64|arm64>/` com executavel, `.zip` e `.deb`.
+- Arch/Artix: `dist/arch/<amd64|arm64>/` com executavel, `.zip` e
+  `.pkg.tar.zst`.
+- Windows 11: `dist/w11/<amd64|arm64>/` com `.exe` e `.zip`; instalador ainda
+  nao e gerado neste slice.
 
 ## Conteudo
 
@@ -283,11 +231,12 @@ cmake --build build --target package_all
 - `qml/Main.qml`: interface QML com paineis de calculadora e tabelas.
 - `qml/Theme.qml`: tokens de cor e selecao interna dos temas da interface.
 - `CMakeLists.txt`: projeto Qt 6 com QML module.
-- `check_runtime_log.sh`: smoke test local para erros comuns de runtime QML.
+- `check_runtime_log_macos.sh`: smoke test local para erros comuns de runtime QML.
 - `check_visual_smoke_macos.sh`: captura visual macOS para revisao manual da janela atual.
-- `scripts/package_macos_qt.sh`: gera `.app` macOS com Qt embutido.
-- `scripts/package_windows_qt.ps1`: gera ZIP Windows com DLLs Qt.
-- `scripts/package_linux_qt.sh`: gera pacote Linux com `linuxdeployqt`, quando disponivel.
+- `scripts/build_macos.sh`: build, teste, pacote e limpeza para macOS.
+- `scripts/build_debian.sh`: build, teste, pacote e limpeza para Debian.
+- `scripts/build_arch.sh`: build, teste, pacote e limpeza para Arch/Artix.
+- `scripts/build_w11.ps1`: build, teste, pacote e limpeza para Windows 11.
 - `tests/calculator_tests.cpp`: testes QtTest dos calculos principais.
 
 ## Referencias
