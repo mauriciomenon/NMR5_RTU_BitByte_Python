@@ -129,7 +129,7 @@ if command -v hdiutil >/dev/null 2>&1; then
     else
         msg="hdiutil failed in this environment. Bundle and zip were created. Dmg was skipped."
         if [[ "${NMR5_REQUIRE_DMG:-0}" == "1" ]]; then
-            echo "$msg Use NMR5_REQUIRE_DMG=1 to force fail on this step." >&2
+            echo "$msg NMR5_REQUIRE_DMG=1 is enabled, failing this step." >&2
             exit 1
         fi
         publish_outputs
@@ -140,7 +140,7 @@ if command -v hdiutil >/dev/null 2>&1; then
 else
     msg="hdiutil not found in this environment. Bundle and zip were created. Dmg was skipped."
     if [[ "${NMR5_REQUIRE_DMG:-0}" == "1" ]]; then
-        echo "$msg Use NMR5_REQUIRE_DMG=1 to force fail on this step." >&2
+        echo "$msg NMR5_REQUIRE_DMG=1 is enabled, failing this step." >&2
         exit 1
     fi
     publish_outputs

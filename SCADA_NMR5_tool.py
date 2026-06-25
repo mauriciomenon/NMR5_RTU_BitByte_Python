@@ -436,7 +436,7 @@ class App(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"{APP_TITLE}")
+        self.setWindowTitle(APP_TITLE)
         self.about_versions = {
             "uv": uv_version(),
             "python": sys.version.split()[0],

@@ -6,9 +6,11 @@ out_dir="${2:?missing output directory}"
 version="${3:?missing version}"
 
 build_dir="$(cd "$(dirname "$exe_path")" && pwd)"
-stage_parent="$out_dir/.stage"
+out_parent="$(dirname "$out_dir")"
+stage_parent="$out_parent/.stage"
 stage_dir="$stage_parent/package-$$"
 install_dir="$stage_dir/install"
+old_out_dir="$out_dir.previous.$$"
 
 cleanup_stage() {
     rm -rf "$stage_dir"
@@ -30,9 +32,13 @@ chmod +x "$stage_dir/nmr5_qml"
 cmake -E tar cf "$stage_dir/nmr5-qml-$version-debian.zip" --format=zip -- "$install_dir"
 cpack --config "$build_dir/CPackConfig.cmake" -G DEB -B "$stage_dir"
 
-mkdir -p "$out_dir"
-find "$out_dir" -mindepth 1 -maxdepth 1 ! -name .stage -exec rm -rf {} +
-find "$stage_dir" -mindepth 1 -maxdepth 1 -exec mv {} "$out_dir" \;
+rm -rf "$old_out_dir"
+if [[ -e "$out_dir" ]]; then
+    mv "$out_dir" "$old_out_dir"
+fi
+mkdir -p "$(dirname "$out_dir")"
+mv "$stage_dir" "$out_dir"
+rm -rf "$old_out_dir"
 cleanup_stage
 trap - EXIT
 

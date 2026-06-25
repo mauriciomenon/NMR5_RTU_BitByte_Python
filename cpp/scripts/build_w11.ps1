@@ -3,7 +3,7 @@ param()
 $ErrorActionPreference = "Stop"
 
 $RootDir = Split-Path -Parent $PSScriptRoot
-$Version = "0.1.0"
+$Version = (Get-Content -Raw (Join-Path $RootDir "scripts\VERSION")).Trim()
 $BuildDir = Join-Path $RootDir "build"
 $StageBuildDir = Join-Path $RootDir "build.stage.$PID"
 $Arch = $env:PROCESSOR_ARCHITECTURE

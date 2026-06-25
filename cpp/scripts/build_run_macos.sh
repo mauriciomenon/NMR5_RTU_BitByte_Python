@@ -2,13 +2,11 @@
 set -Eeuo pipefail
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-"$root_dir/scripts/build_macos.sh"
+# shellcheck source=cpp/scripts/lib/build_common.sh
+source "$root_dir/scripts/lib/build_common.sh"
 
-arch="$(uname -m)"
-case "$arch" in
-    arm64|aarch64) arch="arm64" ;;
-    x86_64|amd64) arch="amd64" ;;
-esac
+"$root_dir/scripts/build_macos.sh"
+arch="$(normalize_arch)"
 
 app_path="$root_dir/dist/macos/$arch/NMR5.app"
 if [[ -d "$app_path" ]]; then

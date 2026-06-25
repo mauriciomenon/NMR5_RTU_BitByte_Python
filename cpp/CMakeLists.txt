@@ -27,7 +27,7 @@ if(APPLE)
 elseif(WIN32)
     set(NMR5_DIST_OS "w11")
 else()
-    set(NMR5_DIST_OS "linux")
+    set(NMR5_DIST_OS "debian" CACHE STRING "Linux distribution folder used by package targets")
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
