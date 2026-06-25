@@ -1,10 +1,17 @@
+#!/usr/bin/env -S uv run python
+
 import sys
+import shutil
+import subprocess  # nosec B404
+from functools import partial
 from pathlib import Path
+from typing import cast
 
 from analog_logic import calculate_analog
 from bitbyte_data import CABLE_COLOR_DATA, RTU_DATA
 from bitbyte_logic import bitbyte_from_ptno_result, ptno_from_bitbyte_result
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import PYQT_VERSION_STR, Qt
+from PyQt6.QtGui import QAction, QActionGroup
 from PyQt6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -16,6 +23,8 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
+    QMenuBar,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
@@ -31,6 +40,74 @@ ANALOG_ROW_HEIGHT = 30
 SEARCH_ROW_HEIGHT = 34
 SUBTITLE_ROW_HEIGHT = 28
 COMPACT_SUBTITLE_BUTTON_HEIGHT = 26
+APP_NAME = "NMR5"
+APP_TITLE = "NMR5 - SCADA NMR5"
+APP_VERSION = "0.1.0"
+APP_AUTHOR = "Menon"
+APP_UNKNOWN_VERSION = "Nao encontrado"
+AVAILABLE_THEMES = ("dark", "light", "gray", "blue")
+
+
+def uv_version():
+    uv_path = shutil.which("uv")
+    if not uv_path:
+        return APP_UNKNOWN_VERSION
+    try:
+        # Fixed local CLI probe: no shell and no user-controlled input.
+        result = subprocess.run(
+            [uv_path, "--version"],
+            check=False,
+            capture_output=True,
+            text=True,
+            timeout=1.5,
+        )  # nosec B603
+    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
+        return APP_UNKNOWN_VERSION
+    output = (result.stdout or result.stderr or "").strip().splitlines()
+    if not output:
+        return APP_UNKNOWN_VERSION
+    return output[0].strip()
+
+
+THEME_STYLE_OVERRIDES = {
+    "dark": "",
+    "light": """
+QMainWindow, QWidget { background: #f2f3f7; color: #1f2a32; }
+QGroupBox { border-color: #c5ccd5; background: #f8fafc; }
+QGroupBox#sostatPanel { background: #f2f4f8; }
+QGroupBox#calcSection { background: #ffffff; }
+QLabel { color: #1f2a32; }
+QLabel#analogPrimaryValue, QLabel#analogPrimaryIntValue, QLabel#analogOutputValue { background: #ffffff; border-color: #c5ccd5; color: #1f2a32; }
+QLineEdit { background: #ffffff; color: #1f2a32; border-color: #9ca6b2; }
+QLineEdit#analogInputNarrow, QLineEdit#analogInputWide, QComboBox#analogInputMode { border-color: #9ca6b2; }
+QPushButton { background: #edf2f7; border-color: #9ca6b2; }
+QPushButton:hover { background: #e3e9f0; }
+QTableWidget { background: #f7f8fa; alternate-background-color: #eceff4; selection-background-color: #a0b7d6; }
+QHeaderView::section { background: #e5eaf2; color: #1f2a32; border-color: #c9d1db; }
+""",
+    "gray": """
+QMainWindow, QWidget { background: #d8dce0; color: #242c33; }
+QGroupBox { border-color: #8f969f; background: #ebeef1; }
+QLabel { color: #20252b; }
+QGroupBox#calcSection { background: #f4f5f7; border-color: #a0a7b0; }
+QLineEdit { background: #ffffff; color: #20252b; border-color: #8f969f; }
+QPushButton { background: #f0f2f5; border-color: #8f969f; }
+QPushButton:hover { background: #dfe3e8; }
+QTableWidget { background: #f5f6f8; alternate-background-color: #edf0f3; selection-background-color: #8d99aa; }
+QHeaderView::section { background: #d2d8de; color: #20252b; border-color: #a0a7b0; }
+""",
+    "blue": """
+QMainWindow, QWidget { background: #12324f; color: #ecf4ff; }
+QGroupBox { border-color: #4d7190; background: #194b75; }
+QLabel { color: #ecf4ff; }
+QGroupBox#calcSection { background: #1e5a87; border-color: #3f6688; }
+QLineEdit { background: #163f5f; color: #ecf4ff; border-color: #3f6688; }
+QPushButton { background: #2f6891; border-color: #4e7ca4; }
+QPushButton:hover { background: #3e84ad; }
+QTableWidget { background: #163f5f; alternate-background-color: #194b75; gridline-color: #3f6688; selection-background-color: #2f6891; selection-color: #ecf4ff; }
+QHeaderView::section { background: #275f87; color: #ecf4ff; border-color: #4d7190; }
+""",
+}
 
 
 class AnalogPanel(QGroupBox):
@@ -352,8 +429,18 @@ class App(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("IEC-870-5 Unbalanced Mode")
-        self.applyStyle()
+        self.setWindowTitle(f"{APP_TITLE}")
+        self.about_versions = {
+            "uv": uv_version(),
+            "python": sys.version.split()[0],
+            "pyqt6": PYQT_VERSION_STR,
+        }
+
+        style_path = Path(__file__).with_name("style.qss")
+        self.base_style = style_path.read_text(encoding="utf-8")
+        self.current_theme = "dark"
+        self._setup_menus()
+        self.apply_theme(self.current_theme)
 
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
@@ -399,9 +486,41 @@ class App(QMainWindow):
 
         self.resize(1220, 680)
 
-    def applyStyle(self):
-        style_path = Path(__file__).with_name("style.qss")
-        self.setStyleSheet(style_path.read_text(encoding="utf-8"))
+    def _setup_menus(self):
+        menu_bar = cast(QMenuBar, self.menuBar())
+        tema_menu = cast(QMenu, menu_bar.addMenu("Tema"))
+
+        theme_group = QActionGroup(self)
+        theme_group.setExclusive(True)
+        self._theme_group = theme_group
+
+        for name in AVAILABLE_THEMES:
+            action = QAction(name.capitalize(), self)
+            action.setCheckable(True)
+            action.setChecked(name == self.current_theme)
+            action.triggered.connect(partial(self.apply_theme, name))
+            theme_group.addAction(action)
+            tema_menu.addAction(action)
+
+        help_menu = cast(QMenu, menu_bar.addMenu("Ajuda"))
+        help_menu.addAction("Sobre", self.show_about)
+
+    def apply_theme(self, theme_name, _checked=False):
+        theme_name = theme_name.lower()
+        if theme_name not in THEME_STYLE_OVERRIDES:
+            theme_name = "dark"
+        self.current_theme = theme_name
+        self.setStyleSheet(self.base_style + THEME_STYLE_OVERRIDES[theme_name])
+
+    def show_about(self):
+        lines = [
+            f"{APP_NAME} {APP_VERSION}",
+            f"Autor: {APP_AUTHOR}",
+            f"UV: {self.about_versions['uv']}",
+            f"Python: {self.about_versions['python']}",
+            f"PyQt6: {self.about_versions['pyqt6']}",
+        ]
+        QMessageBox.about(self, "Sobre", "\n".join(lines))
 
     def setupInitialComponents(self, layout):
         self.sostat_panel = SostatPanel()
@@ -543,6 +662,8 @@ class App(QMainWindow):
 
 def main():
     app = QApplication(sys.argv)
+    app.setApplicationName(APP_NAME)
+    app.setApplicationDisplayName(APP_TITLE)
     window = App()
     window.show()
     sys.exit(app.exec())

@@ -9,7 +9,7 @@ ApplicationWindow {
     minimumWidth: 980
     minimumHeight: 820
     visible: true
-    title: "IEC-870-5 Unbalanced Mode - Qt/QML"
+    title: Qt.application.displayName
     color: Theme.colors.window
     palette.window: Theme.colors.window
     palette.base: Theme.colors.inputBg
@@ -32,6 +32,60 @@ ApplicationWindow {
     property var analogModeOptions: backend.analogModeOptions()
 
     Component.onCompleted: calculateAnalog()
+
+    Dialog {
+        id: aboutDialog
+        title: "Sobre"
+        modal: true
+        width: 440
+        standardButtons: Dialog.Ok
+        anchors.centerIn: parent
+
+        contentItem: Rectangle {
+            color: Theme.colors.window
+            implicitWidth: 380
+            implicitHeight: 180
+            radius: 6
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 8
+
+                Text {
+                    Layout.fillWidth: true
+                    text: Qt.application.displayName + " " + Qt.application.version
+                    color: Theme.colors.text
+                    font.pixelSize: 16
+                    font.bold: true
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Autor: " + aboutAuthor
+                    color: Theme.colors.text
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "UV: " + aboutToolUvVersion
+                    color: Theme.colors.text
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Python: " + aboutPythonVersion
+                    color: Theme.colors.text
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "PyQt6: " + aboutPyQtVersion
+                    color: Theme.colors.text
+                    wrapMode: Text.Wrap
+                }
+            }
+        }
+    }
 
     menuBar: MenuBar {
         Menu {
@@ -71,6 +125,13 @@ ApplicationWindow {
                 checkable: true
                 checked: Theme.currentName === "dracula"
                 onTriggered: Theme.setTheme("dracula")
+            }
+        }
+        Menu {
+            title: "Ajuda"
+            Action {
+                text: "Sobre"
+                onTriggered: aboutDialog.open()
             }
         }
     }
