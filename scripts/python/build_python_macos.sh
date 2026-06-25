@@ -68,6 +68,7 @@ fi
 publish_dist
 remove_macos_metadata "$root_dir/dist"
 rm -rf "$build_dir" "$stage_build_dir"
+remove_macos_metadata "$root_dir/dist"
 trap - EXIT
 
 echo "Python build finished. Products in: $dist_dir"
