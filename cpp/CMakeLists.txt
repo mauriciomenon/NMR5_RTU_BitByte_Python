@@ -136,6 +136,7 @@ include(CPack)
 
 add_custom_target(package_pure
     COMMAND ${CMAKE_CPACK_COMMAND} --config "${CMAKE_BINARY_DIR}/CPackConfig.cmake"
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${CMAKE_CURRENT_SOURCE_DIR}/dist/package-pure/_CPack_Packages"
     DEPENDS nmr5_qml
     COMMENT "Generating pure package without bundled Qt runtime"
 )

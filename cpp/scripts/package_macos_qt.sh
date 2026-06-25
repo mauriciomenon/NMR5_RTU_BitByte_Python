@@ -6,6 +6,7 @@ out_dir="${2:?missing output directory}"
 version="${3:?missing version}"
 
 app_name="NMR5"
+bundle_executable="$app_name"
 bundle_dir="$out_dir/$app_name.app"
 zip_path="$out_dir/nmr5-qml-$version-macos-with-qt.zip"
 dmg_path="$out_dir/nmr5-qml-$version-macos-with-qt.dmg"
@@ -26,10 +27,11 @@ if [[ -z "$macdeployqt_path" || ! -x "$macdeployqt_path" ]]; then
     exit 2
 fi
 
-rm -rf "$out_dir"
+mkdir -p "$out_dir"
+rm -rf "$bundle_dir" "$zip_path" "$dmg_path" "$deploy_log" "${out_dir:?}/lib"
 mkdir -p "$bundle_dir/Contents/MacOS" "$bundle_dir/Contents/Resources"
-cp "$exe_path" "$bundle_dir/Contents/MacOS/nmr5_qml"
-chmod +x "$bundle_dir/Contents/MacOS/nmr5_qml"
+cp "$exe_path" "$bundle_dir/Contents/MacOS/$bundle_executable"
+chmod +x "$bundle_dir/Contents/MacOS/$bundle_executable"
 
 cat >"$bundle_dir/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -38,7 +40,9 @@ cat >"$bundle_dir/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>nmr5_qml</string>
+    <string>$bundle_executable</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
     <key>CFBundleIdentifier</key>
     <string>br.com.menon.nmr5qml</string>
     <key>CFBundleName</key>
@@ -47,9 +51,16 @@ cat >"$bundle_dir/Contents/Info.plist" <<PLIST
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
     <string>$version</string>
+    <key>CFBundleVersion</key>
+    <string>$version</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>26.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
 </dict>
 </plist>
 PLIST
+printf 'APPL????' >"$bundle_dir/Contents/PkgInfo"
 
 qt_lib_dir="$(cd "$(dirname "$macdeployqt_path")/../lib" && pwd)"
 qt_link_dir="$build_dir/lib"
@@ -71,8 +82,12 @@ if grep -q "ERROR:" "$deploy_log"; then
     exit 1
 fi
 
+if command -v codesign >/dev/null 2>&1; then
+    codesign --force --deep --sign - "$bundle_dir"
+fi
+
 rm -f "$zip_path"
-ditto -c -k --keepParent "$bundle_dir" "$zip_path"
+COPYFILE_DISABLE=1 ditto -c -k --norsrc --keepParent "$bundle_dir" "$zip_path"
 echo "Created $zip_path"
 if command -v hdiutil >/dev/null 2>&1; then
     echo "Creating dmg at $dmg_path"
@@ -86,6 +101,7 @@ if command -v hdiutil >/dev/null 2>&1; then
             echo "$msg Use NMR5_REQUIRE_DMG=1 to force fail on this step." >&2
             exit 1
         fi
+        find "$out_dir" -name .DS_Store -type f -delete
         echo "$msg" >&2
         exit 0
     fi
@@ -95,5 +111,7 @@ else
         echo "$msg Use NMR5_REQUIRE_DMG=1 to force fail on this step." >&2
         exit 1
     fi
+    find "$out_dir" -name .DS_Store -type f -delete
     echo "$msg" >&2
 fi
+find "$out_dir" -name .DS_Store -type f -delete
