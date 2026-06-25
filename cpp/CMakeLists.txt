@@ -129,18 +129,24 @@ set(CPACK_PACKAGE_NAME "nmr5-qml")
 set(CPACK_PACKAGE_VENDOR "NMR5")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "NMR5 Qt/QML interface slice")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
-set(CPACK_PACKAGE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/dist/package-pure")
+set(NMR5_DIST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dist")
+set(NMR5_PACKAGE_PURE_DIR "${NMR5_DIST_DIR}/package-pure")
+set(NMR5_PACKAGE_PURE_STAGE_DIR "${NMR5_DIST_DIR}/package-pure.stage")
+set(CPACK_PACKAGE_DIRECTORY "${NMR5_PACKAGE_PURE_DIR}")
 set(CPACK_GENERATOR "TGZ;ZIP")
 
 include(CPack)
 
 add_custom_target(package_pure
-    COMMAND ${CMAKE_CPACK_COMMAND} --config "${CMAKE_BINARY_DIR}/CPackConfig.cmake"
-    COMMAND ${CMAKE_COMMAND} -E rm -rf "${CMAKE_CURRENT_SOURCE_DIR}/dist/package-pure/_CPack_Packages"
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${NMR5_PACKAGE_PURE_STAGE_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${NMR5_PACKAGE_PURE_STAGE_DIR}"
+    COMMAND ${CMAKE_CPACK_COMMAND} --config "${CMAKE_BINARY_DIR}/CPackConfig.cmake" -B "${NMR5_PACKAGE_PURE_STAGE_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${NMR5_PACKAGE_PURE_STAGE_DIR}/_CPack_Packages"
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${NMR5_PACKAGE_PURE_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E rename "${NMR5_PACKAGE_PURE_STAGE_DIR}" "${NMR5_PACKAGE_PURE_DIR}"
     DEPENDS nmr5_qml
     COMMENT "Generating pure package without bundled Qt runtime"
 )
-set(NMR5_DIST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dist")
 
 if(APPLE)
     add_custom_target(package_with_qt
