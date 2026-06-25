@@ -154,6 +154,8 @@ if(APPLE)
             "$<TARGET_FILE:nmr5_qml>"
             "${NMR5_DIST_DIR}/macos-with-qt"
             "${PROJECT_VERSION}"
+        COMMAND ${CMAKE_COMMAND} -E rm -f
+            "${NMR5_DIST_DIR}/macos-with-qt/.DS_Store"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         DEPENDS nmr5_qml
         COMMENT "Generating macOS package with bundled Qt runtime"

@@ -23,6 +23,9 @@ stage_lib_dir="$stage_dir/lib"
 cleanup_stage() {
     rm -rf "$stage_dir"
     rmdir "$stage_parent" 2>/dev/null || true
+    if [[ -d "$out_dir" ]]; then
+        find "$out_dir" -name .DS_Store -type f -delete
+    fi
 }
 
 publish_outputs() {
@@ -35,9 +38,6 @@ publish_outputs() {
     fi
     if [[ -f "$stage_deploy_log" ]]; then
         mv "$stage_deploy_log" "$deploy_log"
-    fi
-    if [[ -d "$stage_lib_dir" ]]; then
-        mv "$stage_lib_dir" "$out_dir/lib"
     fi
     find "$out_dir" -name .DS_Store -type f -delete
 }
