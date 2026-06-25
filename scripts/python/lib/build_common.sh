@@ -62,3 +62,22 @@ run_pyinstaller() {
             "$@" \
             "$root_dir/SCADA_NMR5_tool.py"
 }
+
+run_nuitka() {
+    local output_dir="$1"
+    local output_filename="$2"
+    shift 2
+
+    UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/hitachi-nmr5-uv-cache}" \
+        PYTHONPYCACHEPREFIX="$stage_build_dir/pycache" \
+        uv run python -m nuitka \
+            --assume-yes-for-downloads \
+            --standalone \
+            --disable-cache=all \
+            --enable-plugin=pyqt6 \
+            --output-dir="$output_dir" \
+            --output-filename="$output_filename" \
+            --include-data-files="$root_dir/style.qss=style.qss" \
+            "$@" \
+            "$root_dir/SCADA_NMR5_tool.py"
+}

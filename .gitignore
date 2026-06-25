@@ -6,6 +6,10 @@ __pycache__/
 .ty/
 *.pyc
 *.spec
+*.build/
+*.dist/
+*.onefile-build/
+nuitka-crash-report.xml
 build/
 dist/
 cpp/build/

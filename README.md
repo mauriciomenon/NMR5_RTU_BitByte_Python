@@ -99,6 +99,20 @@ Windows 11 PowerShell:
 .\build_python_w11.ps1
 ```
 
+Opcao Nuitka:
+
+```bash
+./build_python_nuitka_macos.sh
+./build_python_nuitka_debian.sh
+./build_python_nuitka_arch.sh
+```
+
+Windows 11 PowerShell com Nuitka:
+
+```powershell
+.\build_python_nuitka_w11.ps1
+```
+
 No macOS, os produtos esperados sao:
 
 - `dist/macos/<arch>/nmr5_pyqt`
@@ -106,6 +120,13 @@ No macOS, os produtos esperados sao:
 - `dist/macos/<arch>/NMR5.app`
 - `dist/macos/<arch>/nmr5-pyqt-<version>-macos-<arch>.zip`
 - `dist/macos/<arch>/nmr5-pyqt-<version>-macos-<arch>.dmg`, quando `hdiutil` estiver disponivel e funcional.
+
+Os produtos Nuitka ficam em `dist/<os>/<arch>/nuitka/` para nao sobrescrever o
+build PyInstaller validado.
+
+Observacao: Nuitka bloqueia builds standalone de PyQt6 no macOS. Nesse OS, use
+o build PyInstaller validado. A opcao Nuitka fica disponivel para Debian,
+Arch/Artix e Windows 11.
 
 ## Validacao
 
