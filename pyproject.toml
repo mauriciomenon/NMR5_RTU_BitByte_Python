@@ -16,3 +16,6 @@ dev = [
     "ruff>=0.13,<0.14",
     "ty>=0.0.1a23",
 ]
+
+[tool.ty.src]
+exclude = ["historico_codigo/**"]

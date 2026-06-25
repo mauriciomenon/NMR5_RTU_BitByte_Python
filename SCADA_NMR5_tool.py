@@ -499,7 +499,6 @@ class App(QMainWindow):
 
         theme_group = QActionGroup(self)
         theme_group.setExclusive(True)
-        self._theme_group = theme_group
 
         for name in AVAILABLE_THEMES:
             action = QAction(name.capitalize(), self)
