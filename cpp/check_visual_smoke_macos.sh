@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-app_path="${1:-build/nmr5_qml}"
-out_path="${2:-build/visual-smoke.png}"
-log_path="${3:-build/visual-smoke.log}"
+arch="$(uname -m)"
+case "$arch" in
+    arm64|aarch64) arch="arm64" ;;
+    x86_64|amd64) arch="amd64" ;;
+esac
+
+app_path="${1:-dist/macos/$arch/nmr5_qml}"
+out_path="${2:-/tmp/nmr5-cpp-visual-smoke.png}"
+log_path="${3:-/tmp/nmr5-cpp-visual-smoke.log}"
 wait_timeout_seconds="${NMR5_VISUAL_TIMEOUT_SECONDS:-10}"
 
 if [[ "$(uname -s)" != "Darwin" ]]; then

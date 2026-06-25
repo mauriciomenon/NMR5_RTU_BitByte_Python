@@ -69,6 +69,44 @@ uv sync
 
 O ambiente local fica em `.venv/`.
 
+## Build executavel Python
+
+Os scripts de build da versao PyQt6 geram artefatos finais fora de `build/`,
+preservam `dist/` antigo ate o build novo terminar com sucesso e publicam em
+`dist/<os>/<arch>/`.
+
+macOS:
+
+```bash
+./build_python_macos.sh
+```
+
+Debian:
+
+```bash
+./build_python_debian.sh
+```
+
+Arch/Artix:
+
+```bash
+./build_python_arch.sh
+```
+
+Windows 11 PowerShell:
+
+```powershell
+.\build_python_w11.ps1
+```
+
+No macOS, os produtos esperados sao:
+
+- `dist/macos/<arch>/nmr5_pyqt`
+- `dist/macos/<arch>/nmr5_pyqt_runtime/`
+- `dist/macos/<arch>/NMR5.app`
+- `dist/macos/<arch>/nmr5-pyqt-<version>-macos-<arch>.zip`
+- `dist/macos/<arch>/nmr5-pyqt-<version>-macos-<arch>.dmg`, quando `hdiutil` estiver disponivel e funcional.
+
 ## Validacao
 
 Comandos usados para validar este slice:
