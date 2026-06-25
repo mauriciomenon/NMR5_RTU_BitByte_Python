@@ -17,7 +17,8 @@ old_dist_dir="$dist_dir.previous.$$"
 package_dir="$stage_build_dir/package"
 cli_dist_dir="$stage_build_dir/cli-dist"
 app_dist_dir="$stage_build_dir/app-dist"
-app_name="NMR5"
+app_name="NMR5-PyQt6"
+bundle_identifier="br.com.menon.nmr5.pyqt6"
 zip_path="$stage_dist_dir/nmr5-pyqt-$version-macos-$arch.zip"
 dmg_path="$stage_dist_dir/nmr5-pyqt-$version-macos-$arch.dmg"
 
@@ -25,7 +26,7 @@ trap cleanup_failed_build EXIT
 prepare_stage
 
 run_pyinstaller "nmr5_pyqt" "$cli_dist_dir"
-run_pyinstaller "$app_name" "$app_dist_dir" --windowed
+run_pyinstaller "$app_name" "$app_dist_dir" --windowed --osx-bundle-identifier "$bundle_identifier"
 
 cp -R "$cli_dist_dir/nmr5_pyqt" "$stage_dist_dir/nmr5_pyqt_runtime"
 cat >"$stage_dist_dir/nmr5_pyqt" <<'SH'
@@ -37,11 +38,14 @@ exec "$app_dir/nmr5_pyqt_runtime/nmr5_pyqt" "$@"
 SH
 chmod +x "$stage_dist_dir/nmr5_pyqt"
 cp -R "$app_dist_dir/$app_name.app" "$stage_dist_dir/$app_name.app"
+finalize_macos_app "$stage_dist_dir/$app_name.app" "NMR5 PyQt6" "$bundle_identifier" "$version"
+remove_macos_metadata "$stage_dist_dir"
 
 mkdir -p "$package_dir"
 cp "$stage_dist_dir/nmr5_pyqt" "$package_dir/nmr5_pyqt"
 cp -R "$stage_dist_dir/nmr5_pyqt_runtime" "$package_dir/nmr5_pyqt_runtime"
 cp -R "$stage_dist_dir/$app_name.app" "$package_dir/$app_name.app"
+remove_macos_metadata "$package_dir"
 COPYFILE_DISABLE=1 ditto -c -k --norsrc "$package_dir" "$zip_path"
 
 if command -v hdiutil >/dev/null 2>&1; then
@@ -62,6 +66,7 @@ else
 fi
 
 publish_dist
+remove_macos_metadata "$root_dir/dist"
 rm -rf "$build_dir" "$stage_build_dir"
 trap - EXIT
 

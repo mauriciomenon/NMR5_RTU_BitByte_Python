@@ -25,7 +25,9 @@ chmod +x "$stage_dist_dir/nmr5_qml"
 "$root_dir/scripts/package_macos.sh" "$stage_build_dir/nmr5_qml" "$stage_dist_dir" "$version"
 
 publish_dist
+remove_macos_metadata "$root_dir/dist"
 rm -rf "$build_dir" "$stage_build_dir"
+remove_macos_metadata "$root_dir/dist"
 trap - EXIT
 
 echo "Build finished. Products in: $dist_dir"

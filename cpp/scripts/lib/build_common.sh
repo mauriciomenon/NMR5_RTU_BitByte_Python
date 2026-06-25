@@ -38,6 +38,18 @@ prepare_stage() {
     mkdir -p "$stage_build_dir" "$stage_dist_dir"
 }
 
+remove_macos_metadata() {
+    local target_path="$1"
+
+    [[ -e "$target_path" ]] || return 0
+    if [[ -d "$target_path" ]]; then
+        find "$target_path" -name .DS_Store -type f -delete
+    fi
+    if command -v xattr >/dev/null 2>&1; then
+        xattr -cr "$target_path" 2>/dev/null || true
+    fi
+}
+
 publish_dist() {
     rm -rf "$old_dist_dir"
     if [[ -e "$dist_dir" ]]; then
@@ -45,6 +57,7 @@ publish_dist() {
     fi
     mkdir -p "$(dirname "$dist_dir")"
     mv "$stage_dist_dir" "$dist_dir"
+    remove_macos_metadata "$(dirname "$dist_dir")"
     rm -rf "$old_dist_dir"
     rmdir "$stage_dist_parent" 2>/dev/null || true
 }
