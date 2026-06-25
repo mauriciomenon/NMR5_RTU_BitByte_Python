@@ -100,6 +100,38 @@ cmake --build build
 ./build/nmr5_qml
 ```
 
+### Build limpo (recomendado para diagnostico de build)
+
+```bash
+cd cpp
+./build_clean.sh
+```
+
+O script `cpp/build_clean.sh` remove os artefatos temporarios e a pasta de
+build (`build/`) e reconstrui da pasta correta local.
+Use opcionalmente `./build_clean.sh /caminho/alternativo` para trocar a pasta de
+build destino.
+
+Debian:
+
+```bash
+cd cpp
+./build_clean_linux.sh
+```
+
+O script `cpp/build_clean_linux.sh` executa o mesmo fluxo de clean+configure+build
+com foco em ambiente Debian e usa o generator `Ninja` por padrao.
+
+Windows 11 (PowerShell):
+
+```powershell
+cd cpp
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build_clean.ps1
+```
+
+O script `cpp/build_clean.ps1` executa a mesma limpeza padronizada para build em
+PowerShell e funciona com `cmake` ou `qt-cmake` quando disponiveis.
+
 ### Debian e Artix
 
 ```bash
@@ -177,7 +209,7 @@ ctest --test-dir build --output-on-failure
 
 ### Pacote local leve
 
-O target `package_pure` gera `.tar.gz` e `.zip` em `cpp/build/`:
+O target `package_pure` gera `.tar.gz` e `.zip` em `cpp/dist/package-pure/`:
 
 ```bash
 cd cpp
@@ -186,11 +218,11 @@ cmake --build build --target package_pure
 
 Exemplos de saida:
 
-- `cpp/build/nmr5-qml-0.1.0-Darwin.tar.gz`
-- `cpp/build/nmr5-qml-0.1.0-Darwin.zip`
-- `cpp/build/nmr5-qml-0.1.0-Linux.tar.gz`
-- `cpp/build/nmr5-qml-0.1.0-Linux.zip`
-- `cpp/build/nmr5-qml-0.1.0-win64.zip`
+- `cpp/dist/package-pure/nmr5-qml-0.1.0-Darwin.tar.gz`
+- `cpp/dist/package-pure/nmr5-qml-0.1.0-Darwin.zip`
+- `cpp/dist/package-pure/nmr5-qml-0.1.0-Linux.tar.gz`
+- `cpp/dist/package-pure/nmr5-qml-0.1.0-Linux.zip`
+- `cpp/dist/package-pure/nmr5-qml-0.1.0-win64.zip`
 
 Este pacote e um artefato local leve. Ele pressupoe que Qt ja existe no ambiente
 onde o executavel sera rodado.
@@ -217,7 +249,11 @@ cmake --build build --target package_with_qt
 ```
 
 O target roda `scripts/package_macos_qt.sh`, cria um bundle `.app`, executa
-`macdeployqt` e gera `nmr5-qml-<versao>-macos-with-qt.zip`.
+`macdeployqt` e gera `nmr5-qml-<versao>-macos-with-qt.zip` e
+`nmr5-qml-<versao>-macos-with-qt.dmg` em `cpp/dist/macos-with-qt/`.
+
+Observacao: o zip e gerado sempre. O dmg e criado quando `hdiutil` esta
+disponivel; em ambiente sem suporte, o target finaliza sem erro e mantem o zip.
 
 ### Debian e Artix
 

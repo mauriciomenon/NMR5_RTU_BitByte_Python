@@ -5,9 +5,10 @@ exe_path="${1:?missing executable path}"
 out_dir="${2:?missing output directory}"
 version="${3:?missing version}"
 
-app_name="NMR5QtQML"
+app_name="NMR5"
 bundle_dir="$out_dir/$app_name.app"
 zip_path="$out_dir/nmr5-qml-$version-macos-with-qt.zip"
+dmg_path="$out_dir/nmr5-qml-$version-macos-with-qt.dmg"
 deploy_log="$out_dir/macdeployqt.log"
 build_dir="$(cd "$(dirname "$exe_path")" && pwd)"
 
@@ -41,7 +42,7 @@ cat >"$bundle_dir/Contents/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key>
     <string>br.com.menon.nmr5qml</string>
     <key>CFBundleName</key>
-    <string>NMR5 Qt/QML</string>
+    <string>NMR5</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -73,3 +74,26 @@ fi
 rm -f "$zip_path"
 ditto -c -k --keepParent "$bundle_dir" "$zip_path"
 echo "Created $zip_path"
+if command -v hdiutil >/dev/null 2>&1; then
+    echo "Creating dmg at $dmg_path"
+    if hdiutil create -ov -format UDZO -srcfolder "$bundle_dir" -volname "$app_name" "$dmg_path"; then
+        echo "Created $dmg_path"
+    elif hdiutil create -ov -format UDBZ -srcfolder "$bundle_dir" -volname "$app_name" "$dmg_path"; then
+        echo "Created $dmg_path with fallback format"
+    else
+        msg="hdiutil failed in this environment. Bundle and zip were created. Dmg was skipped."
+        if [[ "${NMR5_REQUIRE_DMG:-0}" == "1" ]]; then
+            echo "$msg Use NMR5_REQUIRE_DMG=1 to force fail on this step." >&2
+            exit 1
+        fi
+        echo "$msg" >&2
+        exit 0
+    fi
+else
+    msg="hdiutil not found in this environment. Bundle and zip were created. Dmg was skipped."
+    if [[ "${NMR5_REQUIRE_DMG:-0}" == "1" ]]; then
+        echo "$msg Use NMR5_REQUIRE_DMG=1 to force fail on this step." >&2
+        exit 1
+    fi
+    echo "$msg" >&2
+fi

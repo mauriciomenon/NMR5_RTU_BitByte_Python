@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
 
+if(APPLE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "26.0" CACHE STRING "macOS deployment target used by CMake" FORCE)
+endif()
+
 project(NMR5QtQml VERSION 0.1.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
@@ -88,6 +92,10 @@ target_link_libraries(nmr5_qml
         Qt6::QuickControls2
 )
 
+if(APPLE)
+    set_property(TARGET nmr5_qml PROPERTY MACOSX_DEPLOYMENT_TARGET "26.0")
+endif()
+
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
 
@@ -121,6 +129,7 @@ set(CPACK_PACKAGE_NAME "nmr5-qml")
 set(CPACK_PACKAGE_VENDOR "NMR5")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "NMR5 Qt/QML interface slice")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+set(CPACK_PACKAGE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/dist/package-pure")
 set(CPACK_GENERATOR "TGZ;ZIP")
 
 include(CPack)
@@ -130,12 +139,13 @@ add_custom_target(package_pure
     DEPENDS nmr5_qml
     COMMENT "Generating pure package without bundled Qt runtime"
 )
+set(NMR5_DIST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dist")
 
 if(APPLE)
     add_custom_target(package_with_qt
         COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_macos_qt.sh"
             "$<TARGET_FILE:nmr5_qml>"
-            "${CMAKE_BINARY_DIR}/deploy"
+            "${NMR5_DIST_DIR}/macos-with-qt"
             "${PROJECT_VERSION}"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         DEPENDS nmr5_qml
@@ -146,7 +156,7 @@ elseif(WIN32)
         COMMAND powershell -ExecutionPolicy Bypass -File
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_windows_qt.ps1"
             -BuildDir "${CMAKE_BINARY_DIR}"
-            -InstallDir "${CMAKE_BINARY_DIR}/deploy/nmr5_qml"
+            -InstallDir "${NMR5_DIST_DIR}/windows-with-qt/nmr5_qml"
             -Version "${PROJECT_VERSION}"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         DEPENDS nmr5_qml
@@ -156,7 +166,7 @@ elseif(UNIX)
     add_custom_target(package_with_qt
         COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_linux_qt.sh"
             "$<TARGET_FILE:nmr5_qml>"
-            "${CMAKE_BINARY_DIR}/deploy"
+            "${NMR5_DIST_DIR}/linux-with-qt"
             "${PROJECT_VERSION}"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         DEPENDS nmr5_qml
