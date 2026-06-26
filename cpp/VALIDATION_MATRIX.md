@@ -50,7 +50,7 @@ cd cpp
 ./build_arch.sh
 ```
 
-Expected outputs: executable, `.zip` and `.pkg.tar.zst` in `dist/arch/<arch>/`.
+Expected outputs: executable, `.zip` and installable `.tar.zst` in `dist/arch/<arch>/`.
 
 ## Windows 11 command set
 

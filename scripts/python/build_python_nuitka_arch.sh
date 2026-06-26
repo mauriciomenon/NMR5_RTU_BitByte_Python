@@ -43,7 +43,7 @@ cp "$stage_dist_dir/$product_name" "$package_root/usr/local/bin/$product_name"
 cp -R "$stage_dist_dir/${product_name}_runtime" "$package_root/opt/$product_name"
 sed -i "s#${product_name}_runtime/$product_name#/opt/$product_name/$product_name#" "$package_root/usr/local/bin/$product_name"
 cmake -E tar cf "$stage_dist_dir/nmr5-rtu-nuitka-$version-arch-$arch.zip" --format=zip -- "$package_root"
-tar --zstd -cf "$stage_dist_dir/nmr5-rtu-nuitka-$version-arch-$arch.pkg.tar.zst" -C "$package_root" .
+tar --zstd -cf "$stage_dist_dir/nmr5-rtu-nuitka-$version-arch-$arch.tar.zst" -C "$package_root" .
 
 publish_dist
 rm -rf "$build_dir" "$stage_build_dir"

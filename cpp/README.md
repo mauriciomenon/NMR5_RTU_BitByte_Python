@@ -153,8 +153,11 @@ Produtos esperados:
 
 - macOS: `dist/macos/<amd64|arm64>/nmr5_rtu`, `NMR5 RTU.app`, `.zip` e `.dmg`.
 - Debian: `dist/debian/<amd64|arm64>/nmr5_rtu`, `.zip` e `.deb`.
-- Arch/Artix: `dist/arch/<amd64|arm64>/nmr5_rtu`, `.zip` e `.pkg.tar.zst`.
+- Arch/Artix: `dist/arch/<amd64|arm64>/nmr5_rtu`, `.zip` e `.tar.zst`.
 - Windows 11: `dist/w11/<amd64|arm64>/nmr5_rtu.exe` e `.zip`.
+
+O `.tar.zst` de Arch/Artix e um tarball instalavel com a arvore de arquivos,
+nao um pacote nativo `pacman`.
 
 O instalador Windows ainda nao e produto esperado neste slice.
 
@@ -240,7 +243,7 @@ pasta final depois de sucesso:
   quando `hdiutil` esta disponivel.
 - Debian: `dist/debian/<amd64|arm64>/` com executavel, `.zip` e `.deb`.
 - Arch/Artix: `dist/arch/<amd64|arm64>/` com executavel, `.zip` e
-  `.pkg.tar.zst`.
+  `.tar.zst` instalavel.
 - Windows 11: `dist/w11/<amd64|arm64>/` com `.exe` e `.zip`; instalador ainda
   nao e gerado neste slice.
 

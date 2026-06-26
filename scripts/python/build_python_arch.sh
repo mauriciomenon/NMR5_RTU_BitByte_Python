@@ -36,7 +36,7 @@ cp "$stage_dist_dir/nmr5_rtu" "$package_root/usr/local/bin/nmr5_rtu"
 cp -R "$stage_dist_dir/nmr5_rtu_runtime" "$package_root/opt/nmr5_rtu"
 sed -i 's#nmr5_rtu_runtime/nmr5_rtu#/opt/nmr5_rtu/nmr5_rtu#' "$package_root/usr/local/bin/nmr5_rtu"
 cmake -E tar cf "$stage_dist_dir/nmr5-rtu-pyqt-$version-arch-$arch.zip" --format=zip -- "$package_root"
-tar --zstd -cf "$stage_dist_dir/nmr5-rtu-pyqt-$version-arch-$arch.pkg.tar.zst" -C "$package_root" .
+tar --zstd -cf "$stage_dist_dir/nmr5-rtu-pyqt-$version-arch-$arch.tar.zst" -C "$package_root" .
 
 publish_dist
 rm -rf "$build_dir" "$stage_build_dir"

@@ -182,6 +182,10 @@ Produtos esperados:
 
 - `dist/arch/<arch>/nmr5_rtu`
 - `dist/arch/<arch>/nmr5-rtu-pyqt-<version>-arch-<arch>.zip`
+- `dist/arch/<arch>/nmr5-rtu-pyqt-<version>-arch-<arch>.tar.zst`
+
+O `.tar.zst` de Arch/Artix e um tarball instalavel com a arvore de arquivos,
+nao um pacote nativo `pacman`.
 
 ### Windows 11 PowerShell
 
