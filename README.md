@@ -50,16 +50,73 @@ Repos relacionados ao mesmo contexto operacional:
 
 ## Requisitos
 
-- `uv`
+Requisitos comuns:
+
 - Python `>=3.13`
-- Dependencias resolvidas por `uv sync`
+- `uv`
+- Git
+- Ferramentas nativas do sistema para empacotamento
 
 Dependencias principais:
 
 - `PyQt6`
+- `PyInstaller`
+- `Nuitka`, opcional para os scripts `build_python_nuitka_*`
 - `pytest`
 - `ruff`
 - `ty`
+
+### macOS
+
+Instalar Command Line Tools, Homebrew e `uv`:
+
+```bash
+xcode-select --install
+brew install uv
+uv sync
+```
+
+### Debian
+
+Instalar Python, `uv` e ferramentas usadas por PyInstaller/Nuitka:
+
+```bash
+sudo apt update
+sudo apt install python3 python3-venv python3-dev build-essential patchelf \
+  ccache git zip dpkg-dev
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv sync
+```
+
+### Arch/Artix
+
+Instalar Python, `uv` e ferramentas de empacotamento:
+
+```bash
+sudo pacman -Syu --needed python python-pip python-virtualenv base-devel \
+  patchelf ccache git zip fakeroot
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv sync
+```
+
+### Windows 11
+
+Instalar Git, Python e `uv` com `winget` em PowerShell:
+
+```powershell
+winget install -e --id Git.Git
+winget install -e --id Python.Python.3.13
+winget install -e --id astral-sh.uv
+uv sync
+```
+
+Para Nuitka no Windows, instalar tambem o compilador C++:
+
+```powershell
+winget install -e --id Microsoft.VisualStudio.2022.BuildTools
+```
+
+No Visual Studio Build Tools, selecionar MSVC v143 e Windows 10/11 SDK.
 
 ## Setup
 
@@ -75,31 +132,75 @@ Os scripts de build da versao PyQt6 geram artefatos finais fora de `build/`,
 preservam `dist/` antigo ate o build novo terminar com sucesso e publicam em
 `dist/<os>/<arch>/`.
 
-macOS:
+Cada pacote deve ser gerado no proprio sistema alvo. Em macOS arm64, por
+exemplo, o script produz `dist/macos/arm64/`; em Windows amd64, produz
+`dist/w11/amd64/`.
+
+### macOS
 
 ```bash
 ./build_python_macos.sh
 ```
 
-Debian:
+Build e execucao:
+
+```bash
+./build_run_python_macos.sh
+```
+
+### Debian
 
 ```bash
 ./build_python_debian.sh
 ```
 
-Arch/Artix:
+Build e execucao:
+
+```bash
+./build_run_python_debian.sh
+```
+
+Produtos esperados:
+
+- `dist/debian/<arch>/nmr5_rtu`
+- `dist/debian/<arch>/nmr5-rtu-pyqt-<version>-debian-<arch>.zip`
+- `dist/debian/<arch>/nmr5-rtu-pyqt-<version>-debian-<arch>.deb`
+
+### Arch/Artix
 
 ```bash
 ./build_python_arch.sh
 ```
 
-Windows 11 PowerShell:
+Build e execucao:
+
+```bash
+./build_run_python_arch.sh
+```
+
+Produtos esperados:
+
+- `dist/arch/<arch>/nmr5_rtu`
+- `dist/arch/<arch>/nmr5-rtu-pyqt-<version>-arch-<arch>.zip`
+
+### Windows 11 PowerShell
 
 ```powershell
 .\build_python_w11.ps1
 ```
 
-Opcao Nuitka:
+Build e execucao:
+
+```powershell
+.\build_run_python_w11.ps1
+```
+
+Produtos esperados:
+
+- `dist/w11/<arch>/nmr5_rtu.exe`
+- `dist/w11/<arch>/nmr5-rtu-pyqt-<version>-w11-<arch>.zip`
+
+### Opcao Nuitka
 
 ```bash
 ./build_python_nuitka_macos.sh
@@ -111,6 +212,17 @@ Windows 11 PowerShell com Nuitka:
 
 ```powershell
 .\build_python_nuitka_w11.ps1
+```
+
+Os scripts build+run Nuitka seguem o mesmo padrao:
+
+```bash
+./build_run_python_nuitka_debian.sh
+./build_run_python_nuitka_arch.sh
+```
+
+```powershell
+.\build_run_python_nuitka_w11.ps1
 ```
 
 No macOS, os produtos esperados sao:

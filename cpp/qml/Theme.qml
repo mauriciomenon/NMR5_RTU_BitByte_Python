@@ -138,7 +138,7 @@ QtObject {
         rowOdd: "#282828",
         scrollbar: "#928374",
         buttonBg: "#3c3836",
-        accent: "#b8bb26",
+        accent: "#fe8019",
         activeBg: "#3c3836",
         activeText: "#fabd2f"
     })

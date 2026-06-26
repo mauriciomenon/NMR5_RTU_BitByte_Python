@@ -43,6 +43,13 @@ APP_TITLE = "NMR5 RTU"
 APP_VERSION = "0.2.0"
 APP_AUTHOR = "Mauricio Menon"
 AVAILABLE_THEMES = ("gruvbox", "dark", "light", "gray", "blue")
+THEME_ACCENTS = {
+    "gruvbox": ("#fe8019", "#fabd2f"),
+    "dark": ("#7aa2f7", "#9cc1ff"),
+    "light": ("#2563eb", "#3b82f6"),
+    "gray": ("#4b6f8f", "#5f86aa"),
+    "blue": ("#1d64b7", "#2f7ed3"),
+}
 
 
 THEME_STYLE_OVERRIDES = {
@@ -475,8 +482,10 @@ class App(QMainWindow):
         theme_button = QPushButton("")
         theme_button.setObjectName("themeCycleButton")
         theme_button.setToolTip("tema")
-        theme_button.setFixedSize(18, 18)
+        theme_button.setFixedSize(14, 14)
         theme_button.clicked.connect(self.cycle_theme)
+        self.theme_button = theme_button
+        self.apply_theme(self.current_theme)
         header_layout.addWidget(theme_button)
         tables_layout.addLayout(header_layout)
 
@@ -530,6 +539,26 @@ class App(QMainWindow):
             theme_name = "gruvbox"
         self.current_theme = theme_name
         self.setStyleSheet(self.base_style + THEME_STYLE_OVERRIDES[theme_name])
+        theme_button = getattr(self, "theme_button", None)
+        if theme_button is not None:
+            accent, hover = THEME_ACCENTS[theme_name]
+            theme_button.setStyleSheet(
+                f"""
+QPushButton#themeCycleButton {{
+    background: {accent};
+    border: 0;
+    border-radius: 7px;
+    padding: 0;
+    min-width: 14px;
+    max-width: 14px;
+    min-height: 14px;
+    max-height: 14px;
+}}
+QPushButton#themeCycleButton:hover {{
+    background: {hover};
+}}
+"""
+            )
         for name, action in self.theme_actions.items():
             action.setChecked(name == theme_name)
 

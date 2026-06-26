@@ -10,6 +10,10 @@ Versao C++/Qt experimental da interface NMR5.
 
 ## Requisitos por sistema
 
+Os pacotes finais devem ser gerados no proprio sistema alvo. O script publica
+artefatos em `dist/<os>/<arch>/` somente depois de build, testes e pacote
+concluidos; a pasta `build/` e removida ao final.
+
 ### macOS
 
 Instalar Command Line Tools e dependencias via Homebrew:
@@ -33,7 +37,8 @@ Dependencias recomendadas:
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev qt6-tools-dev-tools
+sudo apt install build-essential cmake ninja-build git zip dpkg-dev \
+  qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-tools-dev-tools
 ```
 
 O pacote `qt6-declarative-dev` traz as dependencias Qt Quick/QML usadas pelo app,
@@ -46,6 +51,8 @@ Dependencias recomendadas:
 ```bash
 sudo pacman -Syu --needed base-devel cmake ninja qt6-base qt6-declarative qt6-tools
 ```
+
+Em Artix, usar os mesmos pacotes quando disponiveis no repositorio habilitado.
 
 ### Windows 11
 
@@ -80,6 +87,10 @@ aqt install-qt windows desktop 6.8.2 win64_msvc2022_64
 Use uma versao disponivel na saida de `aqt list-qt` se `6.8.2` nao estiver
 listada.
 
+Depois, abrir um terminal Developer PowerShell ou garantir que `cl.exe`,
+`cmake`, `ninja` e `windeployqt.exe` estejam no `PATH`. Alternativamente, defina
+`CMAKE_PREFIX_PATH` apontando para `C:\Qt\6.x.x\msvc2022_64`.
+
 ## Build e execucao
 
 ### macOS
@@ -101,6 +112,9 @@ cmake --build build
 ```
 
 ### Build limpo e distribuivel
+
+Os links curtos ficam na raiz de `cpp/` e chamam os scripts completos em
+`cpp/scripts/`.
 
 ```bash
 cd cpp
@@ -134,6 +148,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\build_w11.ps1
 
 Para build+run, use `build_run_macos.sh`, `build_run_debian.sh`,
 `build_run_arch.sh` ou `build_run_w11.ps1`.
+
+Produtos esperados:
+
+- macOS: `dist/macos/<amd64|arm64>/nmr5_rtu`, `NMR5 RTU.app`, `.zip` e `.dmg`.
+- Debian: `dist/debian/<amd64|arm64>/nmr5_rtu`, `.zip` e `.deb`.
+- Arch/Artix: `dist/arch/<amd64|arm64>/nmr5_rtu`, `.zip` e `.pkg.tar.zst`.
+- Windows 11: `dist/w11/<amd64|arm64>/nmr5_rtu.exe` e `.zip`.
+
+O instalador Windows ainda nao e produto esperado neste slice.
 
 ### Debian e Artix
 
@@ -187,7 +210,7 @@ cd cpp
 
 ## Temas
 
-O tema padrao e `Escuro`, que preserva as cores aprovadas do layout atual.
+O tema padrao e `Gruvbox`, com acento laranja e cores aprovadas do layout atual.
 Os temas disponiveis ficam no menu `Tema` da propria janela:
 
 - `Escuro`
@@ -260,4 +283,4 @@ pasta final depois de sucesso:
 - A tabela de cabos inclui `Cor an.`; por isso `Anilha` deve ficar apenas com o conforto necessario para valores como `I`, `II` e `III`.
 - Ajustes de largura devem manter a soma total coerente e evitar aumentar a janela inicial como solucao primaria.
 
-Este slice nao substitui a versao PyQt. Ele existe para avaliar a direcao C++/C++/Qt.
+Este slice nao substitui a versao PyQt. Ele existe para avaliar a direcao C++/Qt.

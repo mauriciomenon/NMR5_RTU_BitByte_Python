@@ -453,14 +453,21 @@ ApplicationWindow {
                     onClicked: tables.searchText = searchDraft
                 }
                 Button {
-                    Layout.preferredWidth: 22
-                    Layout.preferredHeight: 22
+                    Layout.preferredWidth: 14
+                    Layout.preferredHeight: 14
+                    implicitWidth: 14
+                    implicitHeight: 14
+                    padding: 0
+                    topInset: 0
+                    bottomInset: 0
+                    leftInset: 0
+                    rightInset: 0
                     text: ""
                     ToolTip.text: "Tema"
                     ToolTip.visible: hovered
                     ToolTip.delay: 400
                     background: Rectangle {
-                        radius: 11
+                        radius: 7
                         color: Theme.colors.accent
                     }
                     onClicked: cycleTheme()
