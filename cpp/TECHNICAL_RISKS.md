@@ -1,6 +1,6 @@
-# Riscos tecnicos do NMR5 Qt/QML
+# Riscos tecnicos do NMR5 RTU
 
-Este arquivo registra os pontos frageis atuais do slice Qt/QML. Ele nao e um
+Este arquivo registra os pontos frageis atuais do slice C++/Qt. Ele nao e um
 pedido para refatorar tudo agora; use como guia para proteger a interface que
 esta funcionando e escolher mudancas futuras pequenas.
 

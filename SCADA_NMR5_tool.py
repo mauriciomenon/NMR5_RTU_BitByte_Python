@@ -1,8 +1,6 @@
 #!/usr/bin/env -S uv run python
 
 import sys
-import shutil
-import subprocess  # nosec B404
 from functools import partial
 from pathlib import Path
 from typing import cast
@@ -40,33 +38,11 @@ ANALOG_ROW_HEIGHT = 30
 SEARCH_ROW_HEIGHT = 34
 SUBTITLE_ROW_HEIGHT = 28
 COMPACT_SUBTITLE_BUTTON_HEIGHT = 26
-APP_NAME = "NMR5"
-APP_TITLE = "NMR5 - SCADA NMR5"
-APP_VERSION = "0.1.0"
-APP_AUTHOR = "Menon"
-APP_UNKNOWN_VERSION = "Nao encontrado"
-AVAILABLE_THEMES = ("dark", "light", "gray", "blue")
-
-
-def uv_version():
-    uv_path = shutil.which("uv")
-    if not uv_path:
-        return APP_UNKNOWN_VERSION
-    try:
-        # Fixed local CLI probe: no shell and no user-controlled input.
-        result = subprocess.run(
-            [uv_path, "--version"],
-            check=False,
-            capture_output=True,
-            text=True,
-            timeout=1.5,
-        )  # nosec B603
-    except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
-        return APP_UNKNOWN_VERSION
-    output = (result.stdout or result.stderr or "").strip().splitlines()
-    if not output:
-        return APP_UNKNOWN_VERSION
-    return output[0].strip()
+APP_NAME = "NMR5 RTU"
+APP_TITLE = "NMR5 RTU"
+APP_VERSION = "0.2.0"
+APP_AUTHOR = "Mauricio Menon"
+AVAILABLE_THEMES = ("gruvbox", "dark", "light", "gray", "blue")
 
 
 THEME_STYLE_OVERRIDES = {
@@ -113,6 +89,21 @@ QPushButton { background: #2f6891; border-color: #4e7ca4; }
 QPushButton:hover { background: #3e84ad; }
 QTableWidget { background: #163f5f; alternate-background-color: #194b75; gridline-color: #3f6688; selection-background-color: #2f6891; selection-color: #ecf4ff; }
 QHeaderView::section { background: #275f87; color: #ecf4ff; border-color: #4d7190; }
+""",
+    "gruvbox": """
+QMainWindow, QWidget { background: #282828; color: #fbf1c7; }
+QGroupBox { border-color: #665c54; background: #32302f; }
+QGroupBox#sostatPanel { background: #282828; }
+QLabel { color: #fbf1c7; }
+QLabel#analogInlineLabel, QLabel#analogResultLabel { background: #1d2021; color: #ebdbb2; }
+QLabel#analogPrimaryValue, QLabel#analogPrimaryIntValue, QLabel#analogOutputValue { background: #1d2021; border-color: #d5c4a1; color: #fbf1c7; }
+QGroupBox#calcSection { background: #32302f; border-color: #665c54; }
+QLineEdit { background: #1d2021; color: #fbf1c7; border-color: #928374; }
+QLineEdit#analogInputNarrow, QLineEdit#analogInputWide, QComboBox#analogInputMode { border-color: #d5c4a1; }
+QPushButton { background: #3c3836; border-color: #665c54; }
+QPushButton:hover { background: #504945; }
+QTableWidget { background: #1d2021; alternate-background-color: #282828; gridline-color: #504945; selection-background-color: #665c54; selection-color: #fabd2f; }
+QHeaderView::section { background: #3c3836; color: #fbf1c7; border-color: #665c54; }
 """,
 }
 
@@ -327,6 +318,15 @@ class AnalogPanel(QGroupBox):
         self.analog_measured.setText(measured)
         self.calculate_analog()
 
+    def reset_values(self):
+        self.analog_lim_inf.setText("4")
+        self.analog_lim_sup.setText("20")
+        self.analog_range_inf.setText("0")
+        self.analog_range_sup.setText("10")
+        self.analog_input_mode.setCurrentText("Medido")
+        self.analog_measured.setText("5")
+        self.calculate_analog(show_warning=False)
+
     def current_analog_input_mode(self):
         mode_map = {
             "Medido": "measured",
@@ -438,14 +438,14 @@ class App(QMainWindow):
         super().__init__()
         self.setWindowTitle(APP_TITLE)
         self.about_versions = {
-            "uv": uv_version(),
             "python": sys.version.split()[0],
             "pyqt6": PYQT_VERSION_STR,
         }
 
         style_path = Path(__file__).with_name("style.qss")
         self.base_style = style_path.read_text(encoding="utf-8")
-        self.current_theme = "dark"
+        self.current_theme = "gruvbox"
+        self.theme_actions = {}
         self._setup_menus()
         self.apply_theme(self.current_theme)
 
@@ -457,8 +457,8 @@ class App(QMainWindow):
         layout.setSpacing(8)
 
         controls_panel = QWidget()
-        controls_panel.setMinimumWidth(430)
-        controls_panel.setMaximumWidth(450)
+        controls_panel.setMinimumWidth(470)
+        controls_panel.setMaximumWidth(490)
         controls_layout = QVBoxLayout(controls_panel)
         controls_layout.setContentsMargins(0, 0, 0, 0)
         controls_layout.setSpacing(5)
@@ -468,7 +468,17 @@ class App(QMainWindow):
         tables_panel = QWidget()
         tables_layout = QVBoxLayout(tables_panel)
         tables_layout.setContentsMargins(0, 0, 0, 0)
-        tables_layout.addWidget(QLabel("Localizacao das UTRs"))
+        header_layout = QHBoxLayout()
+        header_layout.setContentsMargins(0, 0, 0, 0)
+        header_layout.addWidget(QLabel("Localizacao das UTRs"))
+        header_layout.addStretch(1)
+        theme_button = QPushButton("")
+        theme_button.setObjectName("themeCycleButton")
+        theme_button.setToolTip("tema")
+        theme_button.setFixedSize(18, 18)
+        theme_button.clicked.connect(self.cycle_theme)
+        header_layout.addWidget(theme_button)
+        tables_layout.addLayout(header_layout)
 
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Buscar nas tabelas")
@@ -491,11 +501,11 @@ class App(QMainWindow):
         tables_layout.addLayout(tables_body_layout)
         layout.addWidget(tables_panel, 1)
 
-        self.resize(1440, 680)
+        self.resize(1520, 700)
 
     def _setup_menus(self):
         menu_bar = cast(QMenuBar, self.menuBar())
-        tema_menu = cast(QMenu, menu_bar.addMenu("Tema"))
+        app_menu = cast(QMenu, menu_bar.addMenu("NMR5 RTU"))
 
         theme_group = QActionGroup(self)
         theme_group.setExclusive(True)
@@ -506,27 +516,43 @@ class App(QMainWindow):
             action.setChecked(name == self.current_theme)
             action.triggered.connect(partial(self.apply_theme, name))
             theme_group.addAction(action)
-            tema_menu.addAction(action)
+            app_menu.addAction(action)
+            self.theme_actions[name] = action
 
-        help_menu = cast(QMenu, menu_bar.addMenu("Ajuda"))
-        help_menu.addAction("Sobre", self.show_about)
+        app_menu.addSeparator()
+        app_menu.addAction("Limpar filtros/calculos", self.reset_all)
+        app_menu.addSeparator()
+        app_menu.addAction("Sobre", self.show_about)
 
     def apply_theme(self, theme_name, _checked=False):
         theme_name = theme_name.lower()
         if theme_name not in THEME_STYLE_OVERRIDES:
-            theme_name = "dark"
+            theme_name = "gruvbox"
         self.current_theme = theme_name
         self.setStyleSheet(self.base_style + THEME_STYLE_OVERRIDES[theme_name])
+        for name, action in self.theme_actions.items():
+            action.setChecked(name == theme_name)
+
+    def cycle_theme(self):
+        current_index = AVAILABLE_THEMES.index(self.current_theme)
+        self.apply_theme(AVAILABLE_THEMES[(current_index + 1) % len(AVAILABLE_THEMES)])
 
     def show_about(self):
         lines = [
             f"{APP_NAME} {APP_VERSION}",
             f"Autor: {APP_AUTHOR}",
-            f"UV: {self.about_versions['uv']}",
             f"Python: {self.about_versions['python']}",
             f"PyQt6: {self.about_versions['pyqt6']}",
+            "Build: PyInstaller, Nuitka",
         ]
         QMessageBox.about(self, "Sobre", "\n".join(lines))
+
+    def reset_all(self):
+        self.sostat_panel.limpar_valores()
+        self.analog_panel.reset_values()
+        self.search_input.clear()
+        self.table.clearSelection()
+        self.second_table.clearSelection()
 
     def setupInitialComponents(self, layout):
         self.sostat_panel = SostatPanel()
@@ -564,13 +590,13 @@ class App(QMainWindow):
             header.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
             header.setStretchLastSection(False)
             self.table.setColumnWidth(0, 62)
-            self.table.setColumnWidth(1, 62)
-            self.table.setColumnWidth(2, 34)
-            self.table.setColumnWidth(3, 28)
-            self.table.setColumnWidth(4, 114)
-            self.table.setColumnWidth(5, 56)
-            self.table.setColumnWidth(6, 62)
-            self.table.setColumnWidth(7, 54)
+            self.table.setColumnWidth(1, 72)
+            self.table.setColumnWidth(2, 42)
+            self.table.setColumnWidth(3, 42)
+            self.table.setColumnWidth(4, 150)
+            self.table.setColumnWidth(5, 64)
+            self.table.setColumnWidth(6, 70)
+            self.table.setColumnWidth(7, 60)
         layout.addWidget(panel, 3)
 
     def setupSecondTable(self, layout):

@@ -3,9 +3,11 @@
 #include "TableData.h"
 
 #include <QCoreApplication>
+#include <QClipboard>
 #include <QDebug>
 #include <QDir>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QTimer>
 
 #include <functional>
@@ -20,7 +22,7 @@ QStringList dataFileCandidates(const QString& fileName)
         QStringLiteral(":/data/%1").arg(fileName),
         appDir.filePath(QStringLiteral("data/%1").arg(fileName)),
         appDir.filePath(QStringLiteral("../data/%1").arg(fileName)),
-        appDir.filePath(QStringLiteral("../share/nmr5-qml/data/%1").arg(fileName)),
+        appDir.filePath(QStringLiteral("../share/nmr5-rtu/data/%1").arg(fileName)),
         currentDir.filePath(QStringLiteral("data/%1").arg(fileName)),
     };
 }
@@ -93,6 +95,18 @@ void TableProvider::setSearchText(const QString& value)
     refreshFilteredRows();
     emit searchTextChanged();
     emit rowsChanged();
+}
+
+void TableProvider::clearSearch()
+{
+    setSearchText(QString());
+}
+
+void TableProvider::copyText(const QString& value) const
+{
+    if (auto* clipboard = QGuiApplication::clipboard()) {
+        clipboard->setText(value);
+    }
 }
 
 void TableProvider::refreshFilteredRows()

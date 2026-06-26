@@ -30,21 +30,22 @@ ApplicationWindow {
     property var analogResult: ({})
     property string searchDraft: ""
     property var analogModeOptions: backend.analogModeOptions()
+    readonly property var themeOrder: ["gruvbox", "dark", "light", "gray", "blue", "dracula"]
 
-    Component.onCompleted: calculateAnalog()
+    Component.onCompleted: resetAll()
 
     Dialog {
         id: aboutDialog
         title: "Sobre"
         modal: true
-        width: 440
+        width: 480
         standardButtons: Dialog.Ok
         anchors.centerIn: parent
 
         contentItem: Rectangle {
             color: Theme.colors.window
             implicitWidth: 380
-            implicitHeight: 180
+            implicitHeight: 230
             radius: 6
 
             ColumnLayout {
@@ -67,13 +68,19 @@ ApplicationWindow {
                 }
                 Text {
                     Layout.fillWidth: true
+                    text: "C++: " + aboutCppStandard
+                    color: Theme.colors.text
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    Layout.fillWidth: true
                     text: "Qt: " + aboutQtVersion
                     color: Theme.colors.text
                     wrapMode: Text.Wrap
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "C++: " + aboutCppStandard
+                    text: "Build: " + aboutBuildTools
                     color: Theme.colors.text
                     wrapMode: Text.Wrap
                 }
@@ -83,7 +90,7 @@ ApplicationWindow {
 
     menuBar: MenuBar {
         Menu {
-            title: "Tema"
+            title: "NMR5 RTU"
             Action {
                 text: "Escuro"
                 checkable: true
@@ -120,9 +127,12 @@ ApplicationWindow {
                 checked: Theme.currentName === "dracula"
                 onTriggered: Theme.setTheme("dracula")
             }
-        }
-        Menu {
-            title: "Ajuda"
+            MenuSeparator {}
+            Action {
+                text: "Limpar filtros/calculos"
+                onTriggered: resetAll()
+            }
+            MenuSeparator {}
             Action {
                 text: "Sobre"
                 onTriggered: aboutDialog.open()
@@ -132,6 +142,26 @@ ApplicationWindow {
 
     function calculateAnalog() {
         analogResult = backend.calculateAnalog(limInf, limSup, rangeInf, rangeSup, analogValue, analogMode)
+    }
+
+    function resetAll() {
+        pointInput = ""
+        pointResult = "Resultado"
+        limInf = "4"
+        limSup = "20"
+        rangeInf = "0"
+        rangeSup = "10"
+        analogMode = backend.analogModeMeasured
+        analogValue = "5"
+        searchDraft = ""
+        tables.clearSearch()
+        calculateAnalog()
+    }
+
+    function cycleTheme() {
+        var currentIndex = themeOrder.indexOf(Theme.currentName)
+        var nextIndex = currentIndex < 0 ? 0 : (currentIndex + 1) % themeOrder.length
+        Theme.setTheme(themeOrder[nextIndex])
     }
 
     function applyPreset(low, high, rLow, rHigh, measured) {
@@ -421,6 +451,40 @@ ApplicationWindow {
                     Layout.preferredWidth: 42
                     Layout.preferredHeight: 34
                     onClicked: tables.searchText = searchDraft
+                }
+                Button {
+                    Layout.preferredWidth: 22
+                    Layout.preferredHeight: 22
+                    text: ""
+                    ToolTip.text: "Tema"
+                    ToolTip.visible: hovered
+                    ToolTip.delay: 400
+                    background: Rectangle {
+                        radius: 11
+                        color: Theme.colors.accent
+                    }
+                    onClicked: cycleTheme()
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                visible: tables.searchText.length > 0
+                Text {
+                    Layout.fillWidth: true
+                    text: "Filtro ativo: " + tables.searchText
+                    color: Theme.colors.activeText
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+                Button {
+                    text: "Limpar"
+                    Layout.preferredWidth: 64
+                    Layout.preferredHeight: 24
+                    onClicked: {
+                        searchDraft = ""
+                        tables.clearSearch()
+                    }
                 }
             }
 

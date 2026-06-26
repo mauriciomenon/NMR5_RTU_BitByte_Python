@@ -16,7 +16,7 @@ stage_dist_dir="$stage_dist_parent/python-nuitka-arch-$arch-$$"
 old_dist_dir="$dist_dir.previous.$$"
 nuitka_output_dir="$stage_build_dir/nuitka-output"
 package_root="$stage_build_dir/pkgroot"
-product_name="nmr5_pyqt_nuitka"
+product_name="nmr5_rtu_nuitka"
 
 trap cleanup_failed_build EXIT
 prepare_stage
@@ -42,8 +42,8 @@ mkdir -p "$package_root/usr/local/bin" "$package_root/opt"
 cp "$stage_dist_dir/$product_name" "$package_root/usr/local/bin/$product_name"
 cp -R "$stage_dist_dir/${product_name}_runtime" "$package_root/opt/$product_name"
 sed -i "s#${product_name}_runtime/$product_name#/opt/$product_name/$product_name#" "$package_root/usr/local/bin/$product_name"
-cmake -E tar cf "$stage_dist_dir/nmr5-pyqt-nuitka-$version-arch-$arch.zip" --format=zip -- "$package_root"
-tar --zstd -cf "$stage_dist_dir/nmr5-pyqt-nuitka-$version-arch-$arch.pkg.tar.zst" -C "$package_root" .
+cmake -E tar cf "$stage_dist_dir/nmr5-rtu-nuitka-$version-arch-$arch.zip" --format=zip -- "$package_root"
+tar --zstd -cf "$stage_dist_dir/nmr5-rtu-nuitka-$version-arch-$arch.pkg.tar.zst" -C "$package_root" .
 
 publish_dist
 rm -rf "$build_dir" "$stage_build_dir"

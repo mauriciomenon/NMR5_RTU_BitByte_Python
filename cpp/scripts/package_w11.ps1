@@ -13,8 +13,8 @@ $ErrorActionPreference = "Stop"
 
 $InstallParent = Split-Path $InstallDir -Parent
 $StageRoot = Join-Path $InstallParent ".stage"
-$StageInstallDir = Join-Path $StageRoot "package-$PID\nmr5_qml"
-$StageZipPath = Join-Path $StageRoot "package-$PID\nmr5-qml-$Version-w11-with-qt.zip"
+$StageInstallDir = Join-Path $StageRoot "package-$PID\nmr5_rtu"
+$StageZipPath = Join-Path $StageRoot "package-$PID\nmr5-rtu-$Version-w11-with-qt.zip"
 
 try {
     if (Test-Path $StageInstallDir) {
@@ -24,7 +24,7 @@ try {
 
     cmake --install $BuildDir --prefix $StageInstallDir
 
-    $ExePath = Join-Path $StageInstallDir "bin\nmr5_qml.exe"
+    $ExePath = Join-Path $StageInstallDir "bin\nmr5_rtu.exe"
     if (-not (Test-Path $ExePath)) {
         throw "Executable not found: $ExePath"
     }
@@ -47,7 +47,7 @@ try {
     New-Item -ItemType Directory -Force -Path (Split-Path $StageZipPath -Parent) | Out-Null
     Compress-Archive -Path (Join-Path $StageInstallDir "*") -DestinationPath $StageZipPath
 
-    $ZipPath = Join-Path $InstallParent "nmr5-qml-$Version-w11-with-qt.zip"
+    $ZipPath = Join-Path $InstallParent "nmr5-rtu-$Version-w11-with-qt.zip"
     if (Test-Path $InstallDir) {
         Remove-Item -Recurse -Force $InstallDir
     }
@@ -56,7 +56,7 @@ try {
     }
     Move-Item -Force $StageInstallDir $InstallDir
     Move-Item -Force $StageZipPath $ZipPath
-    Copy-Item -Force (Join-Path $InstallDir "bin\nmr5_qml.exe") (Join-Path $InstallParent "nmr5_qml.exe")
+    Copy-Item -Force (Join-Path $InstallDir "bin\nmr5_rtu.exe") (Join-Path $InstallParent "nmr5_rtu.exe")
 
     Write-Output "Created $ZipPath"
 } finally {

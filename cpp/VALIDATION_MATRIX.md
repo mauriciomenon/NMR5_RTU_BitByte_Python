@@ -1,6 +1,6 @@
-# NMR5 Qt/QML validation matrix
+# NMR5 RTU validation matrix
 
-This file records what was actually validated for the Qt/QML slice and what is
+This file records what was actually validated for the C++/Qt slice and what is
 still pending on each target platform.
 
 ## Artifact types
@@ -23,16 +23,16 @@ still pending on each target platform.
 ```bash
 cd cpp
 ./build_macos.sh
-./check_runtime_log_macos.sh dist/macos/arm64/nmr5_qml /tmp/nmr5-runtime-check.log
-./check_visual_smoke_macos.sh dist/macos/arm64/nmr5_qml /tmp/nmr5-visual-smoke.png /tmp/nmr5-visual-smoke.log
+./check_runtime_log_macos.sh dist/macos/arm64/nmr5_rtu /tmp/nmr5-runtime-check.log
+./check_visual_smoke_macos.sh dist/macos/arm64/nmr5_rtu /tmp/nmr5-visual-smoke.png /tmp/nmr5-visual-smoke.log
 ```
 
 Validated outputs:
 
-- `dist/macos/<arch>/nmr5_qml`
-- `dist/macos/<arch>/NMR5.app`
-- `dist/macos/<arch>/nmr5-qml-0.1.0-macos-with-qt.zip`
-- `dist/macos/<arch>/nmr5-qml-0.1.0-macos-with-qt.dmg` when supported by `hdiutil`
+- `dist/macos/<arch>/nmr5_rtu`
+- `dist/macos/<arch>/NMR5 RTU.app`
+- `dist/macos/<arch>/nmr5-rtu-0.2.0-macos-with-qt.zip`
+- `dist/macos/<arch>/nmr5-rtu-0.2.0-macos-with-qt.dmg` when supported by `hdiutil`
 
 ## Debian command set
 

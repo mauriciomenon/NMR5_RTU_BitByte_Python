@@ -7,4 +7,4 @@ source "$root_dir/scripts/python/lib/build_common.sh"
 
 "$root_dir/scripts/python/build_python_arch.sh"
 arch="$(normalize_arch)"
-"$root_dir/dist/arch/$arch/nmr5_pyqt"
+"$root_dir/dist/arch/$arch/nmr5_rtu"

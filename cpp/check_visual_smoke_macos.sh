@@ -7,7 +7,7 @@ case "$arch" in
     x86_64|amd64) arch="amd64" ;;
 esac
 
-app_path="${1:-dist/macos/$arch/nmr5_qml}"
+app_path="${1:-dist/macos/$arch/nmr5_rtu}"
 out_path="${2:-/tmp/nmr5-cpp-visual-smoke.png}"
 log_path="${3:-/tmp/nmr5-cpp-visual-smoke.log}"
 wait_timeout_seconds="${NMR5_VISUAL_TIMEOUT_SECONDS:-10}"

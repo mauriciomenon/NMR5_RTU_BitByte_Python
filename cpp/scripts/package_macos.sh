@@ -7,11 +7,11 @@ version="${3:?missing version}"
 
 root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source_qml_dir="$root_dir/qml"
-app_name="NMR5-QML"
+app_name="NMR5 RTU"
 bundle_executable="$app_name"
 bundle_dir="$out_dir/$app_name.app"
-zip_path="$out_dir/nmr5-qml-$version-macos-with-qt.zip"
-dmg_path="$out_dir/nmr5-qml-$version-macos-with-qt.dmg"
+zip_path="$out_dir/nmr5-rtu-$version-macos-with-qt.zip"
+dmg_path="$out_dir/nmr5-rtu-$version-macos-with-qt.dmg"
 deploy_log="$out_dir/macdeployqt.log"
 build_dir="$(cd "$(dirname "$exe_path")" && pwd)"
 stage_parent="$out_dir/.stage"
@@ -21,7 +21,7 @@ stage_zip_path="$stage_dir/$(basename "$zip_path")"
 stage_dmg_path="$stage_dir/$(basename "$dmg_path")"
 stage_deploy_log="$stage_dir/macdeployqt.log"
 stage_lib_dir="$stage_dir/lib"
-entitlements_path="$stage_dir/nmr5-qml.entitlements.plist"
+entitlements_path="$stage_dir/nmr5-rtu.entitlements.plist"
 
 remove_macos_metadata() {
     local target_path="$1"
@@ -128,11 +128,11 @@ cat >"$stage_bundle_dir/Contents/Info.plist" <<PLIST
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleIdentifier</key>
-    <string>br.com.menon.nmr5.qml</string>
+    <string>br.com.menon.nmr5.rtu</string>
     <key>CFBundleName</key>
-    <string>NMR5 QML</string>
+    <string>NMR5 RTU</string>
     <key>CFBundleDisplayName</key>
-    <string>NMR5 QML</string>
+    <string>NMR5 RTU</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
@@ -214,11 +214,11 @@ fi
 COPYFILE_DISABLE=1 ditto -c -k --norsrc --keepParent "$stage_bundle_dir" "$stage_zip_path"
 if command -v hdiutil >/dev/null 2>&1; then
     echo "Creating dmg at $stage_dmg_path"
-    if hdiutil create -ov -format UDZO -srcfolder "$stage_bundle_dir" -volname "NMR5 QML" "$stage_dmg_path"; then
+    if hdiutil create -ov -format UDZO -srcfolder "$stage_bundle_dir" -volname "NMR5 RTU" "$stage_dmg_path"; then
         publish_outputs
         echo "Created $zip_path"
         echo "Created $dmg_path"
-    elif hdiutil create -ov -format UDBZ -srcfolder "$stage_bundle_dir" -volname "NMR5 QML" "$stage_dmg_path"; then
+    elif hdiutil create -ov -format UDBZ -srcfolder "$stage_bundle_dir" -volname "NMR5 RTU" "$stage_dmg_path"; then
         publish_outputs
         echo "Created $zip_path"
         echo "Created $dmg_path with fallback format"

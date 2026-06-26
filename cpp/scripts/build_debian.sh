@@ -22,9 +22,9 @@ cmake_cmd="$(select_cmake)"
 configure_build_and_test "$cmake_cmd"
 "$cmake_cmd" --install "$stage_build_dir" --prefix "$install_dir"
 
-cp "$stage_build_dir/nmr5_qml" "$stage_dist_dir/nmr5_qml"
-chmod +x "$stage_dist_dir/nmr5_qml"
-"$cmake_cmd" -E tar cf "$stage_dist_dir/nmr5-qml-$version-debian-$arch.zip" --format=zip -- "$install_dir"
+cp "$stage_build_dir/nmr5_rtu" "$stage_dist_dir/nmr5_rtu"
+chmod +x "$stage_dist_dir/nmr5_rtu"
+"$cmake_cmd" -E tar cf "$stage_dist_dir/nmr5-rtu-$version-debian-$arch.zip" --format=zip -- "$install_dir"
 cpack --config "$stage_build_dir/CPackConfig.cmake" -G DEB -B "$stage_dist_dir"
 
 publish_dist

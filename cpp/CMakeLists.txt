@@ -4,7 +4,7 @@ if(APPLE)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "26.0" CACHE STRING "macOS deployment target used by CMake" FORCE)
 endif()
 
-project(NMR5QtQml VERSION 0.1.0 LANGUAGES CXX)
+project(NMR5RTU VERSION 0.2.0 LANGUAGES CXX)
 
 include(GNUInstallDirs)
 include(CTest)
@@ -69,7 +69,7 @@ target_link_libraries(nmr5_backend
         Qt6::Core
 )
 
-qt_add_executable(nmr5_qml
+qt_add_executable(nmr5_rtu
     src/main.cpp
     src/TableData.cpp
     src/TableData.h
@@ -77,14 +77,14 @@ qt_add_executable(nmr5_qml
     src/TableProvider.h
 )
 
-qt_add_resources(nmr5_qml table_data
+qt_add_resources(nmr5_rtu table_data
     PREFIX "/"
     FILES
         data/rtu_rows.csv
         data/cable_rows.csv
 )
 
-qt_add_qml_module(nmr5_qml
+qt_add_qml_module(nmr5_rtu
     URI NMR5
     VERSION 1.0
     QML_FILES
@@ -98,7 +98,7 @@ qt_add_qml_module(nmr5_qml
         qml/Theme.qml
 )
 
-target_link_libraries(nmr5_qml
+target_link_libraries(nmr5_rtu
     PRIVATE
         nmr5_backend
         nmr5_calculators
@@ -110,8 +110,10 @@ target_link_libraries(nmr5_qml
 )
 
 if(APPLE)
-    set_property(TARGET nmr5_qml PROPERTY MACOSX_DEPLOYMENT_TARGET "26.0")
+    set_property(TARGET nmr5_rtu PROPERTY MACOSX_DEPLOYMENT_TARGET "26.0")
 endif()
+
+set_target_properties(nmr5_rtu PROPERTIES OUTPUT_NAME nmr5_rtu)
 
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
@@ -119,6 +121,8 @@ if(BUILD_TESTING)
     add_executable(nmr5_calculator_tests
         src/TableData.cpp
         src/TableData.h
+        src/TableProvider.cpp
+        src/TableProvider.h
         tests/calculator_tests.cpp
     )
 
@@ -126,25 +130,26 @@ if(BUILD_TESTING)
         PRIVATE
             nmr5_backend
             nmr5_calculators
+            Qt6::Gui
             Qt6::Test
     )
 
     add_test(NAME nmr5_calculator_tests COMMAND nmr5_calculator_tests)
 endif()
 
-install(TARGETS nmr5_qml
+install(TARGETS nmr5_rtu
     BUNDLE DESTINATION .
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
 install(DIRECTORY data/
-    DESTINATION ${CMAKE_INSTALL_DATADIR}/nmr5-qml/data
+    DESTINATION ${CMAKE_INSTALL_DATADIR}/nmr5-rtu/data
     FILES_MATCHING PATTERN "*.csv"
 )
 
-set(CPACK_PACKAGE_NAME "nmr5-qml")
-set(CPACK_PACKAGE_VENDOR "NMR5")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "NMR5 Qt/QML interface slice")
+set(CPACK_PACKAGE_NAME "nmr5-rtu")
+set(CPACK_PACKAGE_VENDOR "Mauricio Menon")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "NMR5 RTU C++20 Qt interface")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
 set(NMR5_DIST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dist")
 set(NMR5_PLATFORM_DIST_DIR "${NMR5_DIST_DIR}/${NMR5_DIST_OS}/${NMR5_DIST_ARCH}")
@@ -152,7 +157,7 @@ set(NMR5_PACKAGE_PURE_DIR "${NMR5_PLATFORM_DIST_DIR}/pure")
 set(NMR5_PACKAGE_PURE_STAGE_DIR "${NMR5_PLATFORM_DIST_DIR}/pure.stage")
 set(CPACK_PACKAGE_DIRECTORY "${NMR5_PACKAGE_PURE_DIR}")
 set(CPACK_GENERATOR "TGZ;ZIP")
-set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Menon")
+set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Mauricio Menon")
 set(CPACK_DEBIAN_PACKAGE_SECTION "utils")
 set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS OFF)
 
@@ -165,20 +170,20 @@ add_custom_target(package_pure
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${NMR5_PACKAGE_PURE_STAGE_DIR}/_CPack_Packages"
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${NMR5_PACKAGE_PURE_DIR}"
     COMMAND ${CMAKE_COMMAND} -E rename "${NMR5_PACKAGE_PURE_STAGE_DIR}" "${NMR5_PACKAGE_PURE_DIR}"
-    DEPENDS nmr5_qml
+    DEPENDS nmr5_rtu
     COMMENT "Generating pure package without bundled Qt runtime"
 )
 
 if(APPLE)
     add_custom_target(package_with_qt
         COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_macos.sh"
-            "$<TARGET_FILE:nmr5_qml>"
+            "$<TARGET_FILE:nmr5_rtu>"
             "${NMR5_PLATFORM_DIST_DIR}"
             "${PROJECT_VERSION}"
         COMMAND ${CMAKE_COMMAND} -E rm -f
             "${NMR5_PLATFORM_DIST_DIR}/.DS_Store"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        DEPENDS nmr5_qml
+        DEPENDS nmr5_rtu
         COMMENT "Generating macOS package with bundled Qt runtime"
     )
 elseif(WIN32)
@@ -186,20 +191,20 @@ elseif(WIN32)
         COMMAND powershell -ExecutionPolicy Bypass -File
             "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_w11.ps1"
             -BuildDir "${CMAKE_BINARY_DIR}"
-            -InstallDir "${NMR5_PLATFORM_DIST_DIR}/nmr5_qml"
+            -InstallDir "${NMR5_PLATFORM_DIST_DIR}/nmr5_rtu"
             -Version "${PROJECT_VERSION}"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        DEPENDS nmr5_qml
+        DEPENDS nmr5_rtu
         COMMENT "Generating Windows package with bundled Qt runtime"
     )
 elseif(UNIX)
     add_custom_target(package_with_qt
         COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/scripts/package_debian.sh"
-            "$<TARGET_FILE:nmr5_qml>"
+            "$<TARGET_FILE:nmr5_rtu>"
             "${NMR5_PLATFORM_DIST_DIR}"
             "${PROJECT_VERSION}"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        DEPENDS nmr5_qml
+        DEPENDS nmr5_rtu
         COMMENT "Generating Linux package with bundled Qt runtime"
     )
 endif()

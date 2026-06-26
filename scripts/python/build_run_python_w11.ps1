@@ -14,4 +14,4 @@ if ($Arch -eq "AMD64") {
     $Arch = $Arch.ToLowerInvariant()
 }
 
-& (Join-Path $RootDir "dist\w11\$Arch\nmr5_pyqt.exe")
+& (Join-Path $RootDir "dist\w11\$Arch\nmr5_rtu.exe")

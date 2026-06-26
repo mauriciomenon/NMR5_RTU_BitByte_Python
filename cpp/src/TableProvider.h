@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QString>
 #include <QVariantList>
 
 class TableProvider final : public QObject {
@@ -20,6 +21,8 @@ public:
     [[nodiscard]] QVariantList filteredCableRows() const;
     [[nodiscard]] QString searchText() const;
     void setSearchText(const QString& value);
+    Q_INVOKABLE void clearSearch();
+    Q_INVOKABLE void copyText(const QString& value) const;
 
 signals:
     void rowsChanged();

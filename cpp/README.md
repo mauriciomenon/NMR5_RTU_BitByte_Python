@@ -1,6 +1,6 @@
-# NMR5 Qt/QML slice
+# NMR5 RTU slice
 
-Versao C++/Qt/QML experimental da interface NMR5.
+Versao C++/Qt experimental da interface NMR5.
 
 ## Objetivo
 
@@ -88,7 +88,7 @@ listada.
 cd cpp
 qt-cmake -S . -B build -G Ninja
 cmake --build build
-./build/nmr5_qml
+./build/nmr5_rtu
 ```
 
 Se `qt-cmake` nao estiver no `PATH`:
@@ -97,7 +97,7 @@ Se `qt-cmake` nao estiver no `PATH`:
 cd cpp
 $(brew --prefix qt)/bin/qt-cmake -S . -B build -G Ninja
 cmake --build build
-./build/nmr5_qml
+./build/nmr5_rtu
 ```
 
 ### Build limpo e distribuivel
@@ -141,7 +141,7 @@ Para build+run, use `build_run_macos.sh`, `build_run_debian.sh`,
 cd cpp
 cmake -S . -B build -G Ninja
 cmake --build build
-./build/nmr5_qml
+./build/nmr5_rtu
 ```
 
 ### Windows 11
@@ -150,7 +150,7 @@ cmake --build build
 cd C:\path\Hitachi_NMR5_bibyte_java2qt6_port\cpp
 C:\Qt\6.x.x\msvc2022_64\bin\qt-cmake.bat -S . -B build -G Ninja
 cmake --build build
-.\build\nmr5_qml.exe
+.\build\nmr5_rtu.exe
 ```
 
 Build alternativo com CMake puro:
@@ -159,7 +159,7 @@ Build alternativo com CMake puro:
 cd C:\path\Hitachi_NMR5_bibyte_java2qt6_port\cpp
 cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH=C:\Qt\6.x.x\msvc2022_64
 cmake --build build
-.\build\nmr5_qml.exe
+.\build\nmr5_rtu.exe
 ```
 
 ## Validacao local
@@ -260,4 +260,4 @@ pasta final depois de sucesso:
 - A tabela de cabos inclui `Cor an.`; por isso `Anilha` deve ficar apenas com o conforto necessario para valores como `I`, `II` e `III`.
 - Ajustes de largura devem manter a soma total coerente e evitar aumentar a janela inicial como solucao primaria.
 
-Este slice nao substitui a versao PyQt. Ele existe para avaliar a direcao C++/Qt/QML.
+Este slice nao substitui a versao PyQt. Ele existe para avaliar a direcao C++/C++/Qt.

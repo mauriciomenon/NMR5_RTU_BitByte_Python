@@ -2,6 +2,7 @@
 #include "AppBackend.h"
 #include "PointCalculator.h"
 #include "TableData.h"
+#include "TableProvider.h"
 
 #include <QtTest/QtTest>
 
@@ -40,6 +41,7 @@ private slots:
     void pointBlock();
     void pointPseudoAndInvalidText();
     void tableDataLoadsCsvRows();
+    void tableProviderClearsSearch();
 };
 
 void CalculatorTests::analogMeasuredInput()
@@ -363,6 +365,18 @@ void CalculatorTests::tableDataLoadsCsvRows()
     const QVariantList shortRows = TableData::cableRowsFromCsv(shortPath, &error);
     QVERIFY(shortRows.isEmpty());
     QCOMPARE(error, QStringLiteral("Linha CSV invalida: 2"));
+}
+
+void CalculatorTests::tableProviderClearsSearch()
+{
+    TableProvider provider;
+    provider.setSearchText(QStringLiteral("UTR612"));
+    QCOMPARE(provider.searchText(), QStringLiteral("utr612"));
+    QCOMPARE(provider.filteredRtuRows().size(), 1);
+
+    provider.clearSearch();
+    QVERIFY(provider.searchText().isEmpty());
+    QCOMPARE(provider.filteredRtuRows().size(), provider.rtuRows().size());
 }
 
 QTEST_APPLESS_MAIN(CalculatorTests)

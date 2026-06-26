@@ -27,9 +27,9 @@ rm -rf "$stage_dir"
 mkdir -p "$stage_dir"
 
 cmake --install "$build_dir" --prefix "$install_dir"
-cp "$exe_path" "$stage_dir/nmr5_qml"
-chmod +x "$stage_dir/nmr5_qml"
-cmake -E tar cf "$stage_dir/nmr5-qml-$version-debian.zip" --format=zip -- "$install_dir"
+cp "$exe_path" "$stage_dir/nmr5_rtu"
+chmod +x "$stage_dir/nmr5_rtu"
+cmake -E tar cf "$stage_dir/nmr5-rtu-$version-debian.zip" --format=zip -- "$install_dir"
 cpack --config "$build_dir/CPackConfig.cmake" -G DEB -B "$stage_dir"
 
 rm -rf "$old_out_dir"

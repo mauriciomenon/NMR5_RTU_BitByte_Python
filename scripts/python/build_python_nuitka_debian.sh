@@ -16,8 +16,8 @@ stage_dist_dir="$stage_dist_parent/python-nuitka-debian-$arch-$$"
 old_dist_dir="$dist_dir.previous.$$"
 nuitka_output_dir="$stage_build_dir/nuitka-output"
 package_root="$stage_build_dir/debroot"
-product_name="nmr5_pyqt_nuitka"
-package_name="nmr5-pyqt-nuitka"
+product_name="nmr5_rtu_nuitka"
+package_name="nmr5-rtu-nuitka"
 
 trap cleanup_failed_build EXIT
 prepare_stage
@@ -49,12 +49,12 @@ Version: $version
 Section: utils
 Priority: optional
 Architecture: $arch
-Maintainer: Menon
-Description: NMR5 PyQt6 SCADA conversion utility built with Nuitka
+Maintainer: Mauricio Menon
+Description: NMR5 RTU SCADA conversion utility built with Nuitka
 CONTROL
 
-cmake -E tar cf "$stage_dist_dir/nmr5-pyqt-nuitka-$version-debian-$arch.zip" --format=zip -- "$package_root"
-dpkg-deb --build "$package_root" "$stage_dist_dir/nmr5-pyqt-nuitka-$version-debian-$arch.deb"
+cmake -E tar cf "$stage_dist_dir/nmr5-rtu-nuitka-$version-debian-$arch.zip" --format=zip -- "$package_root"
+dpkg-deb --build "$package_root" "$stage_dist_dir/nmr5-rtu-nuitka-$version-debian-$arch.deb"
 
 publish_dist
 rm -rf "$build_dir" "$stage_build_dir"

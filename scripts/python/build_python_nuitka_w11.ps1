@@ -18,7 +18,7 @@ $DistDir = Join-Path $RootDir "dist\w11\$Arch\nuitka"
 $StageParent = Join-Path $RootDir "dist\.stage"
 $StageDistDir = Join-Path $StageParent "python-nuitka-w11-$Arch-$PID"
 $OldDistDir = "$DistDir.previous.$PID"
-$ProductName = "nmr5_pyqt_nuitka"
+$ProductName = "nmr5_rtu_nuitka"
 
 function Invoke-StageCleanup {
     if (Test-Path $StageBuildDir) {
@@ -71,7 +71,7 @@ try {
 
     Copy-Item -Recurse -Force $RuntimeDir (Join-Path $StageDistDir "${ProductName}_runtime")
     Copy-Item -Force $ExePath (Join-Path $StageDistDir "$ProductName.exe")
-    Compress-Archive -Path (Join-Path $StageDistDir "*") -DestinationPath (Join-Path $StageDistDir "nmr5-pyqt-nuitka-$Version-w11-$Arch.zip")
+    Compress-Archive -Path (Join-Path $StageDistDir "*") -DestinationPath (Join-Path $StageDistDir "nmr5-rtu-nuitka-$Version-w11-$Arch.zip")
 
     Publish-Dist
     if (Test-Path $BuildDir) {

@@ -18,7 +18,7 @@ $DistDir = Join-Path $RootDir "dist\w11\$Arch"
 $StageParent = Join-Path $RootDir "dist\.stage"
 $StageDistDir = Join-Path $StageParent "w11-$Arch-$PID"
 $OldDistDir = "$DistDir.previous.$PID"
-$InstallDir = Join-Path $StageDistDir "nmr5_qml"
+$InstallDir = Join-Path $StageDistDir "nmr5_rtu"
 
 function Invoke-StageCleanup {
     if (Test-Path $StageBuildDir) {
@@ -59,7 +59,7 @@ try {
     & ctest --test-dir $StageBuildDir --output-on-failure
     & $CMake --install $StageBuildDir --prefix $InstallDir
 
-    $ExePath = Join-Path $InstallDir "bin\nmr5_qml.exe"
+    $ExePath = Join-Path $InstallDir "bin\nmr5_rtu.exe"
     if (-not (Test-Path $ExePath)) {
         throw "Executable not found: $ExePath"
     }
@@ -76,8 +76,8 @@ try {
         & $WinDeployQt --qmldir $QmlDir $ExePath
     }
 
-    Copy-Item -Force $ExePath (Join-Path $StageDistDir "nmr5_qml.exe")
-    Compress-Archive -Path (Join-Path $InstallDir "*") -DestinationPath (Join-Path $StageDistDir "nmr5-qml-$Version-w11-$Arch.zip")
+    Copy-Item -Force $ExePath (Join-Path $StageDistDir "nmr5_rtu.exe")
+    Compress-Archive -Path (Join-Path $InstallDir "*") -DestinationPath (Join-Path $StageDistDir "nmr5-rtu-$Version-w11-$Arch.zip")
     Publish-Dist
     if (Test-Path $BuildDir) {
         Remove-Item -Recurse -Force $BuildDir

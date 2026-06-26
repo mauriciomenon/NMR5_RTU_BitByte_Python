@@ -5,8 +5,8 @@ import QtQuick
 QtObject {
     id: theme
 
-    property string currentName: "dark"
-    property var colors: dark
+    property string currentName: "gruvbox"
+    property var colors: gruvbox
 
     readonly property var dark: ({
         window: "#202224",
@@ -30,7 +30,9 @@ QtObject {
         rowOdd: "#1b1e20",
         scrollbar: "#6f7a84",
         buttonBg: "#2f3438",
-        accent: "#7aa2f7"
+        accent: "#7aa2f7",
+        activeBg: "#28435f",
+        activeText: "#d7eaff"
     })
 
     readonly property var light: ({
@@ -55,7 +57,9 @@ QtObject {
         rowOdd: "#f0f4f8",
         scrollbar: "#697586",
         buttonBg: "#dce3ea",
-        accent: "#2563eb"
+        accent: "#2563eb",
+        activeBg: "#dbeafe",
+        activeText: "#1d4ed8"
     })
 
     readonly property var gray: ({
@@ -80,7 +84,9 @@ QtObject {
         rowOdd: "#e6ebf0",
         scrollbar: "#6f7b86",
         buttonBg: "#c2cad3",
-        accent: "#4b6f8f"
+        accent: "#4b6f8f",
+        activeBg: "#cbd5df",
+        activeText: "#26445f"
     })
 
     readonly property var blue: ({
@@ -105,7 +111,9 @@ QtObject {
         rowOdd: "#eaf4ff",
         scrollbar: "#5f82a6",
         buttonBg: "#b9d5f0",
-        accent: "#1d64b7"
+        accent: "#1d64b7",
+        activeBg: "#b9d5f0",
+        activeText: "#0f3f73"
     })
 
     readonly property var gruvbox: ({
@@ -130,7 +138,9 @@ QtObject {
         rowOdd: "#282828",
         scrollbar: "#928374",
         buttonBg: "#3c3836",
-        accent: "#b8bb26"
+        accent: "#b8bb26",
+        activeBg: "#3c3836",
+        activeText: "#fabd2f"
     })
 
     readonly property var dracula: ({
@@ -155,7 +165,9 @@ QtObject {
         rowOdd: "#21222c",
         scrollbar: "#6272a4",
         buttonBg: "#343746",
-        accent: "#bd93f9"
+        accent: "#bd93f9",
+        activeBg: "#44475a",
+        activeText: "#f1fa8c"
     })
 
     function setTheme(name) {

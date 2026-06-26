@@ -8,4 +8,4 @@ source "$root_dir/scripts/lib/build_common.sh"
 "$root_dir/scripts/build_arch.sh"
 arch="$(normalize_arch)"
 
-"$root_dir/dist/arch/$arch/nmr5_qml"
+"$root_dir/dist/arch/$arch/nmr5_rtu"

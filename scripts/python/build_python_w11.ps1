@@ -58,20 +58,20 @@ try {
         --clean `
         --onefile `
         --noconsole `
-        --name nmr5_pyqt `
+        --name nmr5_rtu `
         --distpath (Join-Path $StageBuildDir "dist") `
         --workpath (Join-Path $StageBuildDir "work") `
         --specpath (Join-Path $StageBuildDir "spec") `
         --add-data "style.qss;." `
         (Join-Path $RootDir "SCADA_NMR5_tool.py")
 
-    $ExePath = Join-Path $StageBuildDir "dist\nmr5_pyqt.exe"
+    $ExePath = Join-Path $StageBuildDir "dist\nmr5_rtu.exe"
     if (-not (Test-Path $ExePath)) {
         throw "Executable not found: $ExePath"
     }
 
-    Copy-Item -Force $ExePath (Join-Path $StageDistDir "nmr5_pyqt.exe")
-    Compress-Archive -Path (Join-Path $StageDistDir "nmr5_pyqt.exe") -DestinationPath (Join-Path $StageDistDir "nmr5-pyqt-$Version-w11-$Arch.zip")
+    Copy-Item -Force $ExePath (Join-Path $StageDistDir "nmr5_rtu.exe")
+    Compress-Archive -Path (Join-Path $StageDistDir "nmr5_rtu.exe") -DestinationPath (Join-Path $StageDistDir "nmr5-rtu-pyqt-$Version-w11-$Arch.zip")
 
     Publish-Dist
     if (Test-Path $BuildDir) {

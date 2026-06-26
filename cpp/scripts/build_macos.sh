@@ -20,9 +20,9 @@ prepare_stage
 cmake_cmd="$(select_cmake prefer-qt)"
 configure_build_and_test "$cmake_cmd"
 
-cp "$stage_build_dir/nmr5_qml" "$stage_dist_dir/nmr5_qml"
-chmod +x "$stage_dist_dir/nmr5_qml"
-"$root_dir/scripts/package_macos.sh" "$stage_build_dir/nmr5_qml" "$stage_dist_dir" "$version"
+cp "$stage_build_dir/nmr5_rtu" "$stage_dist_dir/nmr5_rtu"
+chmod +x "$stage_dist_dir/nmr5_rtu"
+"$root_dir/scripts/package_macos.sh" "$stage_build_dir/nmr5_rtu" "$stage_dist_dir" "$version"
 
 publish_dist
 remove_macos_metadata "$root_dir/dist"

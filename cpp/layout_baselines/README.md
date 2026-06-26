@@ -19,6 +19,6 @@ Snapshot atual:
 - `2026-05-08_001348_mac_ok.tar.gz`
 - Commit base: `155b615`
 - Plataforma validada: macOS
-- App: `cpp/build/nmr5_qml`
+- App: `cpp/build/nmr5_rtu`
 - Comentario: layout aprovado visualmente no macOS apos ajuste de proporcao,
   alinhamento e largura da area de calculadoras.

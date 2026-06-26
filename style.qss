@@ -186,6 +186,21 @@ QPushButton#analogPresetButton {
     font-size: 10px;
 }
 
+QPushButton#themeCycleButton {
+    background: #b8bb26;
+    border: 0;
+    border-radius: 9px;
+    padding: 0;
+    min-width: 18px;
+    max-width: 18px;
+    min-height: 18px;
+    max-height: 18px;
+}
+
+QPushButton#themeCycleButton:hover {
+    background: #d8db4c;
+}
+
 QPushButton:hover {
     background: #5c646b;
 }

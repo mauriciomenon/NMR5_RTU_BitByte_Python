@@ -6,7 +6,7 @@ de UTRs e cabos.
 
 ## Versao
 
-Versao atual do pacote: `0.1.0`
+Versao atual do pacote: `0.2.0`
 
 A versao fica definida em `pyproject.toml`.
 
@@ -115,11 +115,11 @@ Windows 11 PowerShell com Nuitka:
 
 No macOS, os produtos esperados sao:
 
-- `dist/macos/<arch>/nmr5_pyqt`
-- `dist/macos/<arch>/nmr5_pyqt_runtime/`
-- `dist/macos/<arch>/NMR5.app`
-- `dist/macos/<arch>/nmr5-pyqt-<version>-macos-<arch>.zip`
-- `dist/macos/<arch>/nmr5-pyqt-<version>-macos-<arch>.dmg`, quando `hdiutil` estiver disponivel e funcional.
+- `dist/macos/<arch>/nmr5_rtu`
+- `dist/macos/<arch>/nmr5_rtu_runtime/`
+- `dist/macos/<arch>/NMR5 RTU.app`
+- `dist/macos/<arch>/nmr5-rtu-pyqt-<version>-macos-<arch>.zip`
+- `dist/macos/<arch>/nmr5-rtu-pyqt-<version>-macos-<arch>.dmg`, quando `hdiutil` estiver disponivel e funcional.
 
 Os produtos Nuitka ficam em `dist/<os>/<arch>/nuitka/` para nao sobrescrever o
 build PyInstaller validado.

@@ -11,6 +11,11 @@ ColumnLayout {
     property var rows: []
     property int indexWidth: 28
     property var columnWidths: []
+    property int sortColumn: -1
+    property bool sortAscending: true
+    property int selectedRow: -1
+    property int selectedColumn: -1
+    property string selectedText: ""
     spacing: 8
 
     onWidthsChanged: recalculateColumnWidths()
@@ -52,6 +57,55 @@ ColumnLayout {
         return columnWidths[columnIndex]
     }
 
+    function comparableValue(row, columnIndex) {
+        var key = keys[columnIndex] || ""
+        if (!row || key.length === 0 || row[key] === undefined) {
+            return ""
+        }
+
+        var text = String(row[key])
+        var numeric = Number(text.replace(",", "."))
+        return Number.isNaN(numeric) ? text.toLocaleLowerCase() : numeric
+    }
+
+    function sortedRows() {
+        var nextRows = rows ? rows.slice(0) : []
+        if (sortColumn < 0) {
+            return nextRows
+        }
+
+        nextRows.sort(function(left, right) {
+            var leftValue = comparableValue(left, sortColumn)
+            var rightValue = comparableValue(right, sortColumn)
+            if (leftValue < rightValue) {
+                return sortAscending ? -1 : 1
+            }
+            if (leftValue > rightValue) {
+                return sortAscending ? 1 : -1
+            }
+            return 0
+        })
+        return nextRows
+    }
+
+    function toggleSort(columnIndex) {
+        if (sortColumn === columnIndex) {
+            sortAscending = !sortAscending
+        } else {
+            sortColumn = columnIndex
+            sortAscending = true
+        }
+        selectedRow = -1
+        selectedColumn = -1
+        selectedText = ""
+    }
+
+    function copySelection() {
+        if (selectedText.length > 0) {
+            tables.copyText(selectedText)
+        }
+    }
+
     Button {
         text: parent.title
         Layout.fillWidth: true
@@ -84,6 +138,7 @@ ColumnLayout {
                 Repeater {
                     model: headers.length
                     Rectangle {
+                        property int columnIndex: index
                         width: panel.columnPixelWidth(index)
                         height: 32
                         color: Theme.colors.tableHeaderBg
@@ -93,7 +148,7 @@ ColumnLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 4
                             anchors.rightMargin: 4
-                            text: headers[index]
+                            text: headers[index] + (panel.sortColumn === index ? (panel.sortAscending ? " ^" : " v") : "")
                             color: Theme.colors.text
                             font.pixelSize: 10
                             minimumPixelSize: 8
@@ -104,6 +159,12 @@ ColumnLayout {
                             elide: Text.ElideNone
                             clip: true
                         }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: panel.toggleSort(parent.columnIndex)
+                        }
                     }
                 }
             }
@@ -113,7 +174,13 @@ ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
-                model: rows
+                model: panel.sortedRows()
+                focus: true
+
+                Shortcut {
+                    sequences: [StandardKey.Copy]
+                    onActivated: panel.copySelection()
+                }
 
                 delegate: Row {
                     id: rowDelegate
@@ -142,25 +209,45 @@ ColumnLayout {
                         Rectangle {
                             property int columnIndex: index
                             property string columnKey: keys[columnIndex] || ""
+                            property string cellText: rowDelegate.modelData && columnKey.length > 0
+                                && rowDelegate.modelData[columnKey] !== undefined
+                                ? String(rowDelegate.modelData[columnKey])
+                                : ""
                             width: panel.columnPixelWidth(columnIndex)
                             height: 28
-                            color: (rowDelegate.index % 2 === 0) ? Theme.colors.rowEven : Theme.colors.rowOdd
+                            color: panel.selectedRow === rowDelegate.index && panel.selectedColumn === columnIndex
+                                ? Theme.colors.activeBg
+                                : (rowDelegate.index % 2 === 0) ? Theme.colors.rowEven : Theme.colors.rowOdd
 
                             Text {
                                 anchors.fill: parent
                                 anchors.leftMargin: 6
                                 anchors.rightMargin: 4
                                 verticalAlignment: Text.AlignVCenter
-                                text: rowDelegate.modelData && parent.columnKey.length > 0
-                                    && rowDelegate.modelData[parent.columnKey] !== undefined
-                                    ? String(rowDelegate.modelData[parent.columnKey])
-                                    : ""
-                                color: Theme.colors.text
+                                text: parent.cellText
+                                color: panel.selectedRow === rowDelegate.index && panel.selectedColumn === parent.columnIndex
+                                    ? Theme.colors.activeText
+                                    : Theme.colors.text
                                 font.pixelSize: 12
                                 minimumPixelSize: 9
                                 fontSizeMode: Text.HorizontalFit
                                 elide: Text.ElideNone
                                 clip: true
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                onClicked: {
+                                    panel.selectedRow = rowDelegate.index
+                                    panel.selectedColumn = parent.columnIndex
+                                    panel.selectedText = parent.cellText
+                                    listView.forceActiveFocus()
+                                    if (mouse.button === Qt.RightButton) {
+                                        panel.copySelection()
+                                    }
+                                }
+                                onDoubleClicked: panel.copySelection()
                             }
                         }
                     }
