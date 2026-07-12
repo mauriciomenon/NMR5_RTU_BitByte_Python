@@ -48,6 +48,25 @@ Repos relacionados ao mesmo contexto operacional:
 - SSA Consulta Rapida: `https://github.com/mauriciomenon/SSA_Consulta_Rapida`
 - NMR5 DB Web: `https://github.com/mauriciomenon/nmr5dbweb`
 
+## Remotes e verificacao
+
+Antes de reportar estado remoto, rode:
+
+```bash
+git remote -v
+git status --short --branch
+git rev-list --count --left-right origin/main...HEAD
+```
+
+O comando `git rev-list --count --left-right origin/<branch>...HEAD` compara
+somente `HEAD` com o remote `origin`. Se retornar `0 0`, o branch local esta
+sincronizado com `origin/<branch>`.
+
+Nao confundir esse resultado com erros do GitHub CLI (`gh`) ou de outro remote
+GitHub. Um HTTP 403 no `gh` pode indicar conta GitHub suspensa ou permissao
+GitHub ausente, mas isso nao invalida automaticamente o sincronismo com
+`origin` quando `origin` aponta para outro provedor, como GitLab.
+
 ## Requisitos
 
 Requisitos comuns:

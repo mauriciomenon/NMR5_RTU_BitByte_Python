@@ -26,6 +26,8 @@
 
 - Rodar `git status --short --branch` no inicio de cada rodada.
 - Confirmar pasta e branch antes de operacoes git.
+- Antes de reportar sincronismo remoto, rodar e citar `git remote -v`; nao confundir `origin` com remotes/CLI do GitHub.
+- `git rev-list --count --left-right origin/<branch>...HEAD` valida somente o remote `origin`; erro HTTP 403 do `gh` ou de um remote GitHub separado nao invalida automaticamente um `origin` GitLab sincronizado.
 - Nao comitar arquivos locais ou sensiveis sem confirmacao: `.envrc`, `.python-version`, `.vscode`, `.zed`, `.codex`, `.claude`, `.opencode`, secrets e configuracoes pessoais.
 - Se aparecer mudanca inesperada em `.gitignore*`, parar e pedir confirmacao.
 - Usar `rg` para buscas amplas, com timeout padrao de 240s.
