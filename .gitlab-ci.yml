@@ -1,0 +1,43 @@
+stages:
+  - test
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_COMMIT_BRANCH || $CI_COMMIT_TAG'
+    - if: '$CI_PIPELINE_SOURCE == "web"'
+
+default:
+  interruptible: true
+
+python_gate:
+  stage: test
+  image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim
+  variables:
+    UV_CACHE_DIR: "$CI_PROJECT_DIR/.uv-cache"
+  cache:
+    key:
+      files:
+        - uv.lock
+    paths:
+      - .uv-cache/
+  before_script:
+    - uv sync --frozen --dev
+  script:
+    - uv run python -m py_compile SCADA_NMR5_tool.py bitbyte_logic.py bitbyte_data.py analog_logic.py tests/test_calculos.py tests/test_analog_logic.py
+    - uv run ruff check .
+    - uv run ty check . --exclude 'historico_codigo/**'
+    - uv run pytest tests/test_calculos.py tests/test_analog_logic.py
+
+cpp_gate:
+  stage: test
+  image: debian:bookworm-slim
+  before_script:
+    - apt-get update
+    - apt-get install --yes --no-install-recommends build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-tools-dev-tools
+  script:
+    - cmake -S cpp -B cpp/build -G Ninja
+    - cmake --build cpp/build
+    - ctest --test-dir cpp/build --output-on-failure
