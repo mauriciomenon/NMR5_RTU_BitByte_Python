@@ -1,6 +1,7 @@
 definitions:
   caches:
     uv: .uv-cache
+    qt: .cache/Qt
 
 pipelines:
   custom:
@@ -19,10 +20,23 @@ pipelines:
     cpp-gate:
       - step:
           name: C++ build and tests
-          image: debian:bookworm-slim
+          image: python:3.13-bookworm
+          caches:
+            - qt
           script:
+            - export QT_ROOT="$BITBUCKET_CLONE_DIR/.cache/Qt/6.11.0/gcc_64"
             - apt-get update
-            - apt-get install --yes --no-install-recommends build-essential cmake ninja-build qt6-base-dev qt6-declarative-dev qt6-tools-dev qt6-tools-dev-tools
-            - cmake -S cpp -B cpp/build -G Ninja
+            - >-
+              apt-get install --yes --no-install-recommends
+              build-essential cmake ninja-build libdbus-1-dev libegl1 libgl1-mesa-dev
+              libopengl0 libxkbcommon-x11-0 libxcb-cursor0
+            - python -m pip install --disable-pip-version-check "aqtinstall==3.3.0"
+            - >-
+              if [ ! -f "$QT_ROOT/lib/cmake/Qt6/Qt6Config.cmake" ]; then
+                aqt install-qt linux desktop 6.11.0 linux_gcc_64 --outputdir "$BITBUCKET_CLONE_DIR/.cache/Qt";
+              fi
+            - export PATH="$QT_ROOT/bin:$PATH"
+            - export CMAKE_PREFIX_PATH="$QT_ROOT"
+            - cmake -S cpp -B cpp/build -G Ninja -DCMAKE_PREFIX_PATH="$QT_ROOT"
             - cmake --build cpp/build
             - ctest --test-dir cpp/build --output-on-failure
