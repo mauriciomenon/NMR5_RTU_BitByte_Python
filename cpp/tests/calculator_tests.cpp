@@ -34,7 +34,8 @@ private slots:
     void analogRawBoundaries();
     void backendAcceptsDotDecimalInput();
     void backendAcceptsCommaDecimalInput();
-    void backendRejectsInvalidRaw();
+    void backendRawInputAcceptsNegativeValues();
+    void backendRejectsHexAboveFfff();
     void pointBoundaryCases();
     void pointSostat();
     void pointDigital();
@@ -183,7 +184,51 @@ void CalculatorTests::backendAcceptsCommaDecimalInput()
     QCOMPARE(result.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0x51ea"));
 }
 
-void CalculatorTests::backendRejectsInvalidRaw()
+void CalculatorTests::backendRawInputAcceptsNegativeValues()
+{
+    const AppBackend backend;
+    const QVariantMap negativeHex = backend.calculateAnalog(
+        QStringLiteral("4"),
+        QStringLiteral("20"),
+        QStringLiteral("0"),
+        QStringLiteral("10"),
+        QStringLiteral("0xe667"),
+        QStringLiteral("raw_hex16"));
+    QVERIFY(negativeHex.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(negativeHex.value(QStringLiteral("rawInt")).toInt(), -6553);
+    QCOMPARE(negativeHex.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0xe667"));
+    QVERIFY(negativeHex.value(QStringLiteral("outOfScale")).toBool());
+
+    const QVariantMap negativeInt = backend.calculateAnalog(
+        QStringLiteral("4"),
+        QStringLiteral("20"),
+        QStringLiteral("0"),
+        QStringLiteral("10"),
+        QStringLiteral("-6553"),
+        QStringLiteral("raw_int16"));
+    QVERIFY(negativeInt.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(negativeInt.value(QStringLiteral("rawInt")).toInt(), -6553);
+    QCOMPARE(negativeInt.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0xe667"));
+    QVERIFY(negativeInt.value(QStringLiteral("outOfScale")).toBool());
+
+    const QVariantMap aboveRange = backend.calculateAnalog(
+        QStringLiteral("4"),
+        QStringLiteral("20"),
+        QStringLiteral("0"),
+        QStringLiteral("10"),
+        QString::number(AnalogCalculator::RawMax + 1),
+        QStringLiteral("raw_int16"));
+    QVERIFY(aboveRange.value(QStringLiteral("ok")).toBool());
+    QVERIFY(aboveRange.value(QStringLiteral("outOfScale")).toBool());
+
+    const AnalogResult negativeMeasured = AnalogCalculator::calculate(
+        4.0, 20.0, 0.0, 10.0, -5.0, AnalogInputMode::Measured);
+    QVERIFY(negativeMeasured.ok);
+    QCOMPARE(negativeMeasured.rawInt, -6553);
+    QVERIFY(negativeMeasured.outOfScale);
+}
+
+void CalculatorTests::backendRejectsHexAboveFfff()
 {
     const AppBackend backend;
     const QVariantMap highHex = backend.calculateAnalog(
@@ -191,20 +236,22 @@ void CalculatorTests::backendRejectsInvalidRaw()
         QStringLiteral("20"),
         QStringLiteral("0"),
         QStringLiteral("10"),
-        QStringLiteral("0x8000"),
+        QStringLiteral("0x10000"),
         QStringLiteral("raw_hex16"));
     QVERIFY(!highHex.value(QStringLiteral("ok")).toBool());
-    QCOMPARE(highHex.value(QStringLiteral("message")).toString(), QStringLiteral("Valor raw invalido"));
+    QCOMPARE(
+        highHex.value(QStringLiteral("message")).toString(),
+        QStringLiteral("HEX16 deve estar entre 0x0000 e 0xffff."));
 
-    const QVariantMap highInt = backend.calculateAnalog(
+    const QVariantMap badInt = backend.calculateAnalog(
         QStringLiteral("4"),
         QStringLiteral("20"),
         QStringLiteral("0"),
         QStringLiteral("10"),
-        QString::number(AnalogCalculator::RawMax + 1),
+        QStringLiteral("abc"),
         QStringLiteral("raw_int16"));
-    QVERIFY(!highInt.value(QStringLiteral("ok")).toBool());
-    QCOMPARE(highInt.value(QStringLiteral("message")).toString(), QStringLiteral("Valor raw invalido"));
+    QVERIFY(!badInt.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(badInt.value(QStringLiteral("message")).toString(), QStringLiteral("Valor raw invalido"));
 }
 
 void CalculatorTests::pointBoundaryCases()
