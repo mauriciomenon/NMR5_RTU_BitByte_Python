@@ -41,6 +41,7 @@ private slots:
     void pointBlock();
     void pointPseudoAndInvalidText();
     void tableDataLoadsCsvRows();
+    void tableDataFallbackComplete();
     void tableProviderClearsSearch();
 };
 
@@ -367,12 +368,25 @@ void CalculatorTests::tableDataLoadsCsvRows()
     QCOMPARE(error, QStringLiteral("Linha CSV invalida: 2"));
 }
 
+void CalculatorTests::tableDataFallbackComplete()
+{
+    const QVariantList rtuRows = TableData::rtuRows();
+    QCOMPARE(rtuRows.size(), 64);
+    const QVariantMap lastRtu = rtuRows.last().toMap();
+    QCOMPARE(lastRtu.value(QStringLiteral("utr")).toString(), QStringLiteral("UTR670-2"));
+
+    const QVariantList cableRows = TableData::cableRows();
+    QCOMPARE(cableRows.size(), 42);
+    const QVariantMap lastCable = cableRows.last().toMap();
+    QCOMPARE(lastCable.value(QStringLiteral("par")).toString(), QStringLiteral("37-40"));
+}
+
 void CalculatorTests::tableProviderClearsSearch()
 {
     TableProvider provider;
     provider.setSearchText(QStringLiteral("UTR612"));
     QCOMPARE(provider.searchText(), QStringLiteral("utr612"));
-    QCOMPARE(provider.filteredRtuRows().size(), 1);
+    QCOMPARE(provider.filteredRtuRows().size(), 2);
 
     provider.clearSearch();
     QVERIFY(provider.searchText().isEmpty());
