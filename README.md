@@ -286,8 +286,8 @@ assert window.second_table.rowCount() == len(CABLE_COLOR_DATA)
 assert bitbyte_from_ptno("15100") == 2248
 assert ptno_from_bitbyte("2248") == 15100
 assert calculate_analog(4, 20, 0, 10, 5).raw_hex16 == "0x4ccc"
-window.calculate_analog()
-assert window.analog_raw_hex.text() == "0x4ccc"
+window.analog_panel.calculate_analog()
+assert window.analog_panel.analog_raw_hex.text() == "0x4ccc"
 window.close()
 app.quit()
 print("pyqt analog smoke ok")
