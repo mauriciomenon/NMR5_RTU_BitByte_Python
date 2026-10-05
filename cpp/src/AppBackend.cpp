@@ -38,7 +38,7 @@ int parseHex16ToInt(const QString& value, bool* ok, QString* error)
     if (text.startsWith(QStringLiteral("0x"))) {
         text = text.mid(2);
     }
-    const int rawValue = text.toInt(ok, 16);
+    const qlonglong rawValue = text.toLongLong(ok, 16);
     if (!*ok) {
         return 0;
     }
@@ -48,9 +48,9 @@ int parseHex16ToInt(const QString& value, bool* ok, QString* error)
         return 0;
     }
     if (rawValue > AnalogCalculator::RawMax) {
-        return rawValue - 0x10000;
+        return static_cast<int>(rawValue - 0x10000);
     }
-    return rawValue;
+    return static_cast<int>(rawValue);
 }
 
 QString formatRawHex(int rawInt)
@@ -106,7 +106,7 @@ ParsedAnalogInput parseAnalogInput(
             : (hexError.isEmpty() ? QStringLiteral("Valor raw invalido") : hexError);
     } else if (inputMode == AnalogModeId::rawInt16) {
         parsed.mode = AnalogInputMode::RawInt16;
-        parsed.inputValue = value.toInt(&ok);
+        parsed.inputValue = static_cast<double>(value.toLongLong(&ok));
         parsed.error = ok ? QString() : QStringLiteral("Valor raw invalido");
     } else {
         parsed.error = QStringLiteral("Modo analogico invalido");

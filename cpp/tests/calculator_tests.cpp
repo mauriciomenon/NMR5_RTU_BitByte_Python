@@ -10,6 +10,7 @@
 #include <QFile>
 
 #include <cmath>
+#include <limits>
 
 namespace {
 
@@ -36,6 +37,7 @@ private slots:
     void backendAcceptsCommaDecimalInput();
     void backendRawInputAcceptsNegativeValues();
     void backendRejectsHexAboveFfff();
+    void backendHugeRawInputIsFlagged();
     void pointBoundaryCases();
     void pointSostat();
     void pointDigital();
@@ -415,6 +417,54 @@ void CalculatorTests::tableDataLoadsCsvRows()
     const QVariantList shortRows = TableData::cableRowsFromCsv(shortPath, &error);
     QVERIFY(shortRows.isEmpty());
     QCOMPARE(error, QStringLiteral("Linha CSV invalida: 2"));
+}
+
+void CalculatorTests::backendHugeRawInputIsFlagged()
+{
+    const AppBackend backend;
+    const QVariantMap hugeMeasured = backend.calculateAnalog(
+        QStringLiteral("4"),
+        QStringLiteral("20"),
+        QStringLiteral("0"),
+        QStringLiteral("10"),
+        QStringLiteral("1000000"),
+        QStringLiteral("measured"));
+    QVERIFY(hugeMeasured.value(QStringLiteral("ok")).toBool());
+    QVERIFY(hugeMeasured.value(QStringLiteral("outOfScale")).toBool());
+    QCOMPARE(hugeMeasured.value(QStringLiteral("rawInt")).toInt(), std::numeric_limits<int>::max());
+    QCOMPARE(hugeMeasured.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0xffff"));
+
+    const QVariantMap hugeInt = backend.calculateAnalog(
+        QStringLiteral("4"),
+        QStringLiteral("20"),
+        QStringLiteral("0"),
+        QStringLiteral("10"),
+        QStringLiteral("3000000000"),
+        QStringLiteral("raw_int16"));
+    QVERIFY(hugeInt.value(QStringLiteral("ok")).toBool());
+    QVERIFY(hugeInt.value(QStringLiteral("outOfScale")).toBool());
+    QCOMPARE(hugeInt.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0xffff"));
+
+    const QVariantMap hugeHex = backend.calculateAnalog(
+        QStringLiteral("4"),
+        QStringLiteral("20"),
+        QStringLiteral("0"),
+        QStringLiteral("10"),
+        QStringLiteral("0xffffffff"),
+        QStringLiteral("raw_hex16"));
+    QVERIFY(!hugeHex.value(QStringLiteral("ok")).toBool());
+    QCOMPARE(
+        hugeHex.value(QStringLiteral("message")).toString(),
+        QStringLiteral("HEX16 deve estar entre 0x0000 e 0xffff."));
+
+    const QVariantMap notANumber = backend.calculateAnalog(
+        QStringLiteral("4"),
+        QStringLiteral("20"),
+        QStringLiteral("0"),
+        QStringLiteral("10"),
+        QStringLiteral("nan"),
+        QStringLiteral("measured"));
+    QVERIFY(!notANumber.value(QStringLiteral("ok")).toBool());
 }
 
 void CalculatorTests::tableDataFallbackComplete()

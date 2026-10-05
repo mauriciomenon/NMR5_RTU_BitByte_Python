@@ -2,6 +2,9 @@
 
 #include <QtMath>
 
+#include <cmath>
+#include <limits>
+
 namespace {
 
 AnalogResult errorResult(const QString& message)
@@ -47,7 +50,14 @@ AnalogResult AnalogCalculator::calculate(
 
     const double scale = (limSupValue * rangeSpan) / currentSpan;
     const double bias = rangeSupValue - scale;
-    const int rawInt = static_cast<int>((currentMa / limSupValue) * RawMax);
+    const double scaledRaw = std::trunc((currentMa / limSupValue) * RawMax);
+    if (!std::isfinite(scaledRaw)) {
+        return errorResult(QStringLiteral("Valor raw fora do intervalo representavel"));
+    }
+    const int rawInt = static_cast<int>(qBound(
+        static_cast<double>(std::numeric_limits<int>::min()),
+        scaledRaw,
+        static_cast<double>(std::numeric_limits<int>::max())));
     const double currentLow = qMin(limInfValue, limSupValue);
     const double currentHigh = qMax(limInfValue, limSupValue);
 
