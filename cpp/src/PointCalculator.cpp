@@ -4,7 +4,6 @@ namespace {
 
 constexpr int kSostatPtnoMin = 0;
 constexpr int kSostatPtnoMax = 2047;
-constexpr int kSostatBitbyteBase = 8193;
 constexpr int kDigitalBitbyteMin = 0;
 constexpr int kDigitalBitbyteMax = 2047;
 constexpr int kDigitalPtnoMin = 10000;
@@ -29,7 +28,6 @@ constexpr int kBlock3BitbyteBase = 5808;
 constexpr int kBlock3BitbyteMax = 5815;
 constexpr int kPseudoBitbyteMin = 7000;
 constexpr int kPseudoBitbyteMax = 8192;
-constexpr int kPseudoPtnoBase = 50000;
 
 } // namespace
 
@@ -58,7 +56,7 @@ int PointCalculator::ptnoFromBitbyteBlock(int value, int rangeStart, int resultO
 int PointCalculator::bitbyteFromPtnoValue(int ptno)
 {
     if (ptno >= kSostatPtnoMin && ptno <= kSostatPtnoMax) {
-        return kSostatBitbyteBase + ptno;
+        return ptno;
     }
     if (ptno >= kDigitalPtnoMin && ptno <= kDigitalPtnoMax) {
         return (ptno - kDigitalPtnoMin) * 2;
@@ -74,9 +72,6 @@ int PointCalculator::bitbyteFromPtnoValue(int ptno)
     }
     if (ptno >= kBlock3PtnoMin && ptno <= kBlock3PtnoMax) {
         return bitbyteFromPtnoBlock(ptno, kBlock3PtnoMin, kBlock3BitbyteBase);
-    }
-    if (ptno >= kPseudoPtnoBase && ptno <= kPseudoPtnoBase + (kPseudoBitbyteMax - kPseudoBitbyteMin)) {
-        return kPseudoBitbyteMin + (ptno - kPseudoPtnoBase);
     }
     return -1;
 }
@@ -101,10 +96,7 @@ int PointCalculator::ptnoFromBitbyteValue(int bitbyte)
         return kBlock3PtnoMin + (bitbyte - kBlock3BitbyteBase);
     }
     if (bitbyte >= kPseudoBitbyteMin && bitbyte <= kPseudoBitbyteMax) {
-        return kPseudoPtnoBase + (bitbyte - kPseudoBitbyteMin);
-    }
-    if (bitbyte >= kSostatBitbyteBase && bitbyte <= kSostatBitbyteBase + kSostatPtnoMax) {
-        return bitbyte - kSostatBitbyteBase;
+        return 0;
     }
     return -1;
 }
@@ -113,12 +105,6 @@ QString PointCalculator::ptnoMessage(int ptno)
 {
     if (ptno <= kSostatPtnoMax) {
         return QStringLiteral("SOSTAT");
-    }
-    if (ptno >= kDigitalPtnoMin && ptno <= kDigitalPtnoMax) {
-        return QStringLiteral("2WAY sem timestamp");
-    }
-    if (ptno >= kPseudoPtnoBase && ptno <= kPseudoPtnoBase + (kPseudoBitbyteMax - kPseudoBitbyteMin)) {
-        return QStringLiteral("PseudoPoint");
     }
     return {};
 }
@@ -129,10 +115,7 @@ QString PointCalculator::bitbyteMessage(int bitbyte)
         return QStringLiteral("2WAY sem timestamp");
     }
     if (bitbyte >= kPseudoBitbyteMin && bitbyte <= kPseudoBitbyteMax) {
-        return QStringLiteral("PseudoPoint");
-    }
-    if (bitbyte >= kSostatBitbyteBase && bitbyte <= kSostatBitbyteBase + kSostatPtnoMax) {
-        return QStringLiteral("SOSTAT");
+        return QStringLiteral("PseudoPoint retorna PTNO 0");
     }
     return {};
 }

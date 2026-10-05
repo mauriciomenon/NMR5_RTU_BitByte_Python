@@ -52,8 +52,8 @@ void CalculatorTests::analogMeasuredInput()
     expectNear(result.measured, 5.0, 0.0001);
     expectNear(result.current, 12.0, 0.0001);
     expectNear(result.bias, -2.5, 0.0001);
-    expectNear(result.scale, 0.625, 0.0001);
-    QCOMPARE(result.rawInt, 16383);
+    expectNear(result.scale, 12.5, 0.0001);
+    QCOMPARE(result.rawInt, 19660);
     expectNear(result.rangePercent, 50.0, 0.0001);
     QVERIFY(!result.outOfScale);
 }
@@ -64,15 +64,15 @@ void CalculatorTests::analogCurrentInput()
     QVERIFY(result.ok);
     expectNear(result.measured, 5.0, 0.0001);
     expectNear(result.current, 12.0, 0.0001);
-    QCOMPARE(result.rawInt, 16383);
+    QCOMPARE(result.rawInt, 19660);
 }
 
 void CalculatorTests::analogRawInput()
 {
     const AnalogResult result = AnalogCalculator::calculate(4.0, 20.0, 0.0, 10.0, 16383.0, AnalogInputMode::RawInt16);
     QVERIFY(result.ok);
-    expectNear(result.measured, 4.9998, 0.001);
-    expectNear(result.current, 11.9998, 0.001);
+    expectNear(result.current, 9.9998, 0.001);
+    expectNear(result.measured, 3.7499, 0.001);
     QCOMPARE(result.rawInt, 16383);
 }
 
@@ -81,6 +81,10 @@ void CalculatorTests::analogInvalidRanges()
     const AnalogResult rangeResult = AnalogCalculator::calculate(4.0, 20.0, 10.0, 10.0, 5.0, AnalogInputMode::Measured);
     QVERIFY(!rangeResult.ok);
     QCOMPARE(rangeResult.error, QStringLiteral("Range superior deve ser diferente do inferior"));
+
+    const AnalogResult zeroLimSupResult = AnalogCalculator::calculate(4.0, 0.0, 0.0, 10.0, 5.0, AnalogInputMode::Measured);
+    QVERIFY(!zeroLimSupResult.ok);
+    QCOMPARE(zeroLimSupResult.error, QStringLiteral("Limite superior deve ser diferente de zero"));
 
     const AnalogResult currentResult = AnalogCalculator::calculate(4.0, 4.0, 0.0, 10.0, 5.0, AnalogInputMode::Measured);
     QVERIFY(!currentResult.ok);
@@ -102,7 +106,7 @@ void CalculatorTests::backendAnalogModeIds()
         QStringLiteral("5"),
         QStringLiteral("measured"));
     QVERIFY(measured.value(QStringLiteral("ok")).toBool());
-    QCOMPARE(measured.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0x3fff"));
+    QCOMPARE(measured.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0x4ccc"));
 
     const QVariantMap current = backend.calculateAnalog(
         QStringLiteral("4"),
@@ -112,7 +116,7 @@ void CalculatorTests::backendAnalogModeIds()
         QStringLiteral("12"),
         QStringLiteral("current_ma"));
     QVERIFY(current.value(QStringLiteral("ok")).toBool());
-    QCOMPARE(current.value(QStringLiteral("rawInt")).toInt(), 16383);
+    QCOMPARE(current.value(QStringLiteral("rawInt")).toInt(), 19660);
 
     const QVariantMap invalid = backend.calculateAnalog(
         QStringLiteral("4"),
@@ -129,11 +133,11 @@ void CalculatorTests::analogRawBoundaries()
 {
     const AnalogResult low = AnalogCalculator::calculate(4.0, 20.0, 0.0, 10.0, 0.0, AnalogInputMode::RawInt16);
     QVERIFY(low.ok);
-    expectNear(low.measured, 0.0, 0.0001);
-    expectNear(low.current, 4.0, 0.0001);
+    expectNear(low.current, 0.0, 0.0001);
+    expectNear(low.measured, -2.5, 0.0001);
     QCOMPARE(low.rawInt, 0);
     expectNear(low.rawPercent, 0.0, 0.0001);
-    QVERIFY(!low.outOfScale);
+    QVERIFY(low.outOfScale);
 
     const AnalogResult high = AnalogCalculator::calculate(
         4.0, 20.0, 0.0, 10.0, AnalogCalculator::RawMax, AnalogInputMode::RawInt16);
@@ -161,7 +165,7 @@ void CalculatorTests::backendAcceptsDotDecimalInput()
         QStringLiteral("measured"));
 
     QVERIFY(result.value(QStringLiteral("ok")).toBool());
-    QCOMPARE(result.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0x4665"));
+    QCOMPARE(result.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0x51ea"));
 }
 
 void CalculatorTests::backendAcceptsCommaDecimalInput()
@@ -176,7 +180,7 @@ void CalculatorTests::backendAcceptsCommaDecimalInput()
         backend.analogModeMeasured());
 
     QVERIFY(result.value(QStringLiteral("ok")).toBool());
-    QCOMPARE(result.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0x4665"));
+    QCOMPARE(result.value(QStringLiteral("rawHex")).toString(), QStringLiteral("0x51ea"));
 }
 
 void CalculatorTests::backendRejectsInvalidRaw()
@@ -207,10 +211,9 @@ void CalculatorTests::pointBoundaryCases()
 {
     const PointResult sostatMax = PointCalculator::bitbyteFromPtno(QStringLiteral("2047"));
     QVERIFY(sostatMax.ok);
-    QCOMPARE(sostatMax.value, 10240);
-    const PointResult sostatMaxReverse = PointCalculator::ptnoFromBitbyte(QStringLiteral("10240"));
-    QVERIFY(sostatMaxReverse.ok);
-    QCOMPARE(sostatMaxReverse.value, 2047);
+    QCOMPARE(sostatMax.value, 2047);
+    const PointResult sostatOutOfRange = PointCalculator::ptnoFromBitbyte(QStringLiteral("10240"));
+    QVERIFY(!sostatOutOfRange.ok);
 
     const PointResult digitalMax = PointCalculator::bitbyteFromPtno(QStringLiteral("11023"));
     QVERIFY(digitalMax.ok);
@@ -242,25 +245,26 @@ void CalculatorTests::pointBoundaryCases()
     QVERIFY(block3Max.ok);
     QCOMPARE(block3Max.value, 5815);
 
-    const PointResult pseudoMax = PointCalculator::bitbyteFromPtno(QStringLiteral("51192"));
-    QVERIFY(pseudoMax.ok);
-    QCOMPARE(pseudoMax.value, 8192);
+    const PointResult pseudoForwardInvalid = PointCalculator::bitbyteFromPtno(QStringLiteral("51192"));
+    QVERIFY(!pseudoForwardInvalid.ok);
     const PointResult pseudoMaxReverse = PointCalculator::ptnoFromBitbyte(QStringLiteral("8192"));
     QVERIFY(pseudoMaxReverse.ok);
-    QCOMPARE(pseudoMaxReverse.value, 51192);
+    QCOMPARE(pseudoMaxReverse.value, 0);
 }
 
 void CalculatorTests::pointSostat()
 {
     const PointResult bitbyte = PointCalculator::bitbyteFromPtno(QStringLiteral("0"));
     QVERIFY(bitbyte.ok);
-    QCOMPARE(bitbyte.value, 8193);
+    QCOMPARE(bitbyte.value, 0);
     QCOMPARE(bitbyte.message, QStringLiteral("SOSTAT"));
 
-    const PointResult ptno = PointCalculator::ptnoFromBitbyte(QStringLiteral("8193"));
-    QVERIFY(ptno.ok);
-    QCOMPARE(ptno.value, 0);
-    QCOMPARE(ptno.message, QStringLiteral("SOSTAT"));
+    const PointResult identity = PointCalculator::bitbyteFromPtno(QStringLiteral("100"));
+    QVERIFY(identity.ok);
+    QCOMPARE(identity.value, 100);
+
+    const PointResult sostatReverseInvalid = PointCalculator::ptnoFromBitbyte(QStringLiteral("8193"));
+    QVERIFY(!sostatReverseInvalid.ok);
 }
 
 void CalculatorTests::pointDigital()
@@ -268,7 +272,7 @@ void CalculatorTests::pointDigital()
     const PointResult bitbyte = PointCalculator::bitbyteFromPtno(QStringLiteral("10000"));
     QVERIFY(bitbyte.ok);
     QCOMPARE(bitbyte.value, 0);
-    QCOMPARE(bitbyte.message, QStringLiteral("2WAY sem timestamp"));
+    QCOMPARE(bitbyte.message, QString());
 
     const PointResult ptno = PointCalculator::ptnoFromBitbyte(QStringLiteral("0"));
     QVERIFY(ptno.ok);
@@ -305,15 +309,13 @@ void CalculatorTests::pointBlock()
 
 void CalculatorTests::pointPseudoAndInvalidText()
 {
-    const PointResult bitbyte = PointCalculator::bitbyteFromPtno(QStringLiteral("50000"));
-    QVERIFY(bitbyte.ok);
-    QCOMPARE(bitbyte.value, 7000);
-    QCOMPARE(bitbyte.message, QStringLiteral("PseudoPoint"));
+    const PointResult pseudoForwardInvalid = PointCalculator::bitbyteFromPtno(QStringLiteral("50000"));
+    QVERIFY(!pseudoForwardInvalid.ok);
 
     const PointResult ptno = PointCalculator::ptnoFromBitbyte(QStringLiteral("7000"));
     QVERIFY(ptno.ok);
-    QCOMPARE(ptno.value, 50000);
-    QCOMPARE(ptno.message, QStringLiteral("PseudoPoint"));
+    QCOMPARE(ptno.value, 0);
+    QCOMPARE(ptno.message, QStringLiteral("PseudoPoint retorna PTNO 0"));
 
     const PointResult invalid = PointCalculator::bitbyteFromPtno(QStringLiteral("abc"));
     QVERIFY(!invalid.ok);

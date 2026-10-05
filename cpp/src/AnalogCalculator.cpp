@@ -24,6 +24,9 @@ AnalogResult AnalogCalculator::calculate(
     if (qFuzzyIsNull(rangeSpan)) {
         return errorResult(QStringLiteral("Range superior deve ser diferente do inferior"));
     }
+    if (qFuzzyIsNull(limSupValue)) {
+        return errorResult(QStringLiteral("Limite superior deve ser diferente de zero"));
+    }
     if (qFuzzyIsNull(currentSpan)) {
         return errorResult(QStringLiteral("Limites de corrente invalidos"));
     }
@@ -36,15 +39,15 @@ AnalogResult AnalogCalculator::calculate(
     } else if (inputMode == AnalogInputMode::CurrentMa) {
         currentMa = inputValue;
     } else {
-        currentMa = limInfValue + ((inputValue / RawMax) * currentSpan);
+        currentMa = (inputValue * limSupValue) / RawMax;
     }
     if (inputMode != AnalogInputMode::Measured) {
         measuredValue = ((currentMa - limInfValue) * rangeSpan / currentSpan) + rangeInfValue;
     }
 
-    const double scale = rangeSpan / currentSpan;
-    const double bias = rangeInfValue - (scale * limInfValue);
-    const int rawInt = static_cast<int>(((currentMa - limInfValue) / currentSpan) * RawMax);
+    const double scale = (limSupValue * rangeSpan) / currentSpan;
+    const double bias = rangeSupValue - scale;
+    const int rawInt = static_cast<int>((currentMa / limSupValue) * RawMax);
     const double currentLow = qMin(limInfValue, limSupValue);
     const double currentHigh = qMax(limInfValue, limSupValue);
 
