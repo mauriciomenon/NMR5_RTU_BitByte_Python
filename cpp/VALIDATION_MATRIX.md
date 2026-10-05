@@ -13,7 +13,7 @@ still pending on each target platform.
 
 | Platform | Build | Tests | Runtime log | Package | Notes |
 | --- | --- | --- | --- | --- | --- |
-| macOS arm64, Homebrew Qt | OK | OK | OK | Partial | DMG depends on local `hdiutil`; app and zip validated locally. |
+| macOS arm64, Homebrew Qt | OK | OK | OK | OK | 2026-10-05: clean build via `build_macos.sh` with Qt 6.11.0 official installer; dmg checksum verified, packaged binary runtime log OK, visual capture OK. Earlier runs used Homebrew Qt. |
 | Debian amd64/arm64 | Pending | Pending | Pending | Pending | Needs distro validation with Qt packages from apt. |
 | Artix amd64/arm64 | Pending | Pending | Pending | Pending | Needs distro validation with Qt packages from pacman. |
 | Windows 11 amd64/arm64 | Pending | Pending | Pending | Pending | Needs validation with MSVC, Qt and `windeployqt`. |
