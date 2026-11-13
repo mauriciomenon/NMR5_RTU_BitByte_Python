@@ -1,4 +1,9 @@
+import math
 from dataclasses import dataclass
+
+RAW_MIN = -(2**15)
+RAW_MAX = 2**15 - 1
+RAW_MODES = ("raw_int16", "raw_hex16")
 
 
 @dataclass(frozen=True)
@@ -14,11 +19,13 @@ class AnalogResult:
     out_of_scale: bool
 
 
-def calculate_analog(lim_inf, lim_sup, range_inf, range_sup, value, input_mode="measured"):
-    lim_inf_value = float(lim_inf)
-    lim_sup_value = float(lim_sup)
-    range_inf_value = float(range_inf)
-    range_sup_value = float(range_sup)
+def calculate_analog(
+    lim_inf, lim_sup, range_inf, range_sup, value, input_mode="measured"
+):
+    lim_inf_value = parse_finite_float(lim_inf, "Limite inferior")
+    lim_sup_value = parse_finite_float(lim_sup, "Limite superior")
+    range_inf_value = parse_finite_float(range_inf, "Range inf")
+    range_sup_value = parse_finite_float(range_sup, "Range sup")
     input_value = parse_analog_input(value, input_mode)
 
     range_span = range_sup_value - range_inf_value
@@ -50,7 +57,7 @@ def calculate_analog(lim_inf, lim_sup, range_inf, range_sup, value, input_mode="
             range_inf_value,
             range_span,
         )
-    elif input_mode in ("raw_int16", "raw_hex16"):
+    elif input_mode in RAW_MODES:
         raw_from_input = input_value
         current_ma = current_from_raw(raw_from_input, lim_sup_value)
         measured_value = measured_from_current(
@@ -65,14 +72,35 @@ def calculate_analog(lim_inf, lim_sup, range_inf, range_sup, value, input_mode="
 
     scale = lim_sup_value * range_span / current_span
     bias = range_sup_value - scale
-    raw_int16 = int((current_ma / lim_sup_value) * (2**15 - 1))
-    raw_hex16 = f"0x{raw_int16 & 0xFFFF:04x}"
+    raw_float = (current_ma / lim_sup_value) * RAW_MAX
+    for name, number in (
+        ("Corrente (mA)", current_ma),
+        ("Medido", measured_value),
+        ("SCALE", scale),
+        ("BIAS", bias),
+        ("INT16", raw_float),
+    ):
+        if not math.isfinite(number):
+            raise ValueError(f"{name}: resultado fora da faixa numerica.")
+
+    if input_mode in RAW_MODES:
+        # The typed raw is the result; the float round trip can truncate to raw-1.
+        raw_int16 = input_value
+    else:
+        raw_int16 = int(raw_float)
+    if RAW_MIN <= raw_int16 <= RAW_MAX:
+        raw_hex16 = f"0x{raw_int16 & 0xFFFF:04x}"
+    else:
+        # A masked hex would look like a valid reading.
+        raw_hex16 = "--"
     range_percent = ((measured_value - range_inf_value) / range_span) * 100
-    raw_percent = (raw_int16 / (2**15 - 1)) * 100
-    current_low = min(lim_inf_value, lim_sup_value)
-    current_high = max(lim_inf_value, lim_sup_value)
+    raw_percent = (raw_int16 / RAW_MAX) * 100
+    # Float rounding can push an exact full-scale input just past the limit.
+    tolerance = abs(current_span) * 1e-9
+    current_low = min(lim_inf_value, lim_sup_value) - tolerance
+    current_high = max(lim_inf_value, lim_sup_value) + tolerance
     out_of_sensor_range = not current_low <= current_ma <= current_high
-    out_of_raw_range = raw_int16 < 0 or raw_int16 > 32767
+    out_of_raw_range = raw_int16 < 0 or raw_int16 > RAW_MAX
     out_of_scale = out_of_sensor_range or out_of_raw_range
 
     return AnalogResult(
@@ -92,17 +120,43 @@ def parse_analog_input(value, input_mode):
     if input_mode == "raw_hex16":
         return parse_hex16_to_int(value)
     if input_mode == "raw_int16":
-        return int(value)
-    return float(value)
+        return parse_int16(value)
+    return parse_finite_float(value, "Valor")
+
+
+def parse_finite_float(value, field):
+    # Decimal comma is accepted because operators type PT-BR numbers.
+    text = str(value).strip().replace(",", ".")
+    try:
+        number = float(text)
+    except ValueError:
+        raise ValueError(f"{field}: valor numerico invalido.") from None
+    if not math.isfinite(number):
+        raise ValueError(f"{field}: valor deve ser um numero finito.")
+    return number
+
+
+def parse_int16(value):
+    message = f"INT16 deve ser um inteiro entre {RAW_MIN} e {RAW_MAX}."
+    try:
+        raw_value = int(str(value).strip())
+    except ValueError:
+        raise ValueError(message) from None
+    if not RAW_MIN <= raw_value <= RAW_MAX:
+        raise ValueError(message)
+    return raw_value
 
 
 def parse_hex16_to_int(value):
+    message = "HEX16 deve estar entre 0x0000 e 0xffff."
     text = str(value).strip().lower()
-    if text.startswith("0x"):
-        text = text[2:]
-    raw_value = int(text, 16)
-    if raw_value > 0xFFFF:
-        raise ValueError("HEX16 deve estar entre 0x0000 e 0xffff.")
+    text = text.removeprefix("0x")
+    try:
+        raw_value = int(text, 16)
+    except ValueError:
+        raise ValueError(message) from None
+    if not 0 <= raw_value <= 0xFFFF:
+        raise ValueError(message)
     if raw_value > 0x7FFF:
         return raw_value - 0x10000
     return raw_value
@@ -116,9 +170,8 @@ def current_from_measured(
     range_span,
 ):
     return (
-        ((measured_value - range_inf_value) * current_span / range_span)
-        + lim_inf_value
-    )
+        (measured_value - range_inf_value) * current_span / range_span
+    ) + lim_inf_value
 
 
 def measured_from_current(
@@ -132,4 +185,4 @@ def measured_from_current(
 
 
 def current_from_raw(raw_int16, lim_sup_value):
-    return (raw_int16 * lim_sup_value) / (2**15 - 1)
+    return (raw_int16 * lim_sup_value) / RAW_MAX

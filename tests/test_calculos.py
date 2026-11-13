@@ -3,7 +3,101 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from bitbyte_logic import bitbyte_from_ptno, ptno_from_bitbyte
+import pytest
+
+from bitbyte_logic import (
+    bitbyte_from_ptno,
+    bitbyte_from_ptno_result,
+    ptno_from_bitbyte,
+    ptno_from_bitbyte_result,
+)
+
+INVALID = "Entrada invalida. Verifique valores e intervalos validos na documentacao."
+SOSTAT = "Calculadora para SOSTAT, verifique a SOANLG para pontos analogicos"
+TWO_WAY = "2WAY sem timestamp, verificar se e analogico"
+PSEUDO = "PseudoPoint retorna PTNO 0"
+
+
+@pytest.mark.parametrize(
+    ("ptno", "expected"),
+    [
+        (0, 0),
+        (2047, 2047),
+        (2048, -1),
+        (9999, -1),
+        (10000, 0),
+        (11023, 2046),
+        (11024, -1),
+        (15000, 2048),
+        (16023, 4094),
+        (16024, -1),
+        (25000, 4608),
+        (25063, 4727),
+        (25064, -1),
+        (36000, 5632),
+        (36063, 5751),
+        (36064, -1),
+        (36087, -1),
+        (36088, 5808),
+        (36095, 5815),
+        (36096, -1),
+    ],
+)
+def test_ptno_range_boundaries(ptno, expected):
+    assert bitbyte_from_ptno(str(ptno)) == expected
+
+
+@pytest.mark.parametrize(
+    ("bitbyte", "expected"),
+    [
+        (0, 10000),
+        (2046, 11023),
+        (2048, 15000),
+        (4094, 16023),
+        (4095, -1),
+        (4096, -1),
+        (4607, -1),
+        (4608, 25000),
+        (4727, 25063),
+        (4728, -1),
+        (5751, 36063),
+        (5752, -1),
+        (5815, 36095),
+        (6999, -1),
+        (7000, 0),
+        (8192, 0),
+        (8193, -1),
+    ],
+)
+def test_bitbyte_range_boundaries(bitbyte, expected):
+    assert ptno_from_bitbyte(str(bitbyte)) == expected
+
+
+def test_bitbyte_from_ptno_result_messages():
+    assert bitbyte_from_ptno_result("0") == (0, SOSTAT, "SOSTAT")
+    assert bitbyte_from_ptno_result("2047") == (2047, SOSTAT, "SOSTAT")
+    assert bitbyte_from_ptno_result("10000") == (0, "", "Resultado")
+    assert bitbyte_from_ptno_result(" 15100 ") == (2248, "", "Resultado")
+    assert bitbyte_from_ptno_result("36095") == (5815, "", "Resultado")
+    for value in ("2048", "36087", "-1", "abc", "", None):
+        assert bitbyte_from_ptno_result(value) == (-1, INVALID, "Erro")
+
+
+def test_ptno_from_bitbyte_result_messages():
+    assert ptno_from_bitbyte_result("0") == (10000, TWO_WAY, "Resultado")
+    assert ptno_from_bitbyte_result("2046") == (11023, TWO_WAY, "Resultado")
+    assert ptno_from_bitbyte_result("2048") == (15000, "", "Resultado")
+    assert ptno_from_bitbyte_result("4727") == (25063, "", "Resultado")
+    for value in ("1", "4095", "6999", "8193", "-5", "abc", "", None):
+        assert ptno_from_bitbyte_result(value) == (-1, INVALID, "Erro")
+
+
+@pytest.mark.parametrize("bitbyte", ["7000", "7001", "8192"])
+def test_pseudo_point_result_zero_is_not_an_error(bitbyte):
+    result, message, title = ptno_from_bitbyte_result(bitbyte)
+
+    assert result == 0
+    assert (message, title) == (PSEUDO, "Atencao")
 
 
 def test_calculo_1_valid_ranges():

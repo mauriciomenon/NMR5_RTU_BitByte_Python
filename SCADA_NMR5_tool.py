@@ -5,32 +5,33 @@ from functools import partial
 from pathlib import Path
 from typing import cast
 
-from analog_logic import calculate_analog
-from bitbyte_data import CABLE_COLOR_DATA, RTU_DATA
-from bitbyte_logic import bitbyte_from_ptno_result, ptno_from_bitbyte_result
 from PyQt6.QtCore import PYQT_VERSION_STR, Qt
 from PyQt6.QtGui import QAction, QActionGroup
 from PyQt6.QtWidgets import (
+    QAbstractItemView,
     QApplication,
     QComboBox,
     QGridLayout,
     QGroupBox,
-    QMainWindow,
-    QWidget,
-    QVBoxLayout,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
+    QMainWindow,
     QMenu,
     QMenuBar,
+    QMessageBox,
     QPushButton,
+    QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
-    QMessageBox,
-    QHeaderView,
-    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
 )
 
+from analog_logic import calculate_analog
+from bitbyte_data import CABLE_COLOR_DATA, RTU_DATA
+from bitbyte_logic import bitbyte_from_ptno_result, ptno_from_bitbyte_result
 
 ANALOG_LABEL_WIDTH = 108
 ANALOG_CONTROL_WIDTH = 96
@@ -166,7 +167,9 @@ class AnalogPanel(QGroupBox):
         self.preset_4_20.setFixedWidth(ANALOG_CONTROL_WIDTH)
         self.preset_0_20.setFixedHeight(ANALOG_ROW_HEIGHT)
         self.preset_4_20.setFixedHeight(ANALOG_ROW_HEIGHT)
-        self.analog_button = self.create_compact_button("Calcular", ANALOG_CONTROL_WIDTH)
+        self.analog_button = self.create_compact_button(
+            "Calcular", ANALOG_CONTROL_WIDTH
+        )
         self.analog_button.clicked.connect(lambda: self.calculate_analog())
         self.analog_lim_inf.setFixedWidth(ANALOG_CONTROL_WIDTH)
         self.analog_lim_sup.setFixedWidth(ANALOG_CONTROL_WIDTH)
@@ -288,24 +291,45 @@ class AnalogPanel(QGroupBox):
                 self.analog_measured.text(),
                 self.current_analog_input_mode(),
             )
-        except ValueError as exc:
+        except (ValueError, OverflowError) as exc:
+            for label in (
+                self.analog_measured_result,
+                self.analog_current,
+                self.analog_bias,
+                self.analog_scale,
+                self.analog_raw_int,
+                self.analog_raw_hex,
+                self.analog_primary_hex,
+                self.analog_primary_int,
+            ):
+                label.setText("--")
+            self.set_analog_status("--", warning=False)
             if show_warning:
-                QMessageBox.warning(self, "Erro", str(exc))
+                if isinstance(exc, OverflowError):
+                    message = "Valor fora da faixa numerica suportada."
+                else:
+                    message = str(exc)
+                QMessageBox.warning(self, "Erro", message)
             return
 
+        # Outside int16 there is no valid raw count to show.
+        raw_text = "--" if result.raw_hex16 == "--" else str(result.raw_int16)
         self.analog_measured_result.setText(f"{result.measured_value:.6g}")
         self.analog_current.setText(f"{result.current_ma:.6g}")
         self.analog_bias.setText(f"{result.bias:.6g}")
         self.analog_scale.setText(f"{result.scale:.6g}")
-        self.analog_raw_int.setText(str(result.raw_int16))
+        self.analog_raw_int.setText(raw_text)
         self.analog_raw_hex.setText(result.raw_hex16)
         self.analog_primary_hex.setText(result.raw_hex16)
-        self.analog_primary_int.setText(f"INT16 {result.raw_int16}")
-        if result.out_of_scale:
+        self.analog_primary_int.setText(f"INT16 {raw_text}")
+        self.set_analog_status(self.format_analog_status(result), result.out_of_scale)
+
+    def set_analog_status(self, text, warning):
+        if warning:
             self.analog_status.setObjectName("analogStatusWarning")
         else:
             self.analog_status.setObjectName("analogStatusOk")
-        self.analog_status.setText(self.format_analog_status(result))
+        self.analog_status.setText(text)
         status_style = self.analog_status.style()
         if status_style is not None:
             status_style.unpolish(self.analog_status)
@@ -322,6 +346,7 @@ class AnalogPanel(QGroupBox):
         self.analog_lim_sup.setText(lim_sup)
         self.analog_range_inf.setText(range_inf)
         self.analog_range_sup.setText(range_sup)
+        self.analog_input_mode.setCurrentText("Medido")
         self.analog_measured.setText(measured)
         self.calculate_analog()
 
@@ -372,7 +397,9 @@ class SostatPanel(QGroupBox):
         entry_row.setContentsMargins(0, 0, 0, 0)
         entry_row.setSpacing(8)
         entry_row.addWidget(self.entry_input)
-        clear_button = self.createButton("x", self.limpar_valores, entry_row, compact=True)
+        clear_button = self.createButton(
+            "x", self.limpar_valores, entry_row, compact=True
+        )
         clear_button.setFixedWidth(28)
         clear_button.setFixedHeight(SEARCH_ROW_HEIGHT)
         bitbyte_layout.addLayout(entry_row)
@@ -391,8 +418,12 @@ class SostatPanel(QGroupBox):
         buttons_layout.setContentsMargins(0, 0, 0, 0)
         buttons_layout.setSpacing(14)
         buttons_layout.addStretch(1)
-        ptno_button = self.createButton("PTNO", self.calcula_2, buttons_layout, compact=True)
-        bitbyte_button = self.createButton("BitByte", self.calcula_1, buttons_layout, compact=True)
+        ptno_button = self.createButton(
+            "PTNO", self.calcula_2, buttons_layout, compact=True
+        )
+        bitbyte_button = self.createButton(
+            "BitByte", self.calcula_1, buttons_layout, compact=True
+        )
         ptno_button.setFixedWidth(84)
         bitbyte_button.setFixedWidth(84)
         ptno_button.setFixedHeight(COMPACT_SUBTITLE_BUTTON_HEIGHT)
@@ -440,7 +471,6 @@ class SostatPanel(QGroupBox):
 
 
 class App(QMainWindow):
-
     def __init__(self):
         super().__init__()
         self.setWindowTitle(APP_TITLE)
@@ -677,6 +707,7 @@ QPushButton#themeCycleButton:hover {{
         table.setAlternatingRowColors(True)
         table.setShowGrid(False)
         table.setWordWrap(False)
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         vertical_header = table.verticalHeader()
         if vertical_header is not None:
             vertical_header.setDefaultSectionSize(26)
@@ -702,11 +733,16 @@ QPushButton#themeCycleButton:hover {{
     def select_matching_items(self, table, search_text):
         if not search_text:
             return
+        first_match = None
         for row in range(table.rowCount()):
             for col in range(table.columnCount()):
                 item = table.item(row, col)
                 if item and search_text in item.text().strip().lower():
                     item.setSelected(True)
+                    if first_match is None:
+                        first_match = item
+        if first_match is not None:
+            table.scrollToItem(first_match)
 
     def add_table_data(self):
         self.populate_table(self.table, RTU_DATA)
@@ -718,7 +754,21 @@ QPushButton#themeCycleButton:hover {{
         table.setRowCount(len(data))
         for row_index, row_data in enumerate(data):
             for column_index, cell_data in enumerate(row_data):
-                table.setItem(row_index, column_index, QTableWidgetItem(str(cell_data)))
+                item = QTableWidgetItem()
+                # Numbers stored as numbers sort numerically, not as text.
+                item.setData(
+                    Qt.ItemDataRole.DisplayRole, numeric_cell_value(str(cell_data))
+                )
+                table.setItem(row_index, column_index, item)
+
+
+def numeric_cell_value(text):
+    for convert in (int, float):
+        try:
+            return convert(text)
+        except ValueError:
+            continue
+    return text
 
 
 def main():

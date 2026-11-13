@@ -97,5 +97,113 @@ def test_calculate_analog_rejects_zero_range_span():
 
 
 def test_calculate_analog_rejects_zero_current_span():
-    with pytest.raises(ValueError, match="Limite superior"):
+    with pytest.raises(ValueError, match="diferente do limite inferior"):
         calculate_analog(4, 4, 0, 10, 5)
+
+
+def test_calculate_analog_rejects_zero_upper_limit():
+    with pytest.raises(ValueError, match="diferente de zero"):
+        calculate_analog(-20, 0, 0, 10, 5)
+    # lim_sup == 0 wins over the zero span check.
+    with pytest.raises(ValueError, match="diferente de zero"):
+        calculate_analog(0, 0, 0, 10, 5)
+
+
+FIELD_NAMES = ("Limite inferior", "Limite superior", "Range inf", "Range sup", "Valor")
+
+
+@pytest.mark.parametrize("bad", ["inf", "-inf", "nan", "1e999", "9" * 400, "abc", ""])
+@pytest.mark.parametrize("position", range(5))
+def test_calculate_analog_rejects_non_finite_inputs(bad, position):
+    args = ["4", "20", "0", "10", "5"]
+    args[position] = bad
+
+    with pytest.raises(ValueError, match=f"^{FIELD_NAMES[position]}: "):
+        calculate_analog(*args)
+
+
+def test_calculate_analog_rejects_non_finite_current_ma_input():
+    with pytest.raises(ValueError, match="^Valor: "):
+        calculate_analog(4, 20, 0, 10, "nan", "current_ma")
+
+
+def test_calculate_analog_rejects_non_finite_computed_current():
+    with pytest.raises(ValueError, match=r"^Corrente \(mA\): "):
+        calculate_analog(-1e308, 1e308, 0, 1e-300, 1e308)
+    with pytest.raises(ValueError, match="fora da faixa numerica"):
+        calculate_analog(0, 1e-300, 0, 10, 1e300, "current_ma")
+
+
+@pytest.mark.parametrize("lim_sup", [20, 10, 0.3, 7.77])
+def test_raw_input_round_trips_over_full_int16_range(lim_sup):
+    for raw in range(-32768, 32768):
+        result = calculate_analog(4, lim_sup, 0, 10, raw, "raw_int16")
+        assert result.raw_int16 == raw
+        assert result.raw_hex16 == f"0x{raw & 0xFFFF:04x}"
+
+        from_hex = calculate_analog(
+            4, lim_sup, 0, 10, f"{raw & 0xFFFF:04x}", "raw_hex16"
+        )
+        assert from_hex.raw_int16 == raw
+
+
+@pytest.mark.parametrize(
+    "value", ["-32769", "32768", "9" * 400, "1.5", "abc", "", "inf"]
+)
+def test_raw_int16_input_rejects_out_of_range(value):
+    with pytest.raises(
+        ValueError, match="INT16 deve ser um inteiro entre -32768 e 32767"
+    ):
+        calculate_analog(4, 20, 0, 10, value, "raw_int16")
+
+
+@pytest.mark.parametrize(
+    "value", ["-ffffff", "-1", "0x10000", "10000", "zz", "", "f" * 400]
+)
+def test_raw_hex16_input_rejects_out_of_range(value):
+    with pytest.raises(ValueError, match="HEX16 deve estar entre 0x0000 e 0xffff"):
+        calculate_analog(4, 20, 0, 10, value, "raw_hex16")
+
+
+def test_raw_input_accepts_limits_and_whitespace():
+    assert calculate_analog(4, 20, 0, 10, " -32768 ", "raw_int16").raw_hex16 == "0x8000"
+    assert calculate_analog(4, 20, 0, 10, "32767", "raw_int16").raw_hex16 == "0x7fff"
+    assert calculate_analog(4, 20, 0, 10, " 0XFFFF ", "raw_hex16").raw_int16 == -1
+    assert calculate_analog(4, 20, 0, 10, "0000", "raw_hex16").raw_int16 == 0
+
+
+@pytest.mark.parametrize(
+    ("value", "mode"),
+    [
+        (100, "measured"),
+        (-100, "measured"),
+        (40.001, "current_ma"),
+        (-20.01, "current_ma"),
+    ],
+)
+def test_value_outside_int16_has_no_masked_hex(value, mode):
+    result = calculate_analog(4, 20, 0, 10, value, mode)
+
+    assert not -32768 <= result.raw_int16 <= 32767
+    assert result.raw_hex16 == "--"
+    assert result.out_of_scale is True
+
+
+def test_exact_full_scale_is_not_out_of_scale_by_rounding():
+    # 0.1 + (100.1 - 0.1) * (0.3 - 0.1) / 100.0 == 0.30000000000000004
+    top = calculate_analog(0.1, 0.3, 0.1, 100.1, 100.1)
+    assert top.current_ma > 0.3
+    assert top.out_of_scale is False
+
+    assert calculate_analog(4, 20, 0, 10, 10).out_of_scale is False
+    assert calculate_analog(4, 20, 0, 10, 0).out_of_scale is False
+    assert calculate_analog(4, 20, 0, 10, 10.001).out_of_scale is True
+    assert calculate_analog(4, 20, 0, 10, -0.001).out_of_scale is True
+
+
+def test_decimal_comma_and_whitespace_are_accepted():
+    result = calculate_analog(" 4,0 ", "20", "0", "10,0", " 4,5\t")
+
+    assert result == calculate_analog(4, 20, 0, 10, 4.5)
+    with pytest.raises(ValueError, match="^Valor: valor numerico invalido"):
+        calculate_analog(4, 20, 0, 10, "1.234,5")
