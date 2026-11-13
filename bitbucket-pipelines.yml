@@ -12,11 +12,13 @@ pipelines:
           caches:
             - uv
           script:
+            - export QT_QPA_PLATFORM=offscreen
+            - apt-get update && apt-get install --yes --no-install-recommends libegl1 libgl1 libxkbcommon0 libfontconfig1 libglib2.0-0 libdbus-1-3
             - uv sync --frozen --dev
-            - uv run python -m py_compile SCADA_NMR5_tool.py bitbyte_logic.py bitbyte_data.py analog_logic.py tests/test_calculos.py tests/test_analog_logic.py
+            - uv run python -m py_compile SCADA_NMR5_tool.py bitbyte_logic.py bitbyte_data.py analog_logic.py
             - uv run ruff check .
             - uv run ty check . --exclude 'historico_codigo/**'
-            - uv run pytest tests/test_calculos.py tests/test_analog_logic.py
+            - uv run pytest tests
     cpp-gate:
       - step:
           name: C++ build and tests
