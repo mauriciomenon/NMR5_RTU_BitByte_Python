@@ -4,11 +4,110 @@ Porta PyQt6 do utilitario Java `BiByte_java`, usada para conversao
 BitByte/PTNO, calculo analogico Raw Counts BIAS/SCALE e consulta de tabelas
 de UTRs e cabos.
 
+## Downloads prontos
+
+O que executar em cada sistema. Nenhum dos produtos abaixo precisa de Python,
+Qt ou outro runtime instalado: o PyInstaller embute tudo.
+
+| Sistema | Arquivo em `dist/<os>/<arch>/` | Como usar | Runtime necessario |
+| --- | --- | --- | --- |
+| Windows 11 amd64/arm64 | `nmr5-rtu-pyqt-<versao>-w11-<arch>.exe` | Duplo clique. Arquivo unico, sem janela de console. | Nenhum |
+| Windows 11 amd64/arm64 | `nmr5-rtu-pyqt-<versao>-w11-<arch>.zip` | Extrair e abrir `nmr5_rtu\nmr5_rtu.exe`. Abre mais rapido que o arquivo unico. | Nenhum |
+| Debian 13 amd64/arm64 | `nmr5-rtu-pyqt-<versao>-debian-<arch>.deb` | `sudo apt install ./nmr5-rtu-pyqt-<versao>-debian-<arch>.deb`, depois `nmr5_rtu`. | Nenhum: o `apt` instala as bibliotecas do `Depends` |
+| Debian 13 amd64/arm64 | `nmr5-rtu-pyqt-<versao>-debian-<arch>` | Arquivo unico: `chmod +x` e executar. | Bibliotecas graficas do sistema, ver "Runtimes" |
+| Debian 13 amd64/arm64 | `nmr5-rtu-pyqt-<versao>-debian-<arch>.zip` | Extrair e executar `./nmr5_rtu`. | Bibliotecas graficas do sistema, ver "Runtimes" |
+| Arch/Artix amd64/arm64 | `nmr5-rtu-pyqt-<versao>-arch-<arch>.zip` ou `.tar.zst` | Extrair e executar `./nmr5_rtu`. | Bibliotecas graficas do sistema (presentes em qualquer desktop) |
+| macOS arm64 | `nmr5-rtu-pyqt-<versao>-macos-arm64.dmg` ou `.zip` | Abrir `NMR5 RTU.app`. | Nenhum |
+
+Python so e necessario para executar a partir do codigo fonte
+(`uv run python SCADA_NMR5_tool.py`).
+
+## Ferramentas e versoes
+
+Versoes usadas na ultima validacao (2026-11-13). `uv.lock` fixa as versoes
+exatas dos pacotes Python; `pyproject.toml` define as faixas aceitas.
+
+| Ferramenta | Versao | Uso | Onde esta fixada | Como atualizar |
+| --- | --- | --- | --- | --- |
+| Windows 11 | amd64 e arm64 | Build e uso do `.exe` | Host de build, sem pin | Atualizacao do sistema |
+| Debian | 13 (trixie), WSL2 distro `Debian` | Build do binario, zip e `.deb` | Host de build, sem pin | `apt full-upgrade`; refazer a medicao do `Depends` |
+| Python | `>=3.13`; CI usa 3.13 | Executar do fonte, testes e build | `pyproject.toml:6`, `.github/workflows/ci.yml:32`, `.gitlab-ci.yml:17` | Alterar os tres pontos e rodar `uv lock` |
+| Python instalador Windows | 3.13.17 | Executar do fonte sem `uv` | `runtimes/README.md` | Baixar nova versao em python.org e conferir o SHA-256 |
+| uv | 0.13.7 (Windows), 0.13.5 (Debian) | Ambiente, lock e execucao | Sem pin; CI instala via `astral-sh/setup-uv` | `uv self update` ou `winget upgrade astral-sh.uv` |
+| PyQt6 | 6.12.0 (Qt 6.12.0) | Interface grafica | `pyproject.toml:8`, `uv.lock` | `uv lock --upgrade-package pyqt6` |
+| PyInstaller | 6.22.3 | `.exe`, binario unico, zip, `.deb`, `.app` | `pyproject.toml:14`, `uv.lock` | `uv lock --upgrade-package pyinstaller` |
+| Nuitka | 4.3.5 | Build opcional `build_python_nuitka_*` | `pyproject.toml:13`, `uv.lock` | `uv lock --upgrade-package nuitka` |
+| pytest | 9.2.0 | Testes | `pyproject.toml:15`, `uv.lock` | `uv lock --upgrade-package pytest` |
+| ruff | 0.17.5 | Lint | `pyproject.toml:16`, `uv.lock` | `uv lock --upgrade-package ruff` |
+| ty | 0.0.104 | Checagem de tipos | `pyproject.toml:17`, `uv.lock` | `uv lock --upgrade-package ty` |
+| CMake | 3.31.6 (apt do Debian 13) | Gera os `.zip` em Linux (`cmake -E tar`) | Sem pin | `apt upgrade cmake` |
+| dpkg-deb | dpkg do Debian 13 | Gera o `.deb` | Sem pin | `apt upgrade dpkg` |
+| MSVC Build Tools | 2022, toolset v143 | Somente Nuitka em Windows | Sem pin | Visual Studio Installer |
+| gcc | `build-essential` do Debian 13 | Somente Nuitka em Linux | Sem pin | `apt upgrade build-essential` |
+| GitHub Actions runner | `ubuntu-24.04` | CI Python | `.github/workflows/ci.yml:19` | Editar o workflow |
+| actions/checkout | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | CI | `.github/workflows/ci.yml:25` | Trocar SHA e comentario da tag |
+| astral-sh/setup-uv | v10.3.3 `68559e99cc807c1eb7e9238fd43a15bba460eec2` | CI | `.github/workflows/ci.yml:30` | Trocar SHA e comentario da tag |
+| Imagens GitLab/Bitbucket | `ghcr.io/astral-sh/uv:python3.13-bookworm-slim`, `python:3.13-bookworm` | Pipelines equivalentes | `.gitlab-ci.yml:17`, `.gitlab-ci.yml:39`, `bitbucket-pipelines.yml` | Editar a tag da imagem |
+| Qt para `cpp/` | 6.11.0 via `aqtinstall==3.3.0` | Jobs C++ do GitLab/Bitbucket | `.gitlab-ci.yml:41`, `.gitlab-ci.yml:53` | Ver repo `Hitachi_NMR5_bibyte_Cpp` |
+
+Depois de qualquer `uv lock`, rode `uv sync` e a secao "Validacao".
+
+## Build rapido
+
+Um atalho por sistema e arquitetura na raiz do repo. Cada atalho confere se o
+host corresponde ao nome (senao sai com codigo 2, sem build cruzado), limpa
+`build/`, `build.stage.*/`, `dist/.stage/`, caches de teste e
+`dist/<os>/<arch>/` (a subpasta opcional `nuitka/` e preservada), roda
+`uv sync --frozen --dev` e `pytest tests`, gera todos os produtos PyInstaller
+e lista os arquivos com tamanho. Qualquer falha encerra com codigo diferente
+de zero.
+
+| Atalho | Host exigido | Produtos em |
+| --- | --- | --- |
+| `.\build_w11_amd64.ps1` | Windows 11 amd64 | `dist\w11\amd64\`: `.exe` unico e `.zip` da pasta do app |
+| `.\build_w11_arm64.ps1` | Windows 11 arm64 | `dist\w11\arm64\`: `.exe` unico e `.zip` da pasta do app |
+| `./build_debian_amd64.sh` | Debian/Ubuntu amd64 | `dist/debian/amd64/`: binario unico, `.zip`, `.deb`, `nmr5_rtu` + `nmr5_rtu_runtime/` |
+| `./build_debian_arm64.sh` | Debian/Ubuntu arm64 | `dist/debian/arm64/`: os mesmos produtos |
+| `./build_arch_amd64.sh` | Arch/Artix amd64 | `dist/arch/amd64/`: `.zip`, `.tar.zst`, `nmr5_rtu` + `nmr5_rtu_runtime/` |
+| `./build_arch_arm64.sh` | Arch/Artix arm64 | `dist/arch/arm64/`: os mesmos produtos |
+| `./build_macos_arm64.sh` | macOS arm64 | `dist/macos/arm64/`: `NMR5 RTU.app`, `.zip`, `.dmg` |
+
+Os scripts antigos `build_python_*` e `build_run_python_*` continuam validos:
+fazem somente o build (sem limpeza e sem testes) e sao chamados pelos atalhos.
+
+## Runtimes
+
+A pasta `runtimes/` guarda instaladores para quem precisa executar a partir do
+codigo fonte. Detalhes, URLs, SHA-256 e licenca em `runtimes/README.md`.
+
+- `runtimes/windows-amd64/python-3.13.17-amd64.exe` e
+  `runtimes/windows-arm64/python-3.13.17-arm64.exe`: instalador oficial do
+  Python (python.org). Necessario apenas para rodar `SCADA_NMR5_tool.py` do
+  fonte. O `.exe` e o `.zip` de `dist/` nao precisam dele.
+- Debian: os runtimes sao pacotes `apt`. O `.deb` declara tudo em `Depends`.
+  Para o binario unico ou o `.zip`, em um Debian sem ambiente grafico
+  instalado:
+
+```bash
+sudo apt install libegl1 libgl1 libxcb1 libwayland-client0 libwayland-cursor0 libwayland-egl1
+```
+
+- Nenhum arquivo acima de 90 MB; nada precisa de link externo.
+
 ## Versao
 
 Versao atual do pacote: `0.2.1`
 
-A versao fica definida em `pyproject.toml`.
+A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
+`SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;
+`tests/test_version.py` falha se algum deles divergir.
+
+## Versao C++
+
+A pasta `cpp/` permanece neste repo por enquanto, mas a versao C++/Qt QML e
+mantida no repo separado `Hitachi_NMR5_bibyte_Cpp`. Correcoes e novos builds
+da versao C++ devem ser feitos la; os jobs `cpp_gate`/`cpp-gate` daqui apenas
+compilam e testam a copia local.
 
 ## Launcher
 
@@ -102,7 +201,7 @@ Instalar Python, `uv` e ferramentas usadas por PyInstaller/Nuitka:
 ```bash
 sudo apt update
 sudo apt install python3 python3-venv python3-dev build-essential patchelf \
-  ccache git zip dpkg-dev
+  ccache git cmake dpkg-dev
 curl -LsSf https://astral.sh/uv/install.sh | sh
 uv sync
 ```
@@ -113,7 +212,7 @@ Instalar Python, `uv` e ferramentas de empacotamento:
 
 ```bash
 sudo pacman -Syu --needed python python-pip python-virtualenv base-devel \
-  patchelf ccache git zip fakeroot
+  patchelf ccache git cmake zstd
 curl -LsSf https://astral.sh/uv/install.sh | sh
 uv sync
 ```
@@ -181,9 +280,14 @@ Build e execucao:
 
 Produtos esperados:
 
-- `dist/debian/<arch>/nmr5_rtu`
+- `dist/debian/<arch>/nmr5-rtu-pyqt-<version>-debian-<arch>`: binario unico (PyInstaller `--onefile`).
+- `dist/debian/<arch>/nmr5_rtu` e `dist/debian/<arch>/nmr5_rtu_runtime/`: launcher e pasta do app.
 - `dist/debian/<arch>/nmr5-rtu-pyqt-<version>-debian-<arch>.zip`
-- `dist/debian/<arch>/nmr5-rtu-pyqt-<version>-debian-<arch>.deb`
+- `dist/debian/<arch>/nmr5-rtu-pyqt-<version>-debian-<arch>.deb`: instala em `/opt/nmr5_rtu` com launcher `/usr/local/bin/nmr5_rtu`.
+
+O `Depends` do `.deb` foi medido em Debian 13 (`objdump -p` e `ldd` sobre as
+bibliotecas Qt e os plugins xcb/wayland do pacote, mapeados com `dpkg -S`) e
+fica em `deb_qt_depends` de `scripts/python/lib/build_common.sh`.
 
 ### Arch/Artix
 
@@ -220,8 +324,10 @@ Build e execucao:
 
 Produtos esperados:
 
-- `dist/w11/<arch>/nmr5_rtu.exe`
-- `dist/w11/<arch>/nmr5-rtu-pyqt-<version>-w11-<arch>.zip`
+- `dist/w11/<arch>/nmr5-rtu-pyqt-<version>-w11-<arch>.exe`: arquivo unico (PyInstaller `--onefile --noconsole`).
+- `dist/w11/<arch>/nmr5-rtu-pyqt-<version>-w11-<arch>.zip`: pasta `nmr5_rtu\` completa (PyInstaller `--onedir`).
+
+O icone do executavel vem de `assets/process-icon1.ico`, o mesmo do `BiByte_java`.
 
 ### Opcao Nuitka
 
@@ -268,31 +374,15 @@ Arch/Artix e Windows 11.
 Comandos usados para validar este slice:
 
 ```bash
-uv run python -m py_compile SCADA_NMR5_tool.py bitbyte_logic.py bitbyte_data.py analog_logic.py tests/test_calculos.py tests/test_analog_logic.py
+uv run python -m py_compile SCADA_NMR5_tool.py bitbyte_logic.py bitbyte_data.py analog_logic.py
 uv run ruff check .
-uv run ty check . --exclude 'historico_codigo/**'
-uv run pytest tests/test_calculos.py tests/test_analog_logic.py
-QT_QPA_PLATFORM=offscreen uv run python - <<'PY'
-from PyQt6.QtWidgets import QApplication
-from SCADA_NMR5_tool import App
-from analog_logic import calculate_analog
-from bitbyte_data import CABLE_COLOR_DATA, RTU_DATA
-from bitbyte_logic import bitbyte_from_ptno, ptno_from_bitbyte
-
-app = QApplication([])
-window = App()
-assert window.table.rowCount() == len(RTU_DATA)
-assert window.second_table.rowCount() == len(CABLE_COLOR_DATA)
-assert bitbyte_from_ptno("15100") == 2248
-assert ptno_from_bitbyte("2248") == 15100
-assert calculate_analog(4, 20, 0, 10, 5).raw_hex16 == "0x4ccc"
-window.analog_panel.calculate_analog()
-assert window.analog_panel.analog_raw_hex.text() == "0x4ccc"
-window.close()
-app.quit()
-print("pyqt analog smoke ok")
-PY
+uv run ty check .
+QT_QPA_PLATFORM=offscreen uv run pytest tests
 ```
+
+`tests/test_ui_smoke.py` abre a janela em modo offscreen e cobre o smoke da
+interface. Os mesmos comandos rodam no GitHub Actions
+(`.github/workflows/ci.yml`).
 
 ## Arquivos principais
 
@@ -302,6 +392,12 @@ PY
 - `bitbyte_data.py`: dados das tabelas de UTRs e cabos.
 - `tests/test_calculos.py`: testes focados na logica BitByte/PTNO.
 - `tests/test_analog_logic.py`: testes focados na logica analogica.
+- `tests/test_ui_smoke.py`: smoke da interface em modo offscreen.
+- `tests/test_version.py`: confere a versao unica (`pyproject.toml`, `APP_VERSION`, README).
+- `scripts/python/`: scripts de build; `build_shortcut.sh` e `build_shortcut_w11.ps1` sao a base dos atalhos da raiz.
+- `runtimes/`: instaladores de runtime e `runtimes/README.md`.
+- `assets/process-icon1.ico`: icone do executavel Windows.
+- `cpp/`: copia da versao C++/Qt QML, mantida no repo `Hitachi_NMR5_bibyte_Cpp`.
 - `historico_codigo/`: versoes antigas preservadas por nome, fora do caminho funcional.
 - `RECOVERY_BACKLOG.md`: itens nao bloqueantes para revisar depois.
 
