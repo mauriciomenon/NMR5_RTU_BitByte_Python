@@ -513,7 +513,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     Layout.preferredWidth: 2
-                    title: "Codigo e Cores dos Cabos de UTRs"
+                    title: "Codigo e Cores dos Cabos de UTRs (6006-DC-7199-E R1)"
                     headers: ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor an."]
                     keys: ["cor", "pb", "par", "fio", "anilha", "corAnilha"]
                     widths: [76, 60, 38, 38, 46, 64]

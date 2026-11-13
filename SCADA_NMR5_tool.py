@@ -663,7 +663,7 @@ QPushButton#themeCycleButton:hover {{
         panel_layout = QVBoxLayout(panel)
         panel_layout.setContentsMargins(0, 0, 0, 0)
         self.createButton(
-            "Codigo e Cores dos Cabos de UTRs", self.focus_second_table, panel_layout
+            "Codigo e Cores dos Cabos de UTRs (6006-DC-7199-E R1)", self.focus_second_table, panel_layout
         )
         self.second_table = QTableWidget()
         self.second_table.setColumnCount(6)
