@@ -1,0 +1,28 @@
+# Changelog
+
+Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
+
+## 0.2.2 - 2026-11-13
+
+### Corrigido
+- Valores `inf`, `nan`, `1e999` ou numeros enormes fechavam o app; agora mostram erro em PT-BR com o nome do campo.
+- Modos INT16/HEX16: o raw digitado e mantido (antes podia aparecer 1 a menos); INT16 limitado a -32768..32767 e
+  HEX16 a 0x0000..0xffff (negativos eram aceitos).
+- Valor fora da faixa int16 mostra `--` em vez de um hex mascarado plausivel.
+- Fundo de escala exato nao e mais marcado "FORA ESCALA" por arredondamento.
+- Botoes de preset voltam o modo para "Medido" antes de calcular.
+- Virgula decimal aceita ("4,5"); mensagens de erro em PT-BR; resultados antigos sao limpos no erro.
+- Tabelas de referencia somente leitura, ordenacao numerica, busca rola ate o resultado.
+- Pacote `.deb`: o comando instalado `nmr5_rtu` nao abria (caminho errado); agora declara as bibliotecas do sistema.
+- Scripts de build funcionam de qualquer pasta; build PyInstaller nao apaga mais os produtos Nuitka; zips sem caminho de stage.
+
+### Adicionado
+- Executavel unico Windows (`nmr5-rtu-pyqt-<versao>-w11-amd64.exe`) e Debian (`nmr5-rtu-pyqt-<versao>-debian-amd64`).
+- Atalhos de build por SO/arquitetura na raiz; CI no GitHub (Python 3.13 e 3.15); instaladores do Python em `runtimes/`.
+
+### Alterado
+- PyQt6 6.12, ruff 0.17, ty 0.0.104, nuitka 4.3, pytest 9.2; `uv.lock` resolvido pelo PyPI.
+- Testes: 16 -> 129.
+
+## 0.2.1 - 2026-11-13
+- Primeira release publicada do port PyQt6.

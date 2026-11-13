@@ -96,7 +96,7 @@ sudo apt install libegl1 libgl1 libxcb1 libwayland-client0 libwayland-cursor0 li
 
 ## Versao
 
-Versao atual do pacote: `0.2.1`
+Versao atual do pacote: `0.2.2`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 `SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;
