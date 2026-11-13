@@ -18,3 +18,4 @@ cpp/dist/
 .v2c/
 .video_agent/
 build.stage.*/
+.tools/
