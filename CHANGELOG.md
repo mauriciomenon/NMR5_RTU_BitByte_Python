@@ -2,6 +2,14 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
+## Nao lancado
+
+### Alterado
+- Build reproduzivel: `tools/versions.env` fixa uv 0.13.7 e CPython 3.15.2; os atalhos da raiz baixam esse uv
+  (SHA-256 conferido) e o CPython para `.tools/` e imprimem caminho e versao de cada ferramenta (codigo 3 se faltar algo).
+- CI: uv fixado, runner `ubuntu-26.04` nos dois workflows, `actions/checkout` v7.0.1 no Secret Scan;
+  pipelines GitLab/Bitbucket (nao executados) alinhados ao GitHub e com imagens fixadas por digest.
+
 ## 0.2.2 - 2026-11-13
 
 ### Corrigido

@@ -20,20 +20,28 @@ Qt ou outro runtime instalado: o PyInstaller embute tudo.
 | macOS arm64 | `nmr5-rtu-pyqt-<versao>-macos-arm64.dmg` ou `.zip` | Abrir `NMR5 RTU.app`. | Nenhum |
 
 Python so e necessario para executar a partir do codigo fonte
-(`uv run python SCADA_NMR5_tool.py`).
+(`uv run python SCADA_NMR5_tool.py`). Todos os produtos carregam o
+interpretador CPython, o PyQt6 e o Qt dentro do proprio arquivo; nao existe
+variante "thin" neste repo. As bibliotecas graficas base de Linux (X11/Wayland,
+OpenGL/EGL, fontconfig, glib, dbus) sao componentes do sistema operacional e
+nao sao embutidas: o `Depends` do `.deb` lista todas, ver "Runtimes".
 
 ## Ferramentas e versoes
 
-Versoes usadas na ultima validacao (2026-11-13). `uv.lock` fixa as versoes
-exatas dos pacotes Python; `pyproject.toml` define as faixas aceitas.
+`tools/versions.env` e o manifesto unico das versoes de ferramentas que o build
+e o CI usam (uv, CPython de build, CPython minimo, imagens de CI). Os atalhos da
+raiz leem esse arquivo; `tests/test_version.py` falha se este README, os
+workflows ou os pipelines divergirem dele. `uv.lock` fixa as versoes exatas e os
+hashes dos pacotes Python; `pyproject.toml` define as faixas aceitas.
 
 | Ferramenta | Versao | Uso | Onde esta fixada | Como atualizar |
 | --- | --- | --- | --- | --- |
 | Windows 11 | amd64 e arm64 | Build e uso do `.exe` | Host de build, sem pin | Atualizacao do sistema |
 | Debian | 13 (trixie), WSL2 distro `Debian` | Build do binario, zip e `.deb` | Host de build, sem pin | `apt full-upgrade`; refazer a medicao do `Depends` |
-| Python | `>=3.13`; CI usa 3.13 | Executar do fonte, testes e build | `pyproject.toml:6`, `.github/workflows/ci.yml:32`, `.gitlab-ci.yml:17` | Alterar os tres pontos e rodar `uv lock` |
+| Python de build | `3.15.2` (CPython gerenciado pelo uv, igual em Windows e Debian) | Interpretador embutido em todos os produtos | `tools/versions.env` (`PYTHON_BUILD_VERSION`), `.github/workflows/ci.yml:25` | Alterar o manifesto e a matriz do CI; rodar o atalho e os testes |
+| Python minimo | `3.13` | Executar do fonte; testado no CI | `tools/versions.env` (`PYTHON_MIN_VERSION`), `pyproject.toml:6`, `.github/workflows/ci.yml:25` | Alterar os tres pontos e rodar `uv lock` |
 | Python instalador Windows | 3.13.17 | Executar do fonte sem `uv` | `runtimes/README.md` | Baixar nova versao em python.org e conferir o SHA-256 |
-| uv | 0.13.7 (Windows), 0.13.5 (Debian) | Ambiente, lock e execucao | Sem pin; CI instala via `astral-sh/setup-uv` | `uv self update` ou `winget upgrade astral-sh.uv` |
+| uv | `0.13.7` (baixado pelos atalhos para `.tools/`, SHA-256 conferido) | Ambiente, lock, download do CPython e execucao | `tools/versions.env` (`UV_VERSION`, `UV_URL_*`, `UV_SHA256_*`), `.github/workflows/ci.yml:37` | Alterar versao, URLs e SHA-256 (arquivos `.sha256` da release) no manifesto e a versao no workflow |
 | PyQt6 | 6.12.0 (Qt 6.12.0) | Interface grafica | `pyproject.toml:8`, `uv.lock` | `uv lock --upgrade-package pyqt6` |
 | PyInstaller | 6.22.3 | `.exe`, binario unico, zip, `.deb`, `.app` | `pyproject.toml:14`, `uv.lock` | `uv lock --upgrade-package pyinstaller` |
 | Nuitka | 4.3.5 | Build opcional `build_python_nuitka_*` | `pyproject.toml:13`, `uv.lock` | `uv lock --upgrade-package nuitka` |
@@ -44,23 +52,54 @@ exatas dos pacotes Python; `pyproject.toml` define as faixas aceitas.
 | dpkg-deb | dpkg do Debian 13 | Gera o `.deb` | Sem pin | `apt upgrade dpkg` |
 | MSVC Build Tools | 2022, toolset v143 | Somente Nuitka em Windows | Sem pin | Visual Studio Installer |
 | gcc | `build-essential` do Debian 13 | Somente Nuitka em Linux | Sem pin | `apt upgrade build-essential` |
-| GitHub Actions runner | `ubuntu-24.04` | CI Python | `.github/workflows/ci.yml:19` | Editar o workflow |
-| actions/checkout | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | CI | `.github/workflows/ci.yml:25` | Trocar SHA e comentario da tag |
-| astral-sh/setup-uv | v10.3.3 `68559e99cc807c1eb7e9238fd43a15bba460eec2` | CI | `.github/workflows/ci.yml:30` | Trocar SHA e comentario da tag |
-| Imagens GitLab/Bitbucket | `ghcr.io/astral-sh/uv:python3.13-bookworm-slim`, `python:3.13-bookworm` | Pipelines equivalentes | `.gitlab-ci.yml:17`, `.gitlab-ci.yml:39`, `bitbucket-pipelines.yml` | Editar a tag da imagem |
+| GitHub Actions runner | `ubuntu-26.04` | CI Python e Secret Scan | `tools/versions.env` (`CI_RUNNER_IMAGE`), `.github/workflows/ci.yml:19`, `.github/workflows/secret_scan.yml:17` | Alterar o manifesto e os dois workflows |
+| actions/checkout | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | CI e Secret Scan | `.github/workflows/ci.yml:30`, `.github/workflows/secret_scan.yml:26` | Trocar SHA e comentario da tag |
+| astral-sh/setup-uv | v10.3.3 `68559e99cc807c1eb7e9238fd43a15bba460eec2` | CI | `.github/workflows/ci.yml:35` | Trocar SHA e comentario da tag |
+| step-security/harden-runner | v2.22.4 `1d88384fd173af6ecb012dfd0264a306b711241a` | Secret Scan | `.github/workflows/secret_scan.yml:21` | Trocar SHA e comentario da tag |
+| Imagem Python GitLab/Bitbucket | `ghcr.io/astral-sh/uv:0.13.7-python3.13-trixie-slim@sha256:6ff812e34a0e14b4b8bc9ddf25e77b3e16bac6e0c4d9b67641f40366fa382d4c` | Pipelines nao executados, ver abaixo | `tools/versions.env` (`CI_UV_IMAGE`), `.gitlab-ci.yml:17`, `bitbucket-pipelines.yml:11` | Alterar o manifesto e os dois pipelines |
+| Imagem C++ GitLab/Bitbucket | `python:3.13-bookworm@sha256:cc55e4ded9c95f6ce2133b3d096db43f214d280c2a8af65d83e246c8fa7d168c` | Pipelines nao executados, ver abaixo | `.gitlab-ci.yml:39`, `bitbucket-pipelines.yml:25` | Editar tag e digest |
 | Qt para `cpp/` | 6.11.0 via `aqtinstall==3.3.0` | Jobs C++ do GitLab/Bitbucket | `.gitlab-ci.yml:41`, `.gitlab-ci.yml:53` | Ver repo `Hitachi_NMR5_bibyte_Cpp` |
 
 Depois de qualquer `uv lock`, rode `uv sync` e a secao "Validacao".
 
+### CI
+
+Somente o GitHub Actions executa: `.github/workflows/ci.yml` (gate Python) e
+`.github/workflows/secret_scan.yml`. O repo so aceita actions do GitHub, de
+criadores verificados ou de SHAs listados, sempre fixadas por SHA completo.
+
+`.gitlab-ci.yml` e `bitbucket-pipelines.yml` nao sao executados em lugar nenhum
+hoje: o unico remote e o GitHub. Ficam no repo como pipelines equivalentes,
+com a mesma imagem, os mesmos pacotes e os mesmos comandos do gate Python do
+GitHub, e nunca foram validados depois da ultima alteracao. Os jobs
+`cpp_gate`/`cpp-gate` deles compilam a copia local de `cpp/`.
+
 ## Build rapido
 
-Um atalho por sistema e arquitetura na raiz do repo. Cada atalho confere se o
-host corresponde ao nome (senao sai com codigo 2, sem build cruzado), limpa
-`build/`, `build.stage.*/`, `dist/.stage/`, caches de teste e
-`dist/<os>/<arch>/` (a subpasta opcional `nuitka/` e preservada), roda
-`uv sync --frozen --dev` e `pytest tests`, gera todos os produtos PyInstaller
-e lista os arquivos com tamanho. Qualquer falha encerra com codigo diferente
-de zero.
+Um atalho por sistema e arquitetura na raiz do repo leva um clone novo ate
+todos os produtos. Cada atalho:
+
+1. Confere se o host corresponde ao nome (senao sai com codigo 2, sem build
+   cruzado).
+2. Faz o bootstrap a partir de `tools/versions.env`: usa `.tools/uv-<versao>/`
+   se existir; senao baixa o `uv` oficial (release do GitHub `astral-sh/uv`)
+   para o host, confere o SHA-256 do manifesto e extrai em `.tools/`. SHA-256
+   diferente apaga o download e sai com codigo 3. O `uv` do PATH so e usado se o
+   download falhar (sem rede) e ele estiver exatamente na versao fixada. Depois
+   confere as ferramentas de empacotamento do sistema (Debian: `cmake`,
+   `dpkg-deb`) e manda o `uv` baixar o CPython de build fixado para
+   `.tools/python/`. Se faltar algo, sai com codigo 3 e imprime o comando exato
+   para copiar, por exemplo `sudo apt install cmake dpkg`. Nada e instalado ou
+   alterado fora da pasta do repo; PATH e variaveis `UV_*` mudam somente dentro
+   do processo do script.
+3. Imprime uma linha `Tool: ...` com caminho e versao de cada ferramenta usada.
+4. Limpa `build/`, `build.stage.*/`, `dist/.stage/`, caches de teste e
+   `dist/<os>/<arch>/` (a subpasta opcional `nuitka/` e `.tools/` sao
+   preservadas).
+5. Roda `uv sync --frozen --dev` e `pytest tests`, gera todos os produtos
+   PyInstaller e lista os arquivos com tamanho.
+
+Qualquer falha encerra com codigo diferente de zero.
 
 | Atalho | Host exigido | Produtos em |
 | --- | --- | --- |
@@ -73,7 +112,9 @@ de zero.
 | `./build_macos_arm64.sh` | macOS arm64 | `dist/macos/arm64/`: `NMR5 RTU.app`, `.zip`, `.dmg` |
 
 Os scripts antigos `build_python_*` e `build_run_python_*` continuam validos:
-fazem somente o build (sem limpeza e sem testes) e sao chamados pelos atalhos.
+fazem somente o build (sem bootstrap, sem limpeza e sem testes) e sao chamados
+pelos atalhos. Executados direto, usam o `uv` e o Python que estiverem no
+ambiente; produtos de release devem sair dos atalhos.
 
 ## Runtimes
 
@@ -393,8 +434,9 @@ interface. Os mesmos comandos rodam no GitHub Actions
 - `tests/test_calculos.py`: testes focados na logica BitByte/PTNO.
 - `tests/test_analog_logic.py`: testes focados na logica analogica.
 - `tests/test_ui_smoke.py`: smoke da interface em modo offscreen.
-- `tests/test_version.py`: confere a versao unica (`pyproject.toml`, `APP_VERSION`, README).
+- `tests/test_version.py`: confere a versao unica (`pyproject.toml`, `APP_VERSION`, README) e o manifesto `tools/versions.env` contra README e CI.
 - `scripts/python/`: scripts de build; `build_shortcut.sh` e `build_shortcut_w11.ps1` sao a base dos atalhos da raiz.
+- `tools/versions.env`: manifesto das versoes de ferramentas do build e do CI.
 - `runtimes/`: instaladores de runtime e `runtimes/README.md`.
 - `assets/process-icon1.ico`: icone do executavel Windows.
 - `cpp/`: copia da versao C++/Qt QML, mantida no repo `Hitachi_NMR5_bibyte_Cpp`.
