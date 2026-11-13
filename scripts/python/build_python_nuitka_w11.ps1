@@ -60,7 +60,7 @@ try {
         --enable-plugin=pyqt6 `
         --output-dir=$StageBuildDir `
         --output-filename=$ProductName `
-        --include-data-files="style.qss=style.qss" `
+        --include-data-files="$(Join-Path $RootDir 'style.qss')=style.qss" `
         (Join-Path $RootDir "SCADA_NMR5_tool.py")
 
     $RuntimeDir = Join-Path $StageBuildDir "SCADA_NMR5_tool.dist"

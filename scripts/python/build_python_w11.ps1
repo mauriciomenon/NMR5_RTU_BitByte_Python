@@ -62,7 +62,7 @@ try {
         --distpath (Join-Path $StageBuildDir "dist") `
         --workpath (Join-Path $StageBuildDir "work") `
         --specpath (Join-Path $StageBuildDir "spec") `
-        --add-data "style.qss;." `
+        --add-data "$(Join-Path $RootDir 'style.qss');." `
         (Join-Path $RootDir "SCADA_NMR5_tool.py")
 
     $ExePath = Join-Path $StageBuildDir "dist\nmr5_rtu.exe"
