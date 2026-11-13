@@ -6,7 +6,7 @@ de UTRs e cabos.
 
 ## Versao
 
-Versao atual do pacote: `0.2.0`
+Versao atual do pacote: `0.2.1`
 
 A versao fica definida em `pyproject.toml`.
 
