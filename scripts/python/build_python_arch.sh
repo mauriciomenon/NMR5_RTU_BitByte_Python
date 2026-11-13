@@ -22,20 +22,12 @@ prepare_stage
 
 run_pyinstaller "nmr5_rtu" "$binary_dist_dir"
 cp -R "$binary_dist_dir/nmr5_rtu" "$stage_dist_dir/nmr5_rtu_runtime"
-cat >"$stage_dist_dir/nmr5_rtu" <<'SH'
-#!/usr/bin/env bash
-set -euo pipefail
-
-app_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec "$app_dir/nmr5_rtu_runtime/nmr5_rtu" "$@"
-SH
-chmod +x "$stage_dist_dir/nmr5_rtu"
+write_launcher "$stage_dist_dir/nmr5_rtu" "\$app_dir/nmr5_rtu_runtime/nmr5_rtu"
 
 mkdir -p "$package_root/usr/local/bin" "$package_root/opt"
-cp "$stage_dist_dir/nmr5_rtu" "$package_root/usr/local/bin/nmr5_rtu"
 cp -R "$stage_dist_dir/nmr5_rtu_runtime" "$package_root/opt/nmr5_rtu"
-sed -i 's#nmr5_rtu_runtime/nmr5_rtu#/opt/nmr5_rtu/nmr5_rtu#' "$package_root/usr/local/bin/nmr5_rtu"
-cmake -E tar cf "$stage_dist_dir/nmr5-rtu-pyqt-$version-arch-$arch.zip" --format=zip -- "$package_root"
+write_launcher "$package_root/usr/local/bin/nmr5_rtu" "/opt/nmr5_rtu/nmr5_rtu"
+zip_from_dir "$stage_dist_dir/nmr5-rtu-pyqt-$version-arch-$arch.zip" "$stage_dist_dir" nmr5_rtu nmr5_rtu_runtime
 tar --zstd -cf "$stage_dist_dir/nmr5-rtu-pyqt-$version-arch-$arch.tar.zst" -C "$package_root" .
 
 publish_dist

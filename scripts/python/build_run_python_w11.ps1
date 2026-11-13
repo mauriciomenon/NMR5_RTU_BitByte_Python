@@ -14,4 +14,6 @@ if ($Arch -eq "AMD64") {
     $Arch = $Arch.ToLowerInvariant()
 }
 
-& (Join-Path $RootDir "dist\w11\$Arch\nmr5_rtu.exe")
+$Exe = Get-ChildItem -Path (Join-Path $RootDir "dist\w11\$Arch") -Filter "nmr5-rtu-pyqt-*-w11-$Arch.exe" | Select-Object -First 1
+if (-not $Exe) { throw "Executable not found in dist\w11\$Arch" }
+& $Exe.FullName

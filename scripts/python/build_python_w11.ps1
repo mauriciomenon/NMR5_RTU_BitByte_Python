@@ -3,6 +3,8 @@ param()
 $ErrorActionPreference = "Stop"
 
 $RootDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+# uv and the version lookup resolve the project from the cwd.
+Set-Location $RootDir
 $Version = (& uv run python -c "from pathlib import Path; import tomllib; print(tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version'])").Trim()
 $BuildDir = Join-Path $RootDir "build"
 $StageBuildDir = Join-Path $RootDir "build.stage.$PID"
@@ -40,6 +42,11 @@ function Publish-Dist {
     }
     New-Item -ItemType Directory -Force -Path (Split-Path $DistDir -Parent) | Out-Null
     Move-Item -Force $StageDistDir $DistDir
+    # Nuitka products live in dist\w11\<arch>\nuitka; a PyInstaller publish must not drop them.
+    $OldNuitka = Join-Path $OldDistDir "nuitka"
+    if ((Test-Path $OldNuitka) -and -not (Test-Path (Join-Path $DistDir "nuitka"))) {
+        Move-Item $OldNuitka (Join-Path $DistDir "nuitka")
+    }
     if (Test-Path $OldDistDir) {
         Remove-Item -Recurse -Force $OldDistDir
     }
@@ -53,25 +60,34 @@ try {
     New-Item -ItemType Directory -Force -Path $StageBuildDir, $StageDistDir | Out-Null
 
     $Env:UV_CACHE_DIR = if ($Env:UV_CACHE_DIR) { $Env:UV_CACHE_DIR } else { Join-Path $env:TEMP "hitachi-nmr5-uv-cache" }
-    & uv run pyinstaller `
-        --noconfirm `
-        --clean `
-        --onefile `
-        --noconsole `
-        --name nmr5_rtu `
-        --distpath (Join-Path $StageBuildDir "dist") `
-        --workpath (Join-Path $StageBuildDir "work") `
-        --specpath (Join-Path $StageBuildDir "spec") `
-        --add-data "$(Join-Path $RootDir 'style.qss');." `
-        (Join-Path $RootDir "SCADA_NMR5_tool.py")
-
-    $ExePath = Join-Path $StageBuildDir "dist\nmr5_rtu.exe"
-    if (-not (Test-Path $ExePath)) {
-        throw "Executable not found: $ExePath"
+    # Two builds: "onefile" is the single double-click exe, "onedir" is the app folder for the zip.
+    foreach ($Mode in "onefile", "onedir") {
+        & uv run pyinstaller `
+            --noconfirm `
+            --clean `
+            "--$Mode" `
+            --noconsole `
+            --name nmr5_rtu `
+            --icon (Join-Path $RootDir "assets\process-icon1.ico") `
+            --distpath (Join-Path $StageBuildDir "dist-$Mode") `
+            --workpath (Join-Path $StageBuildDir "work-$Mode") `
+            --specpath (Join-Path $StageBuildDir "spec-$Mode") `
+            --add-data "$(Join-Path $RootDir 'style.qss');." `
+            (Join-Path $RootDir "SCADA_NMR5_tool.py")
+        if ($LASTEXITCODE) { throw "pyinstaller --$Mode failed ($LASTEXITCODE)" }
     }
 
-    Copy-Item -Force $ExePath (Join-Path $StageDistDir "nmr5_rtu.exe")
-    Compress-Archive -Path (Join-Path $StageDistDir "nmr5_rtu.exe") -DestinationPath (Join-Path $StageDistDir "nmr5-rtu-pyqt-$Version-w11-$Arch.zip")
+    $ExePath = Join-Path $StageBuildDir "dist-onefile\nmr5_rtu.exe"
+    $AppDir = Join-Path $StageBuildDir "dist-onedir\nmr5_rtu"
+    foreach ($Product in $ExePath, (Join-Path $AppDir "nmr5_rtu.exe")) {
+        if (-not (Test-Path $Product)) {
+            throw "Executable not found: $Product"
+        }
+    }
+
+    $ProductBase = "nmr5-rtu-pyqt-$Version-w11-$Arch"
+    Copy-Item -Force $ExePath (Join-Path $StageDistDir "$ProductBase.exe")
+    Compress-Archive -Path $AppDir -DestinationPath (Join-Path $StageDistDir "$ProductBase.zip")
 
     Publish-Dist
     if (Test-Path $BuildDir) {

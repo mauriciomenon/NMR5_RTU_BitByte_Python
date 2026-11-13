@@ -23,31 +23,20 @@ prepare_stage
 
 run_pyinstaller "nmr5_rtu" "$binary_dist_dir"
 cp -R "$binary_dist_dir/nmr5_rtu" "$stage_dist_dir/nmr5_rtu_runtime"
-cat >"$stage_dist_dir/nmr5_rtu" <<'SH'
-#!/usr/bin/env bash
-set -euo pipefail
+write_launcher "$stage_dist_dir/nmr5_rtu" "\$app_dir/nmr5_rtu_runtime/nmr5_rtu"
 
-app_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec "$app_dir/nmr5_rtu_runtime/nmr5_rtu" "$@"
-SH
-chmod +x "$stage_dist_dir/nmr5_rtu"
+# Single-file binary for "copy and run" use, next to the onedir runtime.
+run_pyinstaller "nmr5_rtu" "$stage_build_dir/onefile-dist" --onefile
+cp "$stage_build_dir/onefile-dist/nmr5_rtu" "$stage_dist_dir/nmr5-rtu-pyqt-$version-debian-$arch"
 
 mkdir -p "$package_root/DEBIAN" "$package_root/usr/local/bin" "$package_root/opt"
-cp "$stage_dist_dir/nmr5_rtu" "$package_root/usr/local/bin/nmr5_rtu"
 cp -R "$stage_dist_dir/nmr5_rtu_runtime" "$package_root/opt/nmr5_rtu"
-sed -i 's#nmr5_rtu_runtime/nmr5_rtu#/opt/nmr5_rtu/nmr5_rtu#' "$package_root/usr/local/bin/nmr5_rtu"
-cat >"$package_root/DEBIAN/control" <<CONTROL
-Package: $package_name
-Version: $version
-Section: utils
-Priority: optional
-Architecture: $arch
-Maintainer: Mauricio Menon
-Description: NMR5 RTU SCADA conversion utility
-CONTROL
+write_launcher "$package_root/usr/local/bin/nmr5_rtu" "/opt/nmr5_rtu/nmr5_rtu"
+write_deb_control "$package_root/DEBIAN/control" "$package_name" "$version" "$arch" \
+    "NMR5 RTU SCADA conversion utility"
 
-cmake -E tar cf "$stage_dist_dir/nmr5-rtu-pyqt-$version-debian-$arch.zip" --format=zip -- "$package_root"
-dpkg-deb --build "$package_root" "$stage_dist_dir/nmr5-rtu-pyqt-$version-debian-$arch.deb"
+zip_from_dir "$stage_dist_dir/nmr5-rtu-pyqt-$version-debian-$arch.zip" "$stage_dist_dir" nmr5_rtu nmr5_rtu_runtime
+dpkg-deb --root-owner-group --build "$package_root" "$stage_dist_dir/nmr5-rtu-pyqt-$version-debian-$arch.deb"
 
 publish_dist
 rm -rf "$build_dir" "$stage_build_dir"

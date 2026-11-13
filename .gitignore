@@ -17,3 +17,4 @@ cpp/dist/
 .mimosa/
 .v2c/
 .video_agent/
+build.stage.*/

@@ -2,6 +2,8 @@
 # shellcheck disable=SC2154
 
 : "${root_dir:?root_dir must be set before sourcing build_common.sh}"
+# uv and the version lookup resolve the project from the cwd.
+cd "$root_dir" || exit 1
 
 normalize_arch() {
     local raw_arch="${1:-$(uname -m)}"
@@ -14,13 +16,70 @@ normalize_arch() {
 
 project_version() {
     UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/hitachi-nmr5-uv-cache}" \
-        uv run python - <<'PY'
-from pathlib import Path
-import tomllib
+        uv run python -c "import pathlib, tomllib; print(tomllib.loads(pathlib.Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version'])"
+}
 
-data = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
-print(data["project"]["version"])
-PY
+# Writes a bash launcher that execs exec_target. Inside exec_target the literal
+# text $app_dir expands at run time to the directory that holds the launcher.
+write_launcher() {
+    local launcher_path="$1"
+    local exec_target="$2"
+
+    # shellcheck disable=SC2016
+    printf '%s\n' \
+        '#!/usr/bin/env bash' \
+        'set -euo pipefail' \
+        '' \
+        'app_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"' \
+        "exec \"$exec_target\" \"\$@\"" \
+        >"$launcher_path"
+    chmod +x "$launcher_path"
+}
+
+# Debian packages for the system libraries the bundled Qt (PyQt6 wheel) loads.
+# Measured on Debian 13: DT_NEEDED of the shipped Qt libs and the xcb/wayland
+# platform plugins (objdump -p), plus ldd over the PyInstaller dist, mapped
+# with dpkg -S. libEGL/libGL/libwayland/libxcb are never bundled; the rest is
+# bundled only when the build host has it, so it is listed too.
+# The bundle is linked against the build host glibc, hence the libc6 floor.
+deb_qt_depends() {
+    local glibc_version
+    glibc_version="$(dpkg-query -W -f='${source:Upstream-Version}' libc6)"
+    printf '%s' "libc6 (>= $glibc_version), libdbus-1-3, libegl1, libfontconfig1," \
+        " libfreetype6, libgl1, libglib2.0-0t64 | libglib2.0-0, libwayland-client0," \
+        " libwayland-cursor0, libwayland-egl1, libx11-6, libx11-xcb1, libxcb1," \
+        " libxcb-cursor0, libxcb-icccm4, libxcb-image0, libxcb-keysyms1, libxcb-randr0," \
+        " libxcb-render0, libxcb-render-util0, libxcb-shape0, libxcb-shm0, libxcb-sync1," \
+        " libxcb-util1, libxcb-xfixes0, libxcb-xkb1, libxkbcommon0, libxkbcommon-x11-0"
+}
+
+write_deb_control() {
+    local control_path="$1"
+    local package="$2"
+    local version="$3"
+    local arch="$4"
+    local description="$5"
+    local depends
+    depends="$(deb_qt_depends)"
+
+    printf '%s\n' \
+        "Package: $package" \
+        "Version: $version" \
+        "Section: utils" \
+        "Priority: optional" \
+        "Architecture: $arch" \
+        "Depends: $depends" \
+        "Maintainer: Mauricio Menon" \
+        "Description: $description" \
+        >"$control_path"
+}
+
+# Zip entries relative to src_dir so the archive holds no build/stage path prefix.
+zip_from_dir() {
+    local zip_path="$1"
+    local src_dir="$2"
+    shift 2
+    (cd "$src_dir" && cmake -E tar cf "$zip_path" --format=zip -- "$@")
 }
 
 cleanup_failed_build() {
@@ -87,6 +146,10 @@ publish_dist() {
     fi
     mkdir -p "$(dirname "$dist_dir")"
     mv "$stage_dist_dir" "$dist_dir"
+    # Nuitka products live in dist/<os>/<arch>/nuitka; a PyInstaller publish must not drop them.
+    if [[ -d "$old_dist_dir/nuitka" && ! -e "$dist_dir/nuitka" ]]; then
+        mv "$old_dist_dir/nuitka" "$dist_dir/nuitka"
+    fi
     remove_macos_metadata "$(dirname "$dist_dir")"
     rm -rf "$old_dist_dir"
     rmdir "$stage_dist_parent" 2>/dev/null || true

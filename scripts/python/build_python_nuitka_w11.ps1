@@ -3,6 +3,8 @@ param()
 $ErrorActionPreference = "Stop"
 
 $RootDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+# uv and the version lookup resolve the project from the cwd.
+Set-Location $RootDir
 $Version = (& uv run python -c "from pathlib import Path; import tomllib; print(tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version'])").Trim()
 $BuildDir = Join-Path $RootDir "build"
 $StageBuildDir = Join-Path $RootDir "build.stage.$PID"
@@ -58,10 +60,12 @@ try {
         --assume-yes-for-downloads `
         --standalone `
         --enable-plugin=pyqt6 `
+        --windows-console-mode=disable `
         --output-dir=$StageBuildDir `
         --output-filename=$ProductName `
         --include-data-files="$(Join-Path $RootDir 'style.qss')=style.qss" `
         (Join-Path $RootDir "SCADA_NMR5_tool.py")
+    if ($LASTEXITCODE) { throw "nuitka failed ($LASTEXITCODE)" }
 
     $RuntimeDir = Join-Path $StageBuildDir "SCADA_NMR5_tool.dist"
     $ExePath = Join-Path $RuntimeDir "$ProductName.exe"
@@ -69,8 +73,8 @@ try {
         throw "Executable not found: $ExePath"
     }
 
+    # A standalone exe needs its DLLs beside it: ship only the runtime dir, no loose copy.
     Copy-Item -Recurse -Force $RuntimeDir (Join-Path $StageDistDir "${ProductName}_runtime")
-    Copy-Item -Force $ExePath (Join-Path $StageDistDir "$ProductName.exe")
     Compress-Archive -Path (Join-Path $StageDistDir "*") -DestinationPath (Join-Path $StageDistDir "nmr5-rtu-nuitka-$Version-w11-$Arch.zip")
 
     Publish-Dist

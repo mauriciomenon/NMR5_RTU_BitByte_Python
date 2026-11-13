@@ -29,14 +29,7 @@ run_pyinstaller "nmr5_rtu" "$cli_dist_dir"
 run_pyinstaller "$app_name" "$app_dist_dir" --windowed --osx-bundle-identifier "$bundle_identifier"
 
 cp -R "$cli_dist_dir/nmr5_rtu" "$stage_dist_dir/nmr5_rtu_runtime"
-cat >"$stage_dist_dir/nmr5_rtu" <<'SH'
-#!/usr/bin/env bash
-set -euo pipefail
-
-app_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-exec "$app_dir/nmr5_rtu_runtime/nmr5_rtu" "$@"
-SH
-chmod +x "$stage_dist_dir/nmr5_rtu"
+write_launcher "$stage_dist_dir/nmr5_rtu" "\$app_dir/nmr5_rtu_runtime/nmr5_rtu"
 cp -R "$app_dist_dir/$app_name.app" "$stage_dist_dir/$app_name.app"
 finalize_macos_app "$stage_dist_dir/$app_name.app" "NMR5 RTU" "$bundle_identifier" "$version"
 remove_macos_metadata "$stage_dist_dir"

@@ -6,11 +6,13 @@ root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 source "$root_dir/scripts/python/lib/build_common.sh"
 
 if [[ "$(uname -s)" == "Darwin" ]]; then
-    cat >&2 <<'MSG'
-Nuitka currently blocks PyQt6 standalone builds on macOS.
-Use ./build_python_macos.sh for the validated PyInstaller macOS build.
-Use Nuitka scripts on Debian, Arch/Artix, or Windows 11.
-MSG
+    printf '%s\n' \
+        "Nuitka currently blocks PyQt6 standalone builds on macOS." \
+        "Use ./build_python_macos.sh for the validated PyInstaller macOS build." \
+        "Use Nuitka scripts on Debian, Arch/Artix, or Windows 11." >&2
+    exit 2
+else
+    echo "build_python_nuitka_macos.sh only targets macOS (uses ditto/codesign)." >&2
     exit 2
 fi
 
@@ -42,14 +44,7 @@ if [[ ! -x "$runtime_dir/$product_name" ]]; then
 fi
 
 cp -R "$runtime_dir" "$stage_dist_dir/${product_name}_runtime"
-cat >"$stage_dist_dir/$product_name" <<SH
-#!/usr/bin/env bash
-set -euo pipefail
-
-app_dir="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
-exec "\$app_dir/${product_name}_runtime/$product_name" "\$@"
-SH
-chmod +x "$stage_dist_dir/$product_name"
+write_launcher "$stage_dist_dir/$product_name" "\$app_dir/${product_name}_runtime/$product_name"
 
 run_nuitka "$nuitka_output_dir/app" "$app_name" --macos-create-app-bundle --macos-app-name="$app_name"
 if [[ -d "$nuitka_output_dir/app/SCADA_NMR5_tool.app" ]]; then

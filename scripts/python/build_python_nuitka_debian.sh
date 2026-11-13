@@ -30,31 +30,16 @@ if [[ ! -x "$runtime_dir/$product_name" ]]; then
 fi
 
 cp -R "$runtime_dir" "$stage_dist_dir/${product_name}_runtime"
-cat >"$stage_dist_dir/$product_name" <<SH
-#!/usr/bin/env bash
-set -euo pipefail
-
-app_dir="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
-exec "\$app_dir/${product_name}_runtime/$product_name" "\$@"
-SH
-chmod +x "$stage_dist_dir/$product_name"
+write_launcher "$stage_dist_dir/$product_name" "\$app_dir/${product_name}_runtime/$product_name"
 
 mkdir -p "$package_root/DEBIAN" "$package_root/usr/local/bin" "$package_root/opt"
-cp "$stage_dist_dir/$product_name" "$package_root/usr/local/bin/$product_name"
 cp -R "$stage_dist_dir/${product_name}_runtime" "$package_root/opt/$product_name"
-sed -i "s#${product_name}_runtime/$product_name#/opt/$product_name/$product_name#" "$package_root/usr/local/bin/$product_name"
-cat >"$package_root/DEBIAN/control" <<CONTROL
-Package: $package_name
-Version: $version
-Section: utils
-Priority: optional
-Architecture: $arch
-Maintainer: Mauricio Menon
-Description: NMR5 RTU SCADA conversion utility built with Nuitka
-CONTROL
+write_launcher "$package_root/usr/local/bin/$product_name" "/opt/$product_name/$product_name"
+write_deb_control "$package_root/DEBIAN/control" "$package_name" "$version" "$arch" \
+    "NMR5 RTU SCADA conversion utility built with Nuitka"
 
-cmake -E tar cf "$stage_dist_dir/nmr5-rtu-nuitka-$version-debian-$arch.zip" --format=zip -- "$package_root"
-dpkg-deb --build "$package_root" "$stage_dist_dir/nmr5-rtu-nuitka-$version-debian-$arch.deb"
+zip_from_dir "$stage_dist_dir/nmr5-rtu-nuitka-$version-debian-$arch.zip" "$stage_dist_dir" "$product_name" "${product_name}_runtime"
+dpkg-deb --root-owner-group --build "$package_root" "$stage_dist_dir/nmr5-rtu-nuitka-$version-debian-$arch.deb"
 
 publish_dist
 rm -rf "$build_dir" "$stage_build_dir"

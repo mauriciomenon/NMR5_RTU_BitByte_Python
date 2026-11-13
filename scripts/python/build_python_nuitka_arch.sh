@@ -29,20 +29,12 @@ if [[ ! -x "$runtime_dir/$product_name" ]]; then
 fi
 
 cp -R "$runtime_dir" "$stage_dist_dir/${product_name}_runtime"
-cat >"$stage_dist_dir/$product_name" <<SH
-#!/usr/bin/env bash
-set -euo pipefail
-
-app_dir="\$(cd "\$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
-exec "\$app_dir/${product_name}_runtime/$product_name" "\$@"
-SH
-chmod +x "$stage_dist_dir/$product_name"
+write_launcher "$stage_dist_dir/$product_name" "\$app_dir/${product_name}_runtime/$product_name"
 
 mkdir -p "$package_root/usr/local/bin" "$package_root/opt"
-cp "$stage_dist_dir/$product_name" "$package_root/usr/local/bin/$product_name"
 cp -R "$stage_dist_dir/${product_name}_runtime" "$package_root/opt/$product_name"
-sed -i "s#${product_name}_runtime/$product_name#/opt/$product_name/$product_name#" "$package_root/usr/local/bin/$product_name"
-cmake -E tar cf "$stage_dist_dir/nmr5-rtu-nuitka-$version-arch-$arch.zip" --format=zip -- "$package_root"
+write_launcher "$package_root/usr/local/bin/$product_name" "/opt/$product_name/$product_name"
+zip_from_dir "$stage_dist_dir/nmr5-rtu-nuitka-$version-arch-$arch.zip" "$stage_dist_dir" "$product_name" "${product_name}_runtime"
 tar --zstd -cf "$stage_dist_dir/nmr5-rtu-nuitka-$version-arch-$arch.tar.zst" -C "$package_root" .
 
 publish_dist
