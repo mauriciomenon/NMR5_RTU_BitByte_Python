@@ -261,7 +261,7 @@ QVariantList TableData::cableRows()
         makeCableRow("Branco", "Branco", "16", "48", "IV", "Rosa"),
         makeCableRow("Ciano", "-", "-", "49", "IV", "Rosa"),
         makeCableRow("-", "-", "17-20", "51-59", "I", "Laranja"),
-        makeCableRow("-", "-", "21-24", "61-99", "II", "Laranja"),
+        makeCableRow("-", "-", "21-24", "61-69", "II", "Laranja"),
         makeCableRow("-", "-", "25-28", "71-79", "III", "Laranja"),
         makeCableRow("-", "-", "29-32", "81-89", "IV", "Laranja"),
         makeCableRow("-", "-", "33-36", "91-99", "I", "Violeta"),
