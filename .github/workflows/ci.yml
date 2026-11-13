@@ -16,13 +16,13 @@ concurrency:
 
 jobs:
   python-gate:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        # Oldest supported (requires-python) and the version the release exe is built with.
-        python: ["3.13", "3.15"]
+        # tools/versions.env: PYTHON_MIN_VERSION and PYTHON_BUILD_VERSION (release build interpreter).
+        python: ["3.13", "3.15.2"]
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
@@ -34,6 +34,7 @@ jobs:
       - name: Install uv and Python ${{ matrix.python }}
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
+          version: "0.13.7" # tools/versions.env UV_VERSION
           python-version: ${{ matrix.python }}
 
       - name: Install the system libraries PyQt6 loads
