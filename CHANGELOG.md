@@ -4,6 +4,10 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
 
 ## Nao lancado
 
+### Corrigido
+- Entradas com `_` (ex.: `1_0`) eram aceitas como numero (10) e um erro de digitacao virava resultado valido;
+  agora sao recusadas, como nas versoes Java e C++ (achado no teste diferencial entre as tres versoes).
+
 ### Adicionado
 - Observacao abaixo da tabela de UTRs: UTR506 e UTR506-1 agora usam o protocolo IEC 60870-5-104 (os valores de
   Link mantidos sao os do enlace anterior); conferido com a base SCADA NMR5 de 2026-07-14.

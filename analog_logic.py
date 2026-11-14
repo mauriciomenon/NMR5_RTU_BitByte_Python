@@ -127,6 +127,9 @@ def parse_analog_input(value, input_mode):
 def parse_finite_float(value, field):
     # Decimal comma is accepted because operators type PT-BR numbers.
     text = str(value).strip().replace(",", ".")
+    # float()/int() accept "1_0"; the C++ and Java versions do not, so neither do we.
+    if "_" in text:
+        raise ValueError(f"{field}: valor numerico invalido.")
     try:
         number = float(text)
     except ValueError:
@@ -138,8 +141,11 @@ def parse_finite_float(value, field):
 
 def parse_int16(value):
     message = f"INT16 deve ser um inteiro entre {RAW_MIN} e {RAW_MAX}."
+    text = str(value).strip()
+    if "_" in text:
+        raise ValueError(message)
     try:
-        raw_value = int(str(value).strip())
+        raw_value = int(text)
     except ValueError:
         raise ValueError(message) from None
     if not RAW_MIN <= raw_value <= RAW_MAX:
@@ -151,6 +157,8 @@ def parse_hex16_to_int(value):
     message = "HEX16 deve estar entre 0x0000 e 0xffff."
     text = str(value).strip().lower()
     text = text.removeprefix("0x")
+    if "_" in text:
+        raise ValueError(message)
     try:
         raw_value = int(text, 16)
     except ValueError:

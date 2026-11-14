@@ -9,8 +9,12 @@ of the BitByte space, so reverse conversion follows the Java behavior.
 def parse_input(value):
     if value is None:
         return -1
+    text = str(value).strip()
+    # int() accepts "1_0" as 10; Java and C++ reject it, so a typo must not become a valid address.
+    if "_" in text:
+        return -1
     try:
-        return int(str(value).strip())
+        return int(text)
     except ValueError:
         return -1
 
