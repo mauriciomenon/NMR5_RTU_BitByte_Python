@@ -117,14 +117,14 @@ mkdir -p "$stage_bundle_dir/Contents/MacOS" "$stage_bundle_dir/Contents/Resource
 cp "$exe_path" "$stage_bundle_dir/Contents/MacOS/$bundle_executable"
 chmod +x "$stage_bundle_dir/Contents/MacOS/$bundle_executable"
 
-cat >"$stage_bundle_dir/Contents/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
+# Values go in through %s, so the format must stay free of other % and backslashes.
+printf '<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
     "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key>
-    <string>$bundle_executable</string>
+    <string>%s</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleIdentifier</key>
@@ -136,16 +136,16 @@ cat >"$stage_bundle_dir/Contents/Info.plist" <<PLIST
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>$version</string>
+    <string>%s</string>
     <key>CFBundleVersion</key>
-    <string>$version</string>
+    <string>%s</string>
     <key>LSMinimumSystemVersion</key>
     <string>26.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>
 </plist>
-PLIST
+' "$bundle_executable" "$version" "$version" >"$stage_bundle_dir/Contents/Info.plist"
 printf 'APPL????' >"$stage_bundle_dir/Contents/PkgInfo"
 
 qt_lib_dir="$(cd "$(dirname "$macdeployqt_path")/../lib" && pwd)"
@@ -181,13 +181,13 @@ copy_qml_module "QtQuick/Controls"
 copy_qml_module "QtQuick/Templates"
 copy_qml_module "QtQuick/Layouts"
 copy_qml_module "QtQuick/Window"
-cat >"$stage_bundle_dir/Contents/Resources/qt.conf" <<'CONF'
-[Paths]
-Plugins = PlugIns
-Imports = Resources/qml
-QmlImports = Resources/qml
-Qml2Imports = Resources/qml
-CONF
+printf '%s\n' \
+    '[Paths]' \
+    'Plugins = PlugIns' \
+    'Imports = Resources/qml' \
+    'QmlImports = Resources/qml' \
+    'Qml2Imports = Resources/qml' \
+    >"$stage_bundle_dir/Contents/Resources/qt.conf"
 "$macdeployqt_path" "${deploy_args[@]}" 2>&1 | tee -a "$stage_deploy_log"
 if grep -q "ERROR:" "$stage_deploy_log"; then
     echo "macdeployqt reported errors. See $stage_deploy_log" >&2
@@ -196,17 +196,17 @@ fi
 
 remove_macos_metadata "$stage_bundle_dir"
 if command -v codesign >/dev/null 2>&1; then
-    cat >"$entitlements_path" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
-    "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-    <key>com.apple.security.cs.disable-library-validation</key>
-    <true/>
-</dict>
-</plist>
-PLIST
+    printf '%s\n' \
+        '<?xml version="1.0" encoding="UTF-8"?>' \
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"' \
+        '    "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' \
+        '<plist version="1.0">' \
+        '<dict>' \
+        '    <key>com.apple.security.cs.disable-library-validation</key>' \
+        '    <true/>' \
+        '</dict>' \
+        '</plist>' \
+        >"$entitlements_path"
     sign_nested_code
     codesign --force --deep --options runtime --entitlements "$entitlements_path" --sign - "$stage_bundle_dir"
 fi

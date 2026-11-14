@@ -47,16 +47,16 @@ deadline=$((SECONDS + wait_timeout_seconds))
 
 while [[ "$SECONDS" -lt "$deadline" ]]; do
     set +e
-    window_rect="$(osascript 2>/dev/null <<APPLESCRIPT
-tell application "System Events"
-    set appProcess to first process whose unix id is $app_pid
+    # Script still goes to osascript on stdin; %s is the pid, keep the format free of other % and backslashes.
+    window_rect="$(osascript 2>/dev/null < <(printf 'tell application "System Events"
+    set appProcess to first process whose unix id is %s
     if (count of windows of appProcess) is 0 then error "window not ready"
     set win to window 1 of appProcess
     set winPosition to position of win
     set winSize to size of win
     return (item 1 of winPosition as text) & "," & (item 2 of winPosition as text) & "," & (item 1 of winSize as text) & "," & (item 2 of winSize as text)
 end tell
-APPLESCRIPT
+' "$app_pid")
 )"
     osascript_status=$?
     set -e
