@@ -2,7 +2,7 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
-## Nao lancado
+## 0.2.4 - 2026-11-14
 
 ### Corrigido
 - Entradas com `_` (ex.: `1_0`) eram aceitas como numero (10) e um erro de digitacao virava resultado valido;
