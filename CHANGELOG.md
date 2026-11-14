@@ -2,6 +2,16 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
+## Nao lancado
+
+### Adicionado
+- Observacao abaixo da tabela de UTRs: UTR506 e UTR506-1 agora usam o protocolo IEC 60870-5-104 (os valores de
+  Link mantidos sao os do enlace anterior); conferido com a base SCADA NMR5 de 2026-07-14.
+- Extrato da base NMR5 (UTRs, canais, IEC, pontos) em `docs/nmr5_db4_2026-07-14/`.
+
+### Alterado
+- Ferramenta de build atualizada: uv 0.13.8.
+
 ## 0.2.3 - 2026-11-13
 
 ### Corrigido

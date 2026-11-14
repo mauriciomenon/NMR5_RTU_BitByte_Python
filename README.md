@@ -41,7 +41,7 @@ hashes dos pacotes Python; `pyproject.toml` define as faixas aceitas.
 | Python de build | `3.15.2` (CPython gerenciado pelo uv, igual em Windows e Debian) | Interpretador embutido em todos os produtos | `tools/versions.env` (`PYTHON_BUILD_VERSION`), `.github/workflows/ci.yml:25` | Alterar o manifesto e a matriz do CI; rodar o atalho e os testes |
 | Python minimo | `3.13` | Executar do fonte; testado no CI | `tools/versions.env` (`PYTHON_MIN_VERSION`), `pyproject.toml:6`, `.github/workflows/ci.yml:25` | Alterar os tres pontos e rodar `uv lock` |
 | Python instalador Windows | 3.13.17 | Executar do fonte sem `uv` | `runtimes/README.md` | Baixar nova versao em python.org e conferir o SHA-256 |
-| uv | `0.13.7` (baixado pelos atalhos para `.tools/`, SHA-256 conferido) | Ambiente, lock, download do CPython e execucao | `tools/versions.env` (`UV_VERSION`, `UV_URL_*`, `UV_SHA256_*`), `.github/workflows/ci.yml:37` | Alterar versao, URLs e SHA-256 (arquivos `.sha256` da release) no manifesto e a versao no workflow |
+| uv | `0.13.8` (baixado pelos atalhos para `.tools/`, SHA-256 conferido) | Ambiente, lock, download do CPython e execucao | `tools/versions.env` (`UV_VERSION`, `UV_URL_*`, `UV_SHA256_*`), `.github/workflows/ci.yml:37` | Alterar versao, URLs e SHA-256 (arquivos `.sha256` da release) no manifesto e a versao no workflow |
 | PyQt6 | 6.12.0 (Qt 6.12.0) | Interface grafica | `pyproject.toml:8`, `uv.lock` | `uv lock --upgrade-package pyqt6` |
 | PyInstaller | 6.22.3 | `.exe`, binario unico, zip, `.deb`, `.app` | `pyproject.toml:14`, `uv.lock` | `uv lock --upgrade-package pyinstaller` |
 | Nuitka | 4.3.5 | Build opcional `build_python_nuitka_*` | `pyproject.toml:13`, `uv.lock` | `uv lock --upgrade-package nuitka` |
@@ -56,7 +56,7 @@ hashes dos pacotes Python; `pyproject.toml` define as faixas aceitas.
 | actions/checkout | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | CI e Secret Scan | `.github/workflows/ci.yml:30`, `.github/workflows/secret_scan.yml:26` | Trocar SHA e comentario da tag |
 | astral-sh/setup-uv | v10.3.3 `68559e99cc807c1eb7e9238fd43a15bba460eec2` | CI | `.github/workflows/ci.yml:35` | Trocar SHA e comentario da tag |
 | step-security/harden-runner | v2.22.4 `1d88384fd173af6ecb012dfd0264a306b711241a` | Secret Scan | `.github/workflows/secret_scan.yml:21` | Trocar SHA e comentario da tag |
-| Imagem Python GitLab/Bitbucket | `ghcr.io/astral-sh/uv:0.13.7-python3.13-trixie-slim@sha256:6ff812e34a0e14b4b8bc9ddf25e77b3e16bac6e0c4d9b67641f40366fa382d4c` | Pipelines nao executados, ver abaixo | `tools/versions.env` (`CI_UV_IMAGE`), `.gitlab-ci.yml:17`, `bitbucket-pipelines.yml:11` | Alterar o manifesto e os dois pipelines |
+| Imagem Python GitLab/Bitbucket | `ghcr.io/astral-sh/uv:0.13.8-python3.13-trixie-slim@sha256:9a9f205ad2f9aaf63597afef4042c455392f9253937028264b98226e91c09518` | Pipelines nao executados, ver abaixo | `tools/versions.env` (`CI_UV_IMAGE`), `.gitlab-ci.yml:17`, `bitbucket-pipelines.yml:11` | Alterar o manifesto e os dois pipelines |
 | Imagem C++ GitLab/Bitbucket | `python:3.13-bookworm@sha256:cc55e4ded9c95f6ce2133b3d096db43f214d280c2a8af65d83e246c8fa7d168c` | Pipelines nao executados, ver abaixo | `.gitlab-ci.yml:39`, `bitbucket-pipelines.yml:25` | Editar tag e digest |
 | Qt para `cpp/` | 6.11.0 via `aqtinstall==3.3.0` | Jobs C++ do GitLab/Bitbucket | `.gitlab-ci.yml:41`, `.gitlab-ci.yml:53` | Ver repo `Hitachi_NMR5_bibyte_Cpp` |
 
