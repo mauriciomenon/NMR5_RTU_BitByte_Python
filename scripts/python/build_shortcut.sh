@@ -29,6 +29,17 @@ if [[ "$host_os" != "$target_os" || "$host_arch" != "$target_arch" ]]; then
     echo "This shortcut builds $target_os/$target_arch only; this host is $host_os/$host_arch. Cross builds are not supported." >&2
     exit 2
 fi
+# WSL on the Windows checkout (/mnt/c, also through a symlink) would mix .venv/.tools/dist with the Windows
+# build, and DrvFs shows every file as 777, which dpkg-deb rejects. Linux builds need a Linux-disk clone.
+if [[ "$(uname -s)" == "Linux" ]]; then
+    case "$(stat -f -c %T "$root_dir")" in
+        v9fs | 9p | drvfs)
+            echo "$(cd "$root_dir" && pwd -P) is on a Windows drive. Build from a clone on the Linux disk:" >&2
+            echo "  git clone <repo-url> ~/<dir> && cd ~/<dir> && ./build_${target_os}_${target_arch}.sh" >&2
+            exit 2
+            ;;
+    esac
+fi
 
 build_script="$root_dir/scripts/python/build_python_$target_os.sh"
 dist_dir="$root_dir/dist/$target_os/$target_arch"

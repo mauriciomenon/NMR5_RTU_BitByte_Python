@@ -131,6 +131,11 @@ Qualquer falha encerra com codigo diferente de zero.
 | `./build_macos_arm64.sh` | macOS arm64 | `dist/macos/arm64/`: `NMR5 RTU.app`, `.zip`, `.dmg` |
 | `./build_macos_amd64.sh` | macOS amd64 (Intel x86_64) | `dist/macos/amd64/`: os mesmos produtos |
 
+No WSL, rode os atalhos Linux num clone no disco do Linux (ex.: `~/src/`), nunca
+na pasta do Windows (`/mnt/c/...`, nem por link): o atalho recusa essa pasta e
+sai com codigo 2, porque misturaria `.venv`, `.tools` e `dist` com o build
+Windows e o `dpkg-deb` rejeita as permissoes 777 do disco do Windows.
+
 O `-installer.exe` precisa do NSIS (`makensis`) no PATH ou em
 `C:\Program Files (x86)\NSIS`. Sem ele o build avisa e gera somente o `.exe` e
 o `.zip`; com `NMR5_REQUIRE_INSTALLER=1` (usado no Release) a falta do NSIS e

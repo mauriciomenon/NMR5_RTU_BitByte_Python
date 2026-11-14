@@ -17,6 +17,8 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
 - Extrato da base NMR5 (UTRs, canais, IEC, pontos) em `docs/nmr5_db4_2026-07-14/`.
 
 ### Alterado
+- Atalhos Linux recusam rodar na pasta do Windows pelo WSL (`/mnt/c`, codigo 2): o build Linux vai num clone no
+  disco do Linux e nao mistura `.venv`, `.tools` e `dist` com o build Windows.
 - Ferramenta de build atualizada: uv 0.13.8.
 - GitHub Actions so roda verificacoes leves (ruff, ty e pytest em Linux, um Python); builds e pacotes sao
   gerados localmente pelos atalhos da raiz e anexados ao release com `gh release upload`.
