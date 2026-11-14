@@ -30,7 +30,7 @@ from PyQt6.QtWidgets import (
 )
 
 from analog_logic import calculate_analog
-from bitbyte_data import CABLE_COLOR_DATA, RTU_DATA
+from bitbyte_data import CABLE_COLOR_DATA, RTU_DATA, RTU_TABLE_NOTE
 from bitbyte_logic import bitbyte_from_ptno_result, ptno_from_bitbyte_result
 
 ANALOG_LABEL_WIDTH = 108
@@ -641,6 +641,10 @@ QPushButton#themeCycleButton:hover {{
             ]
         )
         panel_layout.addWidget(self.table)
+        self.rtu_note = QLabel(RTU_TABLE_NOTE)
+        self.rtu_note.setObjectName("rtuTableNote")
+        self.rtu_note.setWordWrap(True)
+        panel_layout.addWidget(self.rtu_note)
         self.configure_table(self.table)
         self.add_table_data()
         self.table.setSortingEnabled(True)

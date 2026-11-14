@@ -140,7 +140,7 @@ sudo apt install libegl1 libgl1 libxcb1 libwayland-client0 libwayland-cursor0 li
 | Tabela | Fonte | Verificacao |
 |---|---|---|
 | Codigo e cores dos cabos de UTRs | Documento Itaipu `6006-DC-7199-E R1`, "Tabla de correspondencia para diagramas de interconexiones - cables para TADMIC y SCADA", copia em `docs/6006-DC-7199-E_R1.pdf` | `tests/test_cable_table.py` fixa as linhas agrupadas do documento; em 2026-11-13 o fio do grupo II Laranja foi corrigido de 61-99 para 61-69 |
-| Localizacao das UTRs | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Pendente: conferir na base do NMR5 o Link da UTR506 ("1"; as vizinhas seguem o numero Logic) |
+| Localizacao das UTRs | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` conferidos com a base NMR5 de 2026-07-14 nas UTRs IEC 60870-5-101; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico, com observacao abaixo da tabela |
 
 Os dados ficam em `bitbyte_data.py` (e em `cpp/data/*.csv` na copia C++). Ao alterar uma tabela, cite a fonte aqui e atualize o teste correspondente.
 

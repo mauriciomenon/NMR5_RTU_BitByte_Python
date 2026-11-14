@@ -66,6 +66,12 @@ RTU_DATA = [
     ["UTR670-2", "T75A06", "87", "71", "Casa de Forca", "U10", "131", "C-D"],
 ]
 
+# Shown below the RTU table: the two IEC 104 units keep their historic Link values (owner decision 2026-11-13).
+RTU_TABLE_NOTE = (
+    "Obs.: UTR506 e UTR506-1 agora usam o protocolo IEC 60870-5-104 (TCP); os valores de Link "
+    "mantidos sao os do enlace anterior. As demais UTRs usam IEC 60870-5-101."
+)
+
 CABLE_COLOR_DATA = [
     ["Azul", "Preto", "1", "11", "I", "Rosa"],
     ["Vermelho", "Branco", "1", "12", "I", "Rosa"],

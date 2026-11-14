@@ -130,6 +130,13 @@ def test_pseudo_point_zero_is_shown_as_result(window, warnings):
     assert panel.entry_ptno_bitbyte_resultbox.text() == "0"
 
 
+def test_rtu_table_note_names_the_full_protocols(window):
+    text = window.rtu_note.text()
+    assert "UTR506 e UTR506-1" in text
+    assert "IEC 60870-5-104" in text
+    assert "IEC 60870-5-101" in text
+
+
 def test_tables_are_read_only_and_sort_numerically(window):
     for table in (window.table, window.second_table):
         assert table.editTriggers() == QAbstractItemView.EditTrigger.NoEditTriggers
