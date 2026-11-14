@@ -146,7 +146,7 @@ Os dados ficam em `bitbyte_data.py` (e em `cpp/data/*.csv` na copia C++). Ao alt
 
 ## Versao
 
-Versao atual do pacote: `0.2.2`
+Versao atual do pacote: `0.2.3`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 `SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;
