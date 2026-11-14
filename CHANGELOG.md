@@ -7,6 +7,8 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
 ### Corrigido
 - Entradas com `_` (ex.: `1_0`) eram aceitas como numero (10) e um erro de digitacao virava resultado valido;
   agora sao recusadas, como nas versoes Java e C++ (achado no teste diferencial entre as tres versoes).
+- Cota com virgula decimal (127,6 e 144,5), como na versao Java; a tabela mostra o texto como esta nos dados e
+  ordena pelo valor numerico em qualquer idioma do sistema.
 
 ### Adicionado
 - Workflow `Release` (`.github/workflows/release.yml`): gera Windows 11, Debian 13 e macOS, amd64 e arm64, em
