@@ -667,7 +667,9 @@ QPushButton#themeCycleButton:hover {{
         panel_layout = QVBoxLayout(panel)
         panel_layout.setContentsMargins(0, 0, 0, 0)
         self.createButton(
-            "Codigo e Cores dos Cabos de UTRs (6006-DC-7199-E R1)", self.focus_second_table, panel_layout
+            "Codigo e Cores dos Cabos de UTRs (6006-DC-7199-E R1)",
+            self.focus_second_table,
+            panel_layout,
         )
         self.second_table = QTableWidget()
         self.second_table.setColumnCount(6)
@@ -758,21 +760,21 @@ QPushButton#themeCycleButton:hover {{
         table.setRowCount(len(data))
         for row_index, row_data in enumerate(data):
             for column_index, cell_data in enumerate(row_data):
-                item = QTableWidgetItem()
-                # Numbers stored as numbers sort numerically, not as text.
-                item.setData(
-                    Qt.ItemDataRole.DisplayRole, numeric_cell_value(str(cell_data))
-                )
-                table.setItem(row_index, column_index, item)
+                # Text is shown exactly as in the data (e.g. "127,6"); sorting is numeric.
+                table.setItem(row_index, column_index, SortableItem(str(cell_data)))
 
 
-def numeric_cell_value(text):
-    for convert in (int, float):
-        try:
-            return convert(text)
-        except ValueError:
-            continue
-    return text
+def sort_key(text):
+    """Numbers (decimal comma or point) before text; text case-insensitive."""
+    try:
+        return (0, float(text.strip().replace(",", ".")), "")
+    except ValueError:
+        return (1, 0.0, text.strip().lower())
+
+
+class SortableItem(QTableWidgetItem):
+    def __lt__(self, other):
+        return sort_key(self.text()) < sort_key(other.text())
 
 
 def main():

@@ -143,20 +143,16 @@ def test_tables_are_read_only_and_sort_numerically(window):
 
     table = window.table
     table.sortItems(2, Qt.SortOrder.AscendingOrder)
-    logic = [
-        table.item(row, 2).data(Qt.ItemDataRole.DisplayRole)
-        for row in range(table.rowCount())
-    ]
-    assert all(isinstance(value, int) for value in logic)
+    logic = [int(table.item(row, 2).text()) for row in range(table.rowCount())]
     assert logic == sorted(logic)
     assert logic[:3] == [1, 2, 3]
 
     table.sortItems(6, Qt.SortOrder.DescendingOrder)
-    cota = [
-        table.item(row, 6).data(Qt.ItemDataRole.DisplayRole)
-        for row in range(table.rowCount())
-    ]
+    cota_text = [table.item(row, 6).text() for row in range(table.rowCount())]
+    cota = [float(text.replace(",", ".")) for text in cota_text]
     assert cota == sorted(cota, reverse=True)
+    # Decimal comma is shown as written in the data, whatever the system locale.
+    assert "127,6" in cota_text
     assert table.item(0, 0).text().startswith("UTR")
 
 
