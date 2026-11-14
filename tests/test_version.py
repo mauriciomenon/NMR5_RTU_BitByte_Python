@@ -47,6 +47,12 @@ def test_toolchain_manifest_matches_readme_and_ci():
     for workflow in (ci, read(".github/workflows/secret_scan.yml")):
         assert re.findall(r"runs-on: (\S+)", workflow) == [manifest["CI_RUNNER_IMAGE"]]
 
+    release = read(".github/workflows/release.yml")
+    for key, value in manifest.items():
+        if key.startswith("RELEASE_"):
+            assert f": {value}\n" in release, f"release.yml does not use {key}={value}"
+    assert f"choco upgrade nsis --version={manifest['NSIS_VERSION']} " in release
+
     # Not executed anywhere today, but kept in step with the GitHub workflow.
     for pipeline in (".gitlab-ci.yml", "bitbucket-pipelines.yml"):
         assert f"image: {manifest['CI_UV_IMAGE']}\n" in read(pipeline), pipeline

@@ -89,6 +89,21 @@ try {
     Copy-Item -Force $ExePath (Join-Path $StageDistDir "$ProductBase.exe")
     Compress-Archive -Path $AppDir -DestinationPath (Join-Path $StageDistDir "$ProductBase.zip")
 
+    # Installer (Program Files, Start menu shortcut, uninstaller): needs NSIS, version in tools\versions.env.
+    $MakeNsis = @("makensis.exe", (Join-Path ${env:ProgramFiles(x86)} "NSIS\makensis.exe")) |
+        ForEach-Object { Get-Command $_ -CommandType Application -ErrorAction SilentlyContinue } |
+        Select-Object -First 1
+    if ($MakeNsis) {
+        Write-Output "Tool: makensis $(& $MakeNsis.Source /VERSION) at $($MakeNsis.Source)"
+        $InstallerPath = Join-Path $StageDistDir "$ProductBase-installer.exe"
+        & $MakeNsis.Source /V2 "/DAPP_VERSION=$Version" "/DAPP_DIR=$AppDir" "/DOUT_FILE=$InstallerPath" (Join-Path $PSScriptRoot "nmr5_rtu_installer.nsi")
+        if ($LASTEXITCODE -or -not (Test-Path $InstallerPath)) { throw "makensis failed ($LASTEXITCODE)" }
+    } elseif ($env:NMR5_REQUIRE_INSTALLER -eq "1") {
+        throw "makensis not found and NMR5_REQUIRE_INSTALLER=1 is enabled. Run: choco install nsis"
+    } else {
+        Write-Warning "makensis (NSIS) not found. Exe and zip were created. Installer was skipped."
+    }
+
     Publish-Dist
     if (Test-Path $BuildDir) {
         Remove-Item -Recurse -Force $BuildDir
