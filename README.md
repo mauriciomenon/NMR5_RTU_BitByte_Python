@@ -51,15 +51,11 @@ hashes dos pacotes Python; `pyproject.toml` define as faixas aceitas.
 | ty | 0.0.104 | Checagem de tipos | `pyproject.toml:17`, `uv.lock` | `uv lock --upgrade-package ty` |
 | CMake | 3.31.6 (apt do Debian 13) | Gera os `.zip` em Linux (`cmake -E tar`) | Sem pin | `apt upgrade cmake` |
 | dpkg-deb | dpkg do Debian 13 | Gera o `.deb` | Sem pin | `apt upgrade dpkg` |
-| NSIS | `3.12.0` (`choco install nsis --version=3.12.0`) | Gera o instalador Windows (`makensis`) | `tools/versions.env` (`NSIS_VERSION`), `.github/workflows/release.yml` | Alterar o manifesto e o passo "Install NSIS" do workflow |
+| NSIS | `3.12.0` (`choco install nsis --version=3.12.0`) | Gera o instalador Windows (`makensis`) no build local | `tools/versions.env` (`NSIS_VERSION`) | Alterar o manifesto e instalar a versao nova |
 | MSVC Build Tools | 2022, toolset v143 | Somente Nuitka em Windows | Sem pin | Visual Studio Installer |
 | gcc | `build-essential` do Debian 13 | Somente Nuitka em Linux | Sem pin | `apt upgrade build-essential` |
 | GitHub Actions runner | `ubuntu-26.04` | CI Python e Secret Scan | `tools/versions.env` (`CI_RUNNER_IMAGE`), `.github/workflows/ci.yml:19`, `.github/workflows/secret_scan.yml:17` | Alterar o manifesto e os dois workflows |
-| Runners do Release | `windows-2025` (w11 amd64), `windows-11-arm` (w11 arm64), `ubuntu-26.04-arm` (Debian arm64), `macos-26` (macOS arm64), `macos-15-intel` (macOS amd64); Debian amd64 usa o runner do CI | Um runner nativo por produto, sem build cruzado | `tools/versions.env` (`RELEASE_RUNNER_*`), matriz de `.github/workflows/release.yml` | Alterar o manifesto e a matriz |
-| Imagem Debian do Release | `debian:trixie@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6` | Container dos jobs Debian amd64/arm64 do Release | `tools/versions.env` (`RELEASE_DEBIAN_IMAGE`), matriz de `.github/workflows/release.yml` | Trocar o digest (indice multi-arch do Docker Hub) nos dois pontos |
-| actions/checkout | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | CI, Secret Scan e Release | `.github/workflows/ci.yml:30`, `.github/workflows/secret_scan.yml:26`, `.github/workflows/release.yml` | Trocar SHA e comentario da tag |
-| actions/upload-artifact | v7.0.2 `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | Release | `.github/workflows/release.yml` | Trocar SHA e comentario da tag |
-| actions/download-artifact | v8.0.2 `9000827ccba6bdab643e8b6fd33ac0654aef8333` | Release | `.github/workflows/release.yml` | Trocar SHA e comentario da tag |
+| actions/checkout | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | CI e Secret Scan | `.github/workflows/ci.yml`, `.github/workflows/secret_scan.yml` | Trocar SHA e comentario da tag |
 | astral-sh/setup-uv | v10.3.3 `68559e99cc807c1eb7e9238fd43a15bba460eec2` | CI | `.github/workflows/ci.yml:35` | Trocar SHA e comentario da tag |
 | step-security/harden-runner | v2.22.4 `1d88384fd173af6ecb012dfd0264a306b711241a` | Secret Scan | `.github/workflows/secret_scan.yml:21` | Trocar SHA e comentario da tag |
 | Imagem Python GitLab/Bitbucket | `ghcr.io/astral-sh/uv:0.13.8-python3.13-trixie-slim@sha256:9a9f205ad2f9aaf63597afef4042c455392f9253937028264b98226e91c09518` | Pipelines nao executados, ver abaixo | `tools/versions.env` (`CI_UV_IMAGE`), `.gitlab-ci.yml:17`, `bitbucket-pipelines.yml:11` | Alterar o manifesto e os dois pipelines |
@@ -70,30 +66,26 @@ Depois de qualquer `uv lock`, rode `uv sync` e a secao "Validacao".
 
 ### CI
 
-Somente o GitHub Actions executa: `.github/workflows/ci.yml` (gate Python),
-`.github/workflows/secret_scan.yml` e `.github/workflows/release.yml`. O repo
-so aceita actions do GitHub, de criadores verificados ou de SHAs listados,
-sempre fixadas por SHA completo.
+Regra do repositorio: builds e pacotes sao gerados LOCALMENTE. O GitHub Actions
+so roda verificacoes leves: `.github/workflows/ci.yml` (ruff, ty e pytest em
+Linux, uma versao de Python) e `.github/workflows/secret_scan.yml`. Nenhum
+workflow gera pacote. O repo so aceita actions do GitHub, de criadores
+verificados ou de SHAs listados, sempre fixadas por SHA completo.
 
 ### Release
 
-`.github/workflows/release.yml` gera os produtos de Windows 11, Debian 13 e
-macOS, amd64 e arm64, cada um no seu runner nativo (o PyInstaller nao faz build
-cruzado), chamando os mesmos atalhos `build_<os>_<arch>` da raiz. Os jobs
-Debian rodam em container `debian:trixie` fixado por digest. Arch/Artix nao
-entra no workflow. Um job final gera o `SHA256SUMS` dos 16 arquivos.
-
-- Teste sem publicar: `gh workflow run release.yml -f publish=false` (ou o
-  botao "Run workflow"). Os arquivos ficam somente como artifacts da execucao:
-  `release-<os>-<arch>` e `release-SHA256SUMS`. Nenhum release e criado ou
-  alterado.
-- Publicar: crie e envie a tag `v<versao>` (a mesma versao do
-  `pyproject.toml`). O push da tag gera tudo e publica o GitHub Release com o
-  `gh` CLI, usando `.github/release_notes.md` como texto. O workflow nunca cria
-  tags. `publish=true` em execucao manual so funciona se a tag `v<versao>` ja
-  existir no mesmo commit.
-- Os produtos nao sao assinados: macOS sem Developer ID e sem notarizacao
-  (somente assinatura ad-hoc), Windows sem Authenticode.
+1. Em cada maquina alvo, rode o atalho da raiz do SO/arquitetura
+   (`build_w11_amd64.ps1`, `build_w11_arm64.ps1`, `build_debian_amd64.sh`,
+   `build_debian_arm64.sh`, `build_macos_arm64.sh`, `build_macos_amd64.sh`);
+   os produtos ficam em `dist/<os>/<arch>/`. O PyInstaller nao faz build
+   cruzado, entao cada produto e gerado na propria plataforma.
+2. Crie e envie a tag `v<versao>` (a mesma do `pyproject.toml`) e o release:
+   `gh release create v<versao> --notes-file <notas>`; as notas saem da secao
+   da versao no `CHANGELOG.md`.
+3. Anexe os produtos de cada maquina:
+   `gh release upload v<versao> dist/<os>/<arch>/* --clobber`.
+4. Os produtos nao sao assinados: macOS sem Developer ID e sem notarizacao
+   (somente assinatura ad-hoc), Windows sem Authenticode.
 
 `.gitlab-ci.yml` e `bitbucket-pipelines.yml` nao sao executados em lugar nenhum
 hoje: o unico remote e o GitHub. Ficam no repo como pipelines equivalentes,

@@ -11,8 +11,6 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
   ordena pelo valor numerico em qualquer idioma do sistema.
 
 ### Adicionado
-- Workflow `Release` (`.github/workflows/release.yml`): gera Windows 11, Debian 13 e macOS, amd64 e arm64, em
-  runners nativos pelos atalhos da raiz, mais `SHA256SUMS`; so publica release em push de tag `v*` ou `publish=true`.
 - Instalador Windows NSIS `nmr5-rtu-pyqt-<versao>-w11-<arch>-installer.exe` e atalho `build_macos_amd64.sh`.
 - Observacao abaixo da tabela de UTRs: UTR506 e UTR506-1 agora usam o protocolo IEC 60870-5-104 (os valores de
   Link mantidos sao os do enlace anterior); conferido com a base SCADA NMR5 de 2026-07-14.
@@ -20,6 +18,8 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
 
 ### Alterado
 - Ferramenta de build atualizada: uv 0.13.8.
+- GitHub Actions so roda verificacoes leves (ruff, ty e pytest em Linux, um Python); builds e pacotes sao
+  gerados localmente pelos atalhos da raiz e anexados ao release com `gh release upload`.
 
 ## 0.2.3 - 2026-11-13
 
