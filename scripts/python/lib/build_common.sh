@@ -216,11 +216,19 @@ publish_dist() {
     rmdir "$stage_dist_parent" 2>/dev/null || true
 }
 
+# Build number (commit count) and UTC date shown in Ajuda > Sobre; the app reads build_info.json beside it.
+write_build_info() {
+    local count
+    count="$(git -C "$root_dir" rev-list --count HEAD)"
+    printf '{"build": %s, "date": "%s"}\n' "$count" "$(date -u +%F)" > "$stage_build_dir/build_info.json"
+}
+
 run_pyinstaller() {
     local product_name="$1"
     local dist_path="$2"
     shift 2
 
+    write_build_info
     UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/hitachi-nmr5-uv-cache}" \
         PYINSTALLER_CONFIG_DIR="$stage_build_dir/pyinstaller-config" \
         uv run pyinstaller \
@@ -231,6 +239,7 @@ run_pyinstaller() {
             --workpath "$stage_build_dir/work-$product_name" \
             --specpath "$stage_build_dir/spec-$product_name" \
             --add-data "$root_dir/style.qss:." \
+            --add-data "$stage_build_dir/build_info.json:." \
             "$@" \
             "$root_dir/SCADA_NMR5_tool.py"
 }
@@ -240,6 +249,7 @@ run_nuitka() {
     local output_filename="$2"
     shift 2
 
+    write_build_info
     UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/hitachi-nmr5-uv-cache}" \
         PYTHONPYCACHEPREFIX="$stage_build_dir/pycache" \
         uv run python -m nuitka \
@@ -250,6 +260,7 @@ run_nuitka() {
             --output-dir="$output_dir" \
             --output-filename="$output_filename" \
             --include-data-files="$root_dir/style.qss=style.qss" \
+            --include-data-files="$stage_build_dir/build_info.json=build_info.json" \
             "$@" \
             "$root_dir/SCADA_NMR5_tool.py"
 }

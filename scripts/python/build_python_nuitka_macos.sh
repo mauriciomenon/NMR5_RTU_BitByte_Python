@@ -8,7 +8,7 @@ source "$root_dir/scripts/python/lib/build_common.sh"
 if [[ "$(uname -s)" == "Darwin" ]]; then
     printf '%s\n' \
         "Nuitka currently blocks PyQt6 standalone builds on macOS." \
-        "Use ./build_python_macos.sh for the validated PyInstaller macOS build." \
+        "Use ./build_macos_<arch>.sh (or scripts/python/build_python_macos.sh) for the validated PyInstaller macOS build." \
         "Use Nuitka scripts on Debian, Arch/Artix, or Windows 11." >&2
     exit 2
 else

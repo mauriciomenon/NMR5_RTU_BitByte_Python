@@ -55,7 +55,8 @@ def test_names_match_everywhere():
     }
     scripts = [p for d in ("scripts", "tools") for p in (ROOT / d).rglob("*") if p.suffix in (".sh", ".ps1", ".nsi")]
     scripts += [p for p in ROOT.iterdir() if p.suffix in (".sh", ".ps1")]
-    assert len(scripts) > 40
+    # The root keeps only the official shortcuts; the variants live in scripts/python/.
+    assert len(scripts) > 30
     for path in scripts:
         name = path.relative_to(ROOT).as_posix()
         assert path.read_text(encoding="utf-8").count("nmr5-rtu-pyqt") == allowed.get(name, 0), name
@@ -88,11 +89,11 @@ def test_toolchain_manifest_matches_readme_and_ci():
     ci = read(".github/workflows/ci.yml")
     assert f'version: "{uv}"' in ci
     assert f'python-version: "{build}"' in ci
-    for workflow in (ci, read(".github/workflows/secret_scan.yml")):
-        assert re.findall(r"runs-on: (\S+)", workflow) == [manifest["CI_RUNNER_IMAGE"]]
-    # Owner rule: builds and packages are local; GitHub only runs light checks.
     workflows = sorted(path.name for path in (ROOT / ".github" / "workflows").iterdir())
-    assert workflows == ["ci.yml", "secret_scan.yml"], workflows
+    for name in workflows:
+        assert re.findall(r"runs-on: (\S+)", read(f".github/workflows/{name}")) == [manifest["CI_RUNNER_IMAGE"]], name
+    # Owner rule: builds and packages are local; GitHub only runs light checks.
+    assert workflows == ["ci.yml", "publication_check.yml", "secret_scan.yml"], workflows
 
     # Not executed anywhere today, but kept in step with the GitHub workflow.
     for pipeline in (".gitlab-ci.yml", "bitbucket-pipelines.yml"):

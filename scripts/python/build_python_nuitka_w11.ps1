@@ -56,6 +56,11 @@ try {
     New-Item -ItemType Directory -Force -Path $StageBuildDir, $StageDistDir | Out-Null
 
     $Env:UV_CACHE_DIR = if ($Env:UV_CACHE_DIR) { $Env:UV_CACHE_DIR } else { Join-Path $env:TEMP "hitachi-nmr5-uv-cache" }
+    # Build number (commit count) and UTC date shown in Ajuda > Sobre; the app reads build_info.json beside it.
+    $BuildNumber = [int]"$(& git -C $RootDir rev-list --count HEAD)".Trim()
+    if ($LASTEXITCODE) { throw "git rev-list failed ($LASTEXITCODE)" }
+    $BuildInfo = Join-Path $StageBuildDir "build_info.json"
+    [IO.File]::WriteAllText($BuildInfo, "{`"build`": $BuildNumber, `"date`": `"$([DateTime]::UtcNow.ToString('yyyy-MM-dd'))`"}`n")
     & uv run python -m nuitka `
         --assume-yes-for-downloads `
         --standalone `
@@ -64,6 +69,7 @@ try {
         --output-dir=$StageBuildDir `
         --output-filename=$ProductName `
         --include-data-files="$(Join-Path $RootDir 'style.qss')=style.qss" `
+        --include-data-files="$BuildInfo=build_info.json" `
         (Join-Path $RootDir "SCADA_NMR5_tool.py")
     if ($LASTEXITCODE) { throw "nuitka failed ($LASTEXITCODE)" }
 

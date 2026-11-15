@@ -67,11 +67,16 @@ try {
     $Env:UV_CACHE_DIR = if ($Env:UV_CACHE_DIR) { $Env:UV_CACHE_DIR } else { Join-Path $env:TEMP "hitachi-nmr5-uv-cache" }
     # Windows version resource of the app exe (Properties > Details), from the pyproject.toml version.
     if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version '$Version' is not MAJOR.MINOR.PATCH" }
+    # Build number (commit count) and UTC date shown in Ajuda > Sobre; the app reads build_info.json beside it.
+    $BuildNumber = [int]"$(& git -C $RootDir rev-list --count HEAD)".Trim()
+    if ($LASTEXITCODE) { throw "git rev-list failed ($LASTEXITCODE)" }
+    $BuildInfo = Join-Path $StageBuildDir "build_info.json"
+    [IO.File]::WriteAllText($BuildInfo, "{`"build`": $BuildNumber, `"date`": `"$([DateTime]::UtcNow.ToString('yyyy-MM-dd'))`"}`n")
     $VersionTuple = ($Version -split '\.') -join ', '
     $VersionFile = Join-Path $StageBuildDir "version_info.txt"
     @(
         "VSVersionInfo("
-        "  ffi=FixedFileInfo(filevers=($VersionTuple, 0), prodvers=($VersionTuple, 0), mask=0x3f, flags=0x0,"
+        "  ffi=FixedFileInfo(filevers=($VersionTuple, $BuildNumber), prodvers=($VersionTuple, $BuildNumber), mask=0x3f, flags=0x0,"
         "                    OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),"
         "  kids=["
         "    StringFileInfo([StringTable('040904B0', ["
@@ -99,6 +104,7 @@ try {
         --workpath (Join-Path $StageBuildDir "work") `
         --specpath (Join-Path $StageBuildDir "spec") `
         --add-data "$(Join-Path $RootDir 'style.qss');." `
+        --add-data "$BuildInfo;." `
         (Join-Path $RootDir "SCADA_NMR5_tool.py")
     if ($LASTEXITCODE) { throw "pyinstaller failed ($LASTEXITCODE)" }
 

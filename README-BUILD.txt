@@ -62,7 +62,9 @@ Requisitos:
 Windows - dist\w11\<arch>\
   <p>-w11-<arch>.exe            EXECUTAVEL unico: duplo clique, sem instalar. Na primeira execucao extrai o
                                 app para %LOCALAPPDATA%\NMR5_RTU_cache\<p>-<hash>\; nas seguintes confere a
-                                pasta e abre direto. Extracoes de versoes antigas sao apagadas sozinhas.
+                                pasta e abre direto. Extracoes de versoes antigas deste app e as pastas
+                                dos nomes antigos (nmr5-rtu-*, nmr5-rtu-pyqt-*, BitByte-*) sao apagadas
+                                sozinhas quando nao estao em uso.
                                 Para liberar espaco: apagar %LOCALAPPDATA%\NMR5_RTU_cache.
   <p>-w11-<arch>-installer.exe  INSTALADOR: instala em C:\Program Files\NMR5 RTU BitByte (Python)\, cria
                                 "NMR5 RTU BitByte (Python)" no menu Iniciar; desinstalar por
@@ -85,7 +87,7 @@ Debian - dist/debian/<arch>/
 
 macOS - dist/macos/<arch>/   NMR5 RTU BitByte (Python).app, .zip e .dmg (sem assinatura Developer ID).
 Arch  - dist/arch/<arch>/    .run, .zip e .tar.zst (mesma arvore /opt, /usr/bin e menu do .deb).
-Nuitka (opcional, build_python_nuitka_*): dist/<os>/<arch>/nuitka/ (preservado pelo build da secao 2);
+Nuitka (opcional, scripts/python/build_python_nuitka_*): dist/<os>/<arch>/nuitka/ (preservado pelo build da secao 2);
   nomes nmr5-rtu-bitbyte-python-nuitka*.
 
 
@@ -126,9 +128,17 @@ Debian / Arch / macOS:
 
 7. SCRIPTS DE DESENVOLVIMENTO (nao usar para release)
 -----------------------------------------------------
-  build_python_<os>.*, build_run_python_<os>.*   so o build (sem bootstrap, sem testes) / build e abrir
-  build_python_nuitka_*, build_run_python_nuitka_*   variante Nuitka opcional
-  uv run python SCADA_NMR5_tool.py              roda o app direto do fonte
+  Ficam em scripts/python/ (na raiz so os atalhos da secao 2 e clean.*); rodar de la, a partir de
+  qualquer pasta (cada script acha a raiz do repo sozinho):
+  scripts/python/build_python_<os>.*, build_run_python_<os>.*   so o build (sem bootstrap, sem testes) /
+                                                                build e abrir
+  scripts/python/build_python_nuitka_*, build_run_python_nuitka_*   variante Nuitka opcional
+  uv run python SCADA_NMR5_tool.py              roda o app direto do fonte (Sobre mostra "build dev")
+
+  Numero e data do build: os scripts de build gravam build_info.json ({"build": N, "date": AAAA-MM-DD})
+  ao lado do app empacotado; N = git rev-list --count HEAD, data em UTC. O Sobre mostra
+  "Versao <x.y.z> - build N (AAAA-MM-DD)"; sem esse arquivo, "build dev". No Windows N tambem e o 4o
+  numero da versao do exe (Propriedades > Detalhes).
 
 
 8. RELEASE
