@@ -198,9 +198,18 @@ Depois copie as linhas novas para `RTU_CHANNEL_DATA` em `bitbyte_data.py` (o tes
 
 Cada grupo Laranja/Violeta continua sendo uma linha (pares 17-20, fios 51-59 etc.). Clicar na linha, ou Enter/Espaco com ela em foco, abre logo abaixo os 9 condutores do grupo, como no documento `6006-DC-7199-E`; clicar de novo fecha. As 54 linhas sao geradas em codigo a partir da linha do grupo (`cable_group_rows` em `bitbyte_data.py`).
 
+### Copiar e pesquisar nas tabelas
+
+Vale para as tres tabelas (UTRs, cabos e a janela de canais e protocolos):
+
+- Copiar: clique direito na tabela (ou menu `Editar` da janela principal) > `Copiar valor` (Ctrl+C), `Copiar linha` (Ctrl+Shift+C) ou `Copiar linha com cabecalho`. A linha vai com TAB entre os valores (cola no Excel uma coluna por valor); com varias linhas ou celulas selecionadas, copia todas. TAB e quebra de linha dentro de um valor viram espaco. O menu `Editar` copia da tabela em foco ou, sem foco em tabela, da ultima em que a selecao mudou (UTRs ou cabos).
+- Pesquisar: o campo "Buscar nas tabelas" filtra, enquanto se digita, as linhas das tabelas de UTRs e de cabos pelo texto em qualquer coluna, sem diferenciar maiusculas (os dados nao tem acento); `Ir` tambem seleciona as celulas encontradas. Um grupo de cabos fechado aparece quando o texto esta em um dos seus condutores. A janela de canais e protocolos tem o campo `Pesquisar` proprio.
+
+A logica fica em `table_copy.py` (texto copiado e filtro), usada por todas as tabelas.
+
 ## Versao
 
-Versao atual do pacote: `1.1.0`
+Versao atual do pacote: `1.2.0`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 `SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;
@@ -480,7 +489,7 @@ Arch/Artix e Windows 11.
 Comandos usados para validar este slice:
 
 ```bash
-uv run python -m py_compile SCADA_NMR5_tool.py bitbyte_logic.py bitbyte_data.py analog_logic.py
+uv run python -m py_compile SCADA_NMR5_tool.py bitbyte_logic.py bitbyte_data.py analog_logic.py table_copy.py
 uv run ruff check .
 uv run ty check .
 QT_QPA_PLATFORM=offscreen uv run pytest tests
@@ -496,6 +505,7 @@ interface. Os mesmos comandos rodam no GitHub Actions
 - `bitbyte_logic.py`: regras de conversao compativeis com a base Java.
 - `analog_logic.py`: regras analogicas Raw Counts BIAS/SCALE baseadas na v1.12.
 - `bitbyte_data.py`: dados das tabelas de UTRs, canais/protocolos e cabos.
+- `table_copy.py`: copiar valor/linha e filtro de pesquisa, comuns a todas as tabelas.
 - `data/rtu_rows.csv`, `data/rtu_channel_rows.csv`: CSV da tabela de UTRs (entrada do gerador) e da tabela de canais (saida do gerador); o app usa as copias em `bitbyte_data.py`.
 - `tools/gen_rtu_channel_table.py`: gera `data/rtu_channel_rows.csv` a partir de `docs/nmr5_db4_2026-07-14/`.
 - `tests/test_calculos.py`: testes focados na logica BitByte/PTNO.
@@ -503,6 +513,7 @@ interface. Os mesmos comandos rodam no GitHub Actions
 - `tests/test_input_grammar.py`: gramatica dos campos numericos (mesma tabela de casos nos tres repos).
 - `tests/test_rtu_tables.py`: tabelas de UTRs e de canais contra os CSV; linhas abertas dos grupos de cabos.
 - `tests/test_ui_smoke.py`: smoke da interface em modo offscreen.
+- `tests/test_table_copy.py`: texto copiado (TAB, cabecalho, varias linhas) e filtro das tabelas.
 - `tests/test_version.py`: confere a versao unica (`pyproject.toml`, `APP_VERSION`, README) e o manifesto `tools/versions.env` contra README e CI.
 - `scripts/python/`: scripts de build; `build_shortcut.sh` e `build_shortcut_w11.ps1` sao a base dos atalhos da raiz.
 - `tools/versions.env`: manifesto das versoes de ferramentas do build e do CI.

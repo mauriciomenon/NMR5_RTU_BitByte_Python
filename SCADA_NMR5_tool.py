@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+import table_copy
 from analog_logic import calculate_analog
 from bitbyte_data import (
     CABLE_COLOR_DATA,
@@ -53,7 +54,7 @@ COMPACT_SUBTITLE_BUTTON_HEIGHT = 26
 APP_NAME = "NMR5 RTU"
 APP_TITLE = "NMR5 RTU BitByte (Python)"
 APP_SLUG = "nmr5-rtu-bitbyte-python"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 # First cell of a cable group row (Laranja/Violeta): closed and open marks.
 CABLE_GROUP_CLOSED = "\u25b8 "
 CABLE_GROUP_OPEN = "\u25be "
@@ -545,7 +546,10 @@ class App(QMainWindow):
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Buscar nas tabelas")
         self.search_input.setObjectName("searchInput")
+        self.search_input.setAccessibleName("Pesquisar")
         self.search_input.setFixedHeight(34)
+        # Typing filters the rows of both tables; "Ir" also selects the matching cells.
+        self.search_input.textChanged.connect(self.apply_filter)
         search_layout = QHBoxLayout()
         search_layout.setSpacing(8)
         search_layout.addWidget(self.search_input)
@@ -586,14 +590,31 @@ class App(QMainWindow):
         app_menu.addSeparator()
         app_menu.addAction("Sobre", self.show_about)
 
+        # Same actions as the right-click menu of the tables, for keyboard and screen-reader users.
+        # No shortcut here: a window shortcut would take Ctrl+C away from the text fields.
+        edit_menu = cast(QMenu, menu_bar.addMenu("Editar"))
+        table_copy.fill_menu(edit_menu, self.copy_table, show_shortcuts=False)
+
         tables_menu = cast(QMenu, menu_bar.addMenu("Tabelas"))
         tables_menu.addAction("Canais e protocolos", self.show_channel_table)
+
+    def copy_table(self):
+        """Table the Editar menu copies from: the one with the focus, else the last one with a selection change."""
+        focus = QApplication.focusWidget()
+        return focus if focus in (self.table, self.second_table) else self.last_table
 
     def show_channel_table(self):
         if self.channel_dialog is None:
             dialog = QDialog(self)
             dialog.setWindowTitle("Canais e protocolos das UTRs")
             dialog_layout = QVBoxLayout(dialog)
+            search = QLineEdit()
+            search.setPlaceholderText("Pesquisar")
+            search.setAccessibleName("Pesquisar")
+            search.setObjectName("searchInput")
+            search.setFixedHeight(SEARCH_ROW_HEIGHT)
+            search.setClearButtonEnabled(True)
+            dialog_layout.addWidget(search)
             table = QTableWidget()
             table.setColumnCount(len(RTU_CHANNEL_HEADERS))
             table.setHorizontalHeaderLabels(RTU_CHANNEL_HEADERS)
@@ -601,6 +622,7 @@ class App(QMainWindow):
             self.populate_table(table, RTU_CHANNEL_DATA)
             table.setSortingEnabled(True)
             table.resizeColumnsToContents()
+            search.textChanged.connect(partial(table_copy.filter_rows, table))
             dialog_layout.addWidget(table)
             note = QLabel(RTU_CHANNEL_NOTE)
             note.setObjectName("rtuTableNote")
@@ -608,6 +630,7 @@ class App(QMainWindow):
             dialog_layout.addWidget(note)
             dialog.resize(980, 620)
             self.channel_table = table
+            self.channel_search = search
             self.channel_note = note
             self.channel_dialog = dialog
         self.channel_dialog.show()
@@ -684,6 +707,7 @@ QPushButton#themeCycleButton:hover {{
         panel_layout.setContentsMargins(0, 0, 0, 0)
         self.createButton("Localizacao das UTRs", self.focus_main_table, panel_layout)
         self.table = QTableWidget()
+        self.last_table = self.table
         self.table.setColumnCount(8)
         self.table.setHorizontalHeaderLabels(
             [
@@ -703,6 +727,7 @@ QPushButton#themeCycleButton:hover {{
         self.rtu_note.setWordWrap(True)
         panel_layout.addWidget(self.rtu_note)
         self.configure_table(self.table)
+        self.table.itemSelectionChanged.connect(partial(setattr, self, "last_table", self.table))
         self.add_table_data()
         self.table.setSortingEnabled(True)
         header = self.table.horizontalHeader()
@@ -743,6 +768,7 @@ QPushButton#themeCycleButton:hover {{
         )
         panel_layout.addWidget(self.second_table)
         self.configure_table(self.second_table)
+        self.second_table.itemSelectionChanged.connect(partial(setattr, self, "last_table", self.second_table))
         self.populate_second_table()
         self.second_table.setSortingEnabled(True)
         header = self.second_table.horizontalHeader()
@@ -773,6 +799,7 @@ QPushButton#themeCycleButton:hover {{
         table.setShowGrid(False)
         table.setWordWrap(False)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table_copy.install(table)
         vertical_header = table.verticalHeader()
         if vertical_header is not None:
             vertical_header.setDefaultSectionSize(26)
@@ -787,6 +814,19 @@ QPushButton#themeCycleButton:hover {{
         self.second_table.setFocus()
         if self.second_table.rowCount() > 0:
             self.second_table.scrollToItem(self.second_table.item(0, 0))
+
+    def cable_group_cells(self, row):
+        """Text of the 9 conductors of a closed or open group row: the filter finds a group by any of them."""
+        head = self.second_table.item(row, 0)
+        if not isinstance(head, SortableItem) or head.family == 0 or head.child:
+            return []
+        group = CABLE_COLOR_DATA[head.family - 1]
+        return [text for row_data in cable_group_rows(group) for text in row_data]
+
+    def apply_filter(self):
+        text = self.search_input.text()
+        table_copy.filter_rows(self.table, text)
+        table_copy.filter_rows(self.second_table, text, self.cable_group_cells)
 
     def procurar_geral(self):
         search_text = self.search_input.text().strip().lower()
@@ -854,6 +894,8 @@ QPushButton#themeCycleButton:hover {{
                     table.setItem(row + child, column, item)
             pair.setText(CABLE_GROUP_OPEN + group[CABLE_PAIR_COLUMN])
         table.setSortingEnabled(True)
+        # The new conductor rows follow the search text too.
+        self.apply_filter()
 
     def populate_table(self, table, data):
         table.setRowCount(len(data))

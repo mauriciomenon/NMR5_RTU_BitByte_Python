@@ -2,7 +2,20 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
-## Nao lancado
+## 1.2.0 - 2026-11-15
+
+### Adicionado
+- Copiar das tabelas (Localizacao das UTRs, cabos e Canais e protocolos): clique direito na tabela, ou menu
+  `Editar` na janela principal, com `Copiar valor` (Ctrl+C), `Copiar linha` (Ctrl+Shift+C) e
+  `Copiar linha com cabecalho`. A linha vai com os valores separados por TAB e cola certo no Excel, uma coluna por
+  valor. Com varias linhas ou celulas selecionadas, copia todas. TAB ou quebra de linha dentro de um valor vira
+  espaco. Na tabela de cabos a seta do grupo (`▸`/`▾`) nao vai junto.
+- Pesquisa que filtra: ao digitar em "Buscar nas tabelas", as tabelas de UTRs e de cabos mostram so as linhas com o
+  texto em qualquer coluna (sem diferenciar maiusculas). O botao `Ir` continua selecionando as celulas encontradas.
+  Na tabela de cabos, um grupo Laranja/Violeta fechado aparece quando o texto esta em um dos seus 9 condutores
+  (ex.: `95` mostra o grupo 91-99); ao abrir o grupo, so os condutores com o texto aparecem.
+- Janela "Canais e protocolos das UTRs": campo `Pesquisar` proprio, que filtra as 66 linhas por qualquer coluna
+  (canal, protocolo, IP, porta etc.).
 
 ### Corrigido
 - Calculadora analogica: a mensagem "Limite superior deve ser diferente de zero" perdeu o ponto final e ficou igual

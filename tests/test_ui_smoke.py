@@ -7,10 +7,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 from PyQt6.QtCore import QEvent, Qt
-from PyQt6.QtGui import QKeyEvent
+from PyQt6.QtGui import QKeyEvent, QShortcut
 from PyQt6.QtWidgets import QAbstractItemView, QApplication, QDialog, QMessageBox
 
 import SCADA_NMR5_tool
+import table_copy
 
 RESULT_LABELS = (
     "analog_measured_result",
@@ -319,3 +320,122 @@ def test_open_cable_groups_stay_together_when_sorted(window, column, order):
     table.cellClicked.emit(table.findItems("91-99", Qt.MatchFlag.MatchExactly)[0].row(), 0)
     assert table.rowCount() == 42 + 18
     assert not table.findItems("95", Qt.MatchFlag.MatchExactly)
+
+
+def shown(table):
+    return [
+        [table.item(row, col).text().strip() for col in range(table.columnCount())]
+        for row in range(table.rowCount())
+        if not table.isRowHidden(row)
+    ]
+
+
+def test_every_table_has_the_copy_menu_and_shortcuts(window):
+    window.show_channel_table()
+    for table in (window.table, window.second_table, window.channel_table):
+        assert table.contextMenuPolicy() == Qt.ContextMenuPolicy.CustomContextMenu
+        keys = sorted(shortcut.key().toString() for shortcut in table.findChildren(QShortcut))
+        assert keys == ["Ctrl+C", "Ctrl+Shift+C"]
+        menu = table_copy.context_menu(table, table.visualItemRect(table.item(0, 0)).center())
+        assert [action.text() for action in menu.actions()] == [
+            "Copiar valor",
+            "Copiar linha",
+            "Copiar linha com cabecalho",
+        ]
+    window.channel_dialog.close()
+
+
+def test_edit_menu_copies_from_the_last_table_used(window, qapp):
+    clipboard = qapp.clipboard()
+    before = clipboard.text()
+    menus = {action.text(): action.menu() for action in window.menuBar().actions()}
+    assert list(menus) == ["NMR5 RTU", "Editar", "Tabelas"]
+    entries = {action.text(): action for action in menus["Editar"].actions()}
+    assert list(entries) == ["Copiar valor", "Copiar linha", "Copiar linha com cabecalho"]
+    # A window-wide Ctrl+C would stop the text fields from copying.
+    assert all(action.shortcut().isEmpty() for action in entries.values())
+
+    table = window.table
+    row = table.findItems("UTR506", Qt.MatchFlag.MatchExactly)[0].row()
+    table.setCurrentCell(row, 3)
+    entries["Copiar valor"].trigger()
+    assert clipboard.text() == table.item(row, 3).text()
+    entries["Copiar linha com cabecalho"].trigger()
+    header, line = clipboard.text().split("\n")
+    assert header == "UTR\tSOM\tLogic\tLink\tLocalizacao\tUnidade\tCota [m]\tEixo"
+    assert line.split("\t") == [table.item(row, col).text() for col in range(8)]
+
+    # Cable table: the open/closed mark and the indent of a conductor row are not copied.
+    cables = window.second_table
+    group = cables.findItems("91-99", Qt.MatchFlag.MatchExactly)[0].row()
+    cables.cellClicked.emit(group, 0)
+    cables.setCurrentCell(group, 2)
+    entries["Copiar valor"].trigger()
+    assert clipboard.text() == "33-36"
+    cables.item(group + 5, 0).setSelected(True)
+    entries["Copiar linha"].trigger()
+    assert clipboard.text() == "-\t-\t33-36\t91-99\tI\tVioleta\nVerde\tPreto\t35\t95\tI\tVioleta"
+    clipboard.setText(before)
+
+
+def test_search_field_filters_both_tables_on_every_column(window):
+    window.search_input.setText("  GIS ")
+    rows = shown(window.table)
+    assert 0 < len(rows) < 66
+    assert all(any("gis" in cell.lower() for cell in row) for row in rows)
+    assert shown(window.second_table) == []
+
+    # The filter follows the rows when the table is sorted.
+    window.table.sortItems(2, Qt.SortOrder.DescendingOrder)
+    assert sorted(shown(window.table)) == sorted(rows)
+
+    # Last column of each table.
+    window.search_input.setText("violeta")
+    assert shown(window.table) == []
+    assert len(shown(window.second_table)) == 2
+
+    window.reset_all()
+    assert len(shown(window.table)) == 66
+    assert len(shown(window.second_table)) == 42
+
+
+def test_search_finds_a_closed_cable_group_by_its_conductors(window):
+    table = window.second_table
+    closed, opened = SCADA_NMR5_tool.CABLE_GROUP_CLOSED, SCADA_NMR5_tool.CABLE_GROUP_OPEN
+    # Wire 95 exists only inside the closed group 91-99.
+    window.search_input.setText("95")
+    assert shown(table) == [["-", "-", f"{closed}33-36", "91-99", "I", "Violeta"]]
+
+    # Opening the group with the filter on shows only the matching conductor.
+    row = table.findItems("91-99", Qt.MatchFlag.MatchExactly)[0].row()
+    table.cellClicked.emit(row, 0)
+    assert table.rowCount() == 51
+    assert shown(table) == [
+        ["-", "-", f"{opened}33-36", "91-99", "I", "Violeta"],
+        ["Verde", "Preto", "35", "95", "I", "Violeta"],
+    ]
+
+    window.search_input.clear()
+    assert len(shown(table)) == 51
+
+
+def test_channel_window_has_its_own_search_field(window):
+    window.show_channel_table()
+    table, search = window.channel_table, window.channel_search
+    assert search.placeholderText() == "Pesquisar"
+
+    search.setText("60870-5-104")
+    rows = shown(table)
+    assert sorted(row[0] for row in rows) == ["UTR506", "UTR506-1"]
+    table.sortItems(0, Qt.SortOrder.DescendingOrder)
+    assert [row[0] for row in shown(table)] == ["UTR506-1", "UTR506"]
+
+    # IP column; the main field does not touch this window.
+    search.setText("172.31.93.14")
+    assert [row[0] for row in shown(table)] == ["UTR506"]
+    window.search_input.setText("no such text")
+    assert len(shown(table)) == 1
+
+    search.clear()
+    assert len(shown(table)) == 66
+    window.channel_dialog.close()
