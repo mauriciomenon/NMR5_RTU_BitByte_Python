@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QComboBox,
+    QDialog,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
@@ -30,7 +31,16 @@ from PyQt6.QtWidgets import (
 )
 
 from analog_logic import calculate_analog
-from bitbyte_data import CABLE_COLOR_DATA, RTU_DATA, RTU_TABLE_NOTE
+from bitbyte_data import (
+    CABLE_COLOR_DATA,
+    CABLE_GROUP_RINGS,
+    RTU_CHANNEL_DATA,
+    RTU_CHANNEL_HEADERS,
+    RTU_CHANNEL_NOTE,
+    RTU_DATA,
+    RTU_TABLE_NOTE,
+    cable_group_rows,
+)
 from bitbyte_logic import bitbyte_from_ptno_result, ptno_from_bitbyte_result
 
 ANALOG_LABEL_WIDTH = 108
@@ -44,6 +54,10 @@ APP_NAME = "NMR5 RTU"
 APP_TITLE = "NMR5 RTU BitByte (Python)"
 APP_SLUG = "nmr5-rtu-bitbyte-python"
 APP_VERSION = "1.0.0"
+# First cell of a cable group row (Laranja/Violeta): closed and open marks.
+CABLE_GROUP_CLOSED = "\u25b8 "
+CABLE_GROUP_OPEN = "\u25be "
+CABLE_GROUP_TOOLTIP = "Clique (ou Enter/Espaco) para abrir ou fechar os 9 condutores do grupo"
 APP_AUTHOR = "Mauricio Menon"
 APP_URL = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"
 APP_FUNCTION = "Conversao BitByte/PTNO, calculo analogico (Raw Counts BIAS/SCALE) e localizacao de UTRs e cabos do SCADA NMR5 (Itaipu)."
@@ -488,6 +502,8 @@ class App(QMainWindow):
         self.base_style = style_path.read_text(encoding="utf-8")
         self.current_theme = "gruvbox"
         self.theme_actions = {}
+        # Built on first use: the channel table is never part of the main layout.
+        self.channel_dialog = None
         self._setup_menus()
         self.apply_theme(self.current_theme)
 
@@ -567,6 +583,34 @@ class App(QMainWindow):
         app_menu.addAction("Limpar filtros/calculos", self.reset_all)
         app_menu.addSeparator()
         app_menu.addAction("Sobre", self.show_about)
+
+        tables_menu = cast(QMenu, menu_bar.addMenu("Tabelas"))
+        tables_menu.addAction("Canais e protocolos", self.show_channel_table)
+
+    def show_channel_table(self):
+        if self.channel_dialog is None:
+            dialog = QDialog(self)
+            dialog.setWindowTitle("Canais e protocolos das UTRs")
+            dialog_layout = QVBoxLayout(dialog)
+            table = QTableWidget()
+            table.setColumnCount(len(RTU_CHANNEL_HEADERS))
+            table.setHorizontalHeaderLabels(RTU_CHANNEL_HEADERS)
+            self.configure_table(table)
+            self.populate_table(table, RTU_CHANNEL_DATA)
+            table.setSortingEnabled(True)
+            table.resizeColumnsToContents()
+            dialog_layout.addWidget(table)
+            note = QLabel(RTU_CHANNEL_NOTE)
+            note.setObjectName("rtuTableNote")
+            note.setWordWrap(True)
+            dialog_layout.addWidget(note)
+            dialog.resize(980, 620)
+            self.channel_table = table
+            self.channel_note = note
+            self.channel_dialog = dialog
+        self.channel_dialog.show()
+        self.channel_dialog.raise_()
+        self.channel_dialog.activateWindow()
 
     def apply_theme(self, theme_name, _checked=False):
         theme_name = theme_name.lower()
@@ -682,7 +726,8 @@ QPushButton#themeCycleButton:hover {{
             self.focus_second_table,
             panel_layout,
         )
-        self.second_table = QTableWidget()
+        self.second_table = CableTable()
+        self.second_table.cellClicked.connect(self.toggle_cable_group)
         self.second_table.setColumnCount(6)
         self.second_table.setHorizontalHeaderLabels(
             [
@@ -766,6 +811,45 @@ QPushButton#themeCycleButton:hover {{
 
     def populate_second_table(self):
         self.populate_table(self.second_table, CABLE_COLOR_DATA)
+        # Laranja/Violeta rows are groups: one row that opens its 9 conductor rows on click.
+        for row, row_data in enumerate(CABLE_COLOR_DATA):
+            if row_data[5] not in CABLE_GROUP_RINGS:
+                continue
+            for column, text in enumerate(row_data):
+                item = SortableItem(text, family=row + 1, sort_text=text)
+                item.setToolTip(CABLE_GROUP_TOOLTIP)
+                self.second_table.setItem(row, column, item)
+            cast(SortableItem, self.second_table.item(row, 0)).setText(
+                CABLE_GROUP_CLOSED + row_data[0]
+            )
+
+    def toggle_cable_group(self, row, _column=0):
+        table = self.second_table
+        head = table.item(row, 0)
+        if not isinstance(head, SortableItem) or head.family == 0 or head.child:
+            return
+        family = head.family
+        group = CABLE_COLOR_DATA[family - 1]
+        # A sorted table moves a row as soon as one cell is set; no sorting while the rows change.
+        table.setSortingEnabled(False)
+        if head.text().startswith(CABLE_GROUP_OPEN):
+            for index in reversed(range(table.rowCount())):
+                item = cast(SortableItem, table.item(index, 0))
+                if item.family == family and item.child:
+                    table.removeRow(index)
+            head.setText(CABLE_GROUP_CLOSED + group[0])
+        else:
+            for child, row_data in enumerate(cable_group_rows(group), start=1):
+                table.insertRow(row + child)
+                for column, text in enumerate(row_data):
+                    # Indent under the group mark; the row sorts with its group (sort_text).
+                    shown = "   " + text if column == 0 else text
+                    item = SortableItem(
+                        shown, family=family, child=child, sort_text=group[column]
+                    )
+                    table.setItem(row + child, column, item)
+            head.setText(CABLE_GROUP_OPEN + group[0])
+        table.setSortingEnabled(True)
 
     def populate_table(self, table, data):
         table.setRowCount(len(data))
@@ -784,8 +868,44 @@ def sort_key(text):
 
 
 class SortableItem(QTableWidgetItem):
+    """Table cell with numeric sorting.
+
+    A cable group and its conductor rows share `family` and `sort_text`, so sorting by any column keeps
+    the conductor rows (`child` 1..9) right below their group row (`child` 0).
+    """
+
+    def __init__(self, text, family=0, child=0, sort_text=None):
+        super().__init__(text)
+        self.family = family
+        self.child = child
+        self.sort_text = sort_text
+
+    def _key(self):
+        return sort_key(self.text() if self.sort_text is None else self.sort_text)
+
     def __lt__(self, other):
-        return sort_key(self.text()) < sort_key(other.text())
+        own, theirs = self._key(), other._key()
+        if own != theirs:
+            return own < theirs
+        if self.family != other.family:
+            return self.family < other.family
+        table = self.tableWidget()
+        header = table.horizontalHeader() if table is not None else None
+        if header is not None and header.sortIndicatorOrder() == Qt.SortOrder.DescendingOrder:
+            # Qt reverses the comparison for a descending sort; the conductor rows still go below.
+            return self.child > other.child
+        return self.child < other.child
+
+
+class CableTable(QTableWidget):
+    """Enter and Space on the current row act like a click (open or close a cable group)."""
+
+    def keyPressEvent(self, e):
+        keys = (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space)
+        if e is not None and e.key() in keys and self.currentRow() >= 0:
+            self.cellClicked.emit(self.currentRow(), self.currentColumn())
+            return
+        super().keyPressEvent(e)
 
 
 def main():

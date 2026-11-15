@@ -6,8 +6,9 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QAbstractItemView, QApplication, QMessageBox
+from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtGui import QKeyEvent
+from PyQt6.QtWidgets import QAbstractItemView, QApplication, QDialog, QMessageBox
 
 import SCADA_NMR5_tool
 
@@ -160,11 +161,14 @@ def test_tables_are_read_only_and_sort_numerically(window):
 
     table.sortItems(6, Qt.SortOrder.DescendingOrder)
     cota_text = [table.item(row, 6).text() for row in range(table.rowCount())]
-    cota = [float(text.replace(",", ".")) for text in cota_text]
+    # SEMD1/SEMD3 have no location ("-"): text sorts after the numbers, so first when descending.
+    assert cota_text[:2] == ["-", "-"]
+    cota = [float(text.replace(",", ".")) for text in cota_text[2:]]
     assert cota == sorted(cota, reverse=True)
     # Decimal comma is shown as written in the data, whatever the system locale.
     assert "127,6" in cota_text
-    assert table.item(0, 0).text().startswith("UTR")
+    assert table.item(0, 0).text().startswith("SEMD")
+    assert table.item(2, 0).text().startswith("UTR")
 
 
 def test_search_selects_and_scrolls_to_first_match(window, monkeypatch):
@@ -186,3 +190,113 @@ def test_search_selects_and_scrolls_to_first_match(window, monkeypatch):
     window.procurar_geral()
     assert window.table.selectedItems() == []
     assert len(scrolled) == 1
+
+
+def test_main_table_shows_66_rtus(window):
+    assert window.table.rowCount() == 66
+    assert window.table.findItems("SEMD3", Qt.MatchFlag.MatchExactly)
+
+
+def test_channel_table_opens_only_from_the_menu(window):
+    assert window.channel_dialog is None
+    assert not window.findChildren(QDialog)
+
+    menus = {action.text(): action.menu() for action in window.menuBar().actions()}
+    entries = {action.text(): action for action in menus["Tabelas"].actions()}
+    entries["Canais e protocolos"].trigger()
+
+    dialog = window.channel_dialog
+    assert dialog.isVisible()
+    assert dialog.windowTitle() == "Canais e protocolos das UTRs"
+    table = window.channel_table
+    assert table.rowCount() == 66
+    assert table.editTriggers() == QAbstractItemView.EditTrigger.NoEditTriggers
+    headers = [table.horizontalHeaderItem(col).text() for col in range(table.columnCount())]
+    assert headers == [
+        "UTR",
+        "Logic",
+        "Canal",
+        "Canal alternativo",
+        "Endereco no canal",
+        "Protocolo",
+        "Tipo do canal",
+        "Baud",
+        "IP",
+        "Porta",
+    ]
+    row = table.findItems("UTR506", Qt.MatchFlag.MatchExactly)[0].row()
+    assert [table.item(row, col).text() for col in (2, 5, 6, 8, 9)] == [
+        "73",
+        "IEC 60870-5-104",
+        "TCP",
+        "172.31.93.14",
+        "2404",
+    ]
+    assert window.channel_note.text().startswith("Fonte: base SCADA NMR5 de 2026-07-14")
+
+    # A second trigger shows the same window again.
+    entries["Canais e protocolos"].trigger()
+    assert window.channel_dialog is dialog
+    dialog.close()
+
+
+def press_key(widget, key):
+    widget.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, key, Qt.KeyboardModifier.NoModifier))
+
+
+def cable_rows(table):
+    return [
+        [table.item(row, col).text().strip() for col in range(table.columnCount())]
+        for row in range(table.rowCount())
+    ]
+
+
+def test_cable_group_opens_and_closes_on_click_and_keys(window):
+    table = window.second_table
+    closed, opened = SCADA_NMR5_tool.CABLE_GROUP_CLOSED, SCADA_NMR5_tool.CABLE_GROUP_OPEN
+    assert table.rowCount() == 42
+    before = cable_rows(table)
+    group_row = before.index([f"{closed}-".strip(), "-", "33-36", "91-99", "I", "Violeta"])
+
+    # A Rosa row is not a group.
+    table.cellClicked.emit(0, 0)
+    assert table.rowCount() == 42
+
+    table.cellClicked.emit(group_row, 3)
+    rows = cable_rows(table)
+    assert table.rowCount() == 51
+    assert rows[group_row] == [f"{opened}-".strip(), "-", "33-36", "91-99", "I", "Violeta"]
+    assert rows[group_row + 5] == ["Verde", "Preto", "35", "95", "I", "Violeta"]
+    assert rows[group_row + 9] == ["Ciano", "-", "-", "99", "I", "Violeta"]
+    assert rows[group_row + 10][2:4] == ["37-40", "01-09"]
+
+    # A conductor row does nothing; Enter on the group row closes it, Space opens it again.
+    table.cellClicked.emit(group_row + 1, 0)
+    assert table.rowCount() == 51
+    table.setFocus()
+    table.setCurrentCell(group_row, 0)
+    press_key(table, Qt.Key.Key_Return)
+    assert cable_rows(table) == before
+    press_key(table, Qt.Key.Key_Space)
+    assert table.rowCount() == 51
+
+
+@pytest.mark.parametrize("order", [Qt.SortOrder.AscendingOrder, Qt.SortOrder.DescendingOrder])
+@pytest.mark.parametrize("column", range(6))
+def test_open_cable_groups_stay_together_when_sorted(window, column, order):
+    table = window.second_table
+    for wires in ("51-59", "91-99", "01-09"):
+        table.cellClicked.emit(table.findItems(wires, Qt.MatchFlag.MatchExactly)[0].row(), 0)
+    assert table.rowCount() == 42 + 27
+
+    table.sortItems(column, order)
+
+    rows = cable_rows(table)
+    for wires, first in (("51-59", 51), ("91-99", 91), ("01-09", 1)):
+        start = [row[3] for row in rows].index(wires)
+        assert [row[3] for row in rows[start + 1 : start + 10]] == [f"{first + n:02d}" for n in range(9)]
+
+    # Closing after a sort removes exactly the conductor rows.
+    table.cellClicked.emit(table.findItems("91-99", Qt.MatchFlag.MatchExactly)[0].row(), 0)
+    assert table.rowCount() == 42 + 18
+    assert not table.findItems("95", Qt.MatchFlag.MatchExactly)
