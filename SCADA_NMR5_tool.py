@@ -658,6 +658,7 @@ class App(QMainWindow):
         self.setupMainTable(tables_body_layout)
         self.setupSecondTable(tables_body_layout)
         tables_layout.addLayout(tables_body_layout)
+        self.tables_body_layout = tables_body_layout
         layout.addWidget(tables_panel, 1)
 
         self.resize(1520, 700)
@@ -873,6 +874,14 @@ QPushButton#themeCycleButton:hover {{
         layout.addWidget(button)
         return button
 
+    def fit_to_tables(self):
+        """After show: split the room between the two tables as their columns need it, and widen the window
+        by what is still missing (up to the screen width), so every column is in view."""
+        widths = [table_width(table) for table in (self.table, self.second_table)]
+        for index, width in enumerate(widths):
+            self.tables_body_layout.setStretch(index, width)
+        widen_window(self, sum(widths) - self.table.width() - self.second_table.width())
+
     def configure_table(self, table):
         table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         table.setAlternatingRowColors(True)
@@ -1032,21 +1041,33 @@ def is_group_head(item: object) -> TypeIs["SortableItem"]:
     return isinstance(item, SortableItem) and item.family != 0 and not item.child
 
 
-def fit_window_to_table(window, table):
-    """Measure the columns now (after show) and widen the window until every column is in view."""
+def table_width(table):
+    """Width that shows every column whole; the columns are measured now (call after show: style.qss font)."""
     table.resizeColumnsToContents()
-    header = cast(QHeaderView, table.horizontalHeader())
     scroll_bar = table.verticalScrollBar()
-    table_width = (
-        header.length()
+    return (
+        cast(QHeaderView, table.horizontalHeader()).length()
         + cast(QHeaderView, table.verticalHeader()).width()
         + 2 * table.frameWidth()
         + (scroll_bar.sizeHint().width() if scroll_bar is not None else 0)
     )
-    # Margins and spacing of the window around the table stay as they are.
-    needed = table_width + window.width() - table.width()
-    if window.width() < needed:
-        window.resize(needed, window.height())
+
+
+def widen_window(window, extra):
+    """Make the window `extra` pixels wider, but never wider than the screen it is on."""
+    if extra <= 0:
+        return
+    width = window.width() + extra
+    screen = window.screen()
+    if screen is not None:
+        frame = window.frameGeometry().width() - window.width()
+        width = min(width, screen.availableGeometry().width() - frame)
+    window.resize(max(width, window.width()), window.height())
+
+
+def fit_window_to_table(window, table):
+    """Widen the window until every column of the table is in view (margins around the table stay)."""
+    widen_window(window, table_width(table) - table.width())
 
 
 class CableTable(QTableWidget):
@@ -1083,6 +1104,7 @@ def main():
     app.setApplicationDisplayName(f"{APP_TITLE} {APP_VERSION}")
     window = App()
     window.show()
+    window.fit_to_tables()
     sys.exit(app.exec())
 
 

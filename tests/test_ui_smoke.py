@@ -6,7 +6,7 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
-from PyQt6.QtCore import QEvent, QPointF, QSettings, Qt
+from PyQt6.QtCore import QEvent, QPointF, QRect, QSettings, Qt
 from PyQt6.QtGui import QFontMetrics, QKeyEvent, QMouseEvent, QShortcut
 from PyQt6.QtWidgets import (
     QAbstractItemView,
@@ -329,18 +329,59 @@ def test_channel_window_shows_every_column_whole(window, qapp):
     qapp.processEvents()
     table = window.channel_table
     assert_no_cut_column(table)
-    ip = table.horizontalHeaderItem(8).text()
-    assert ip == "IP"
-    # The window is wide enough for all columns: the IP and Porta columns end inside the viewport.
+    assert table.horizontalHeaderItem(8).text() == "IP"
+    # The window is as wide as all columns need, or as wide as the screen allows.
+    dialog = window.channel_dialog
+    limit = dialog.screen().availableGeometry().width() - (dialog.frameGeometry().width() - dialog.width())
     header = table.horizontalHeader()
-    assert header.sectionViewportPosition(9) + header.sectionSize(9) <= table.viewport().width()
+    if dialog.width() < limit:
+        assert header.sectionViewportPosition(9) + header.sectionSize(9) <= table.viewport().width()
+    else:
+        assert dialog.width() >= 980
     window.channel_dialog.close()
+
+
+class FakeWindow:
+    """Just what widen_window uses: a 1000 px window with an 8 px frame on a 1600 px screen."""
+
+    def __init__(self):
+        self.size = 1000
+
+    def width(self):
+        return self.size
+
+    def height(self):
+        return 600
+
+    def frameGeometry(self):
+        return QRect(0, 0, self.size + 16, 640)
+
+    def screen(self):
+        return self
+
+    def availableGeometry(self):
+        return QRect(0, 0, 1600, 1000)
+
+    def resize(self, width, _height):
+        self.size = width
+
+
+@pytest.mark.parametrize(("extra", "width"), [(0, 1000), (-50, 1000), (300, 1300), (900, 1584)])
+def test_widen_window_grows_by_what_is_missing_up_to_the_screen(extra, width):
+    window = FakeWindow()
+    SCADA_NMR5_tool.widen_window(window, extra)
+    assert window.width() == width
 
 
 def test_main_tables_fit_their_content_even_with_open_groups(window, qapp):
     window.show()
+    window.fit_to_tables()
     qapp.processEvents()
     assert_no_cut_column(window.table)
+    # The room is split as the columns need it (the offscreen screen is too small to test the widening).
+    layout = window.tables_body_layout
+    widths = [SCADA_NMR5_tool.table_width(table) for table in (window.table, window.second_table)]
+    assert [layout.stretch(0), layout.stretch(1)] == widths
     cables = window.second_table
     for wires in ("51-59", "01-09"):
         cables.cellClicked.emit(cables.findItems(wires, Qt.MatchFlag.MatchExactly)[0].row(), 0)
