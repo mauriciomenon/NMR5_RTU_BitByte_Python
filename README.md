@@ -51,7 +51,7 @@ hashes dos pacotes Python; `pyproject.toml` define as faixas aceitas.
 | ty | 0.0.104 | Checagem de tipos | `pyproject.toml:17`, `uv.lock` | `uv lock --upgrade-package ty` |
 | CMake | 3.31.6 (apt do Debian 13) | Gera os `.zip` em Linux (`cmake -E tar`) | Sem pin | `apt upgrade cmake` |
 | dpkg-deb | dpkg do Debian 13 | Gera o `.deb` | Sem pin | `apt upgrade dpkg` |
-| NSIS | `3.12.0` (`choco install nsis --version=3.12.0`) | Gera o instalador Windows (`makensis`) no build local | `tools/versions.env` (`NSIS_VERSION`) | Alterar o manifesto e instalar a versao nova |
+| NSIS | `3.12` (zip oficial, baixado pelo atalho Windows para `.tools\nsis-3.12\`) | Gera o instalador Windows (`makensis`) no build local | `tools/versions.env` (`NSIS_VERSION`, `NSIS_URL`, `NSIS_SHA256`) | Alterar versao, URL e SHA-256 no manifesto |
 | MSVC Build Tools | 2022, toolset v143 | Somente Nuitka em Windows | Sem pin | Visual Studio Installer |
 | gcc | `build-essential` do Debian 13 | Somente Nuitka em Linux | Sem pin | `apt upgrade build-essential` |
 | GitHub Actions runner | `ubuntu-26.04` | CI Python e Secret Scan | `tools/versions.env` (`CI_RUNNER_IMAGE`), `.github/workflows/ci.yml:19`, `.github/workflows/secret_scan.yml:17` | Alterar o manifesto e os dois workflows |
@@ -112,11 +112,13 @@ todos os produtos. Cada atalho:
    alterado fora da pasta do repo; PATH e variaveis `UV_*` mudam somente dentro
    do processo do script.
 3. Imprime uma linha `Tool: ...` com caminho e versao de cada ferramenta usada.
-4. Limpa `build/`, `build.stage.*/`, `dist/.stage/`, caches de teste e
-   `dist/<os>/<arch>/` (a subpasta opcional `nuitka/` e `.tools/` sao
-   preservadas).
-5. Roda `uv sync --frozen --dev` e `pytest tests`, gera todos os produtos
-   PyInstaller e lista os arquivos com tamanho.
+4. Recusa a arvore com alteracoes nao commitadas (codigo 2) e imprime o commit
+   usado, para o pacote corresponder exatamente a um commit.
+5. Limpa `build/`, `build.stage.*/`, `dist/.stage/` e caches de teste.
+6. Roda `uv sync --frozen --dev` e `pytest tests`, gera todos os produtos
+   PyInstaller numa pasta temporaria e so entao substitui `dist/<os>/<arch>/`
+   (a subpasta opcional `nuitka/` e preservada; uma falha mantem os produtos
+   anteriores). Lista os arquivos com tamanho.
 
 Qualquer falha encerra com codigo diferente de zero.
 
@@ -132,14 +134,16 @@ Qualquer falha encerra com codigo diferente de zero.
 | `./build_macos_amd64.sh` | macOS amd64 (Intel x86_64) | `dist/macos/amd64/`: os mesmos produtos |
 
 No WSL, rode os atalhos Linux num clone no disco do Linux (ex.: `~/src/`), nunca
-na pasta do Windows (`/mnt/c/...`, nem por link): o atalho recusa essa pasta e
-sai com codigo 2, porque misturaria `.venv`, `.tools` e `dist` com o build
+na pasta do Windows (`/mnt/c/...`, nem por link): todos os scripts de build Linux recusam
+essa pasta e saem com codigo 2, porque misturaria `.venv`, `.tools` e `dist` com o build
 Windows e o `dpkg-deb` rejeita as permissoes 777 do disco do Windows.
 
-O `-installer.exe` precisa do NSIS (`makensis`) no PATH ou em
-`C:\Program Files (x86)\NSIS`. Sem ele o build avisa e gera somente o `.exe` e
-o `.zip`; com `NMR5_REQUIRE_INSTALLER=1` (usado no Release) a falta do NSIS e
-erro. O mesmo vale para o `.dmg` com `NMR5_REQUIRE_DMG=1`.
+O atalho Windows baixa o NSIS fixado no manifesto (`NSIS_URL`, SHA-256
+conferido) para `.tools\nsis-<versao>\`, confere o `makensis /VERSION` e exige o
+`-installer.exe` (`NMR5_REQUIRE_INSTALLER=1`): sem NSIS o atalho falha em vez de
+publicar sem instalador. Os scripts antigos `build_python_w11.ps1` usam o
+`makensis` do PATH ou de `C:\Program Files (x86)\NSIS` e, sem ele, so avisam. O
+`.dmg` do macOS so e obrigatorio com `NMR5_REQUIRE_DMG=1`.
 
 Os scripts antigos `build_python_*` e `build_run_python_*` continuam validos:
 fazem somente o build (sem bootstrap, sem limpeza e sem testes) e sao chamados

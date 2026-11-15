@@ -36,7 +36,11 @@ def test_toolchain_manifest_matches_readme_and_ci():
             # Download assets live only in the manifest; each must be the pinned release with a hash.
             assert f"/releases/download/{uv}/uv-" in value, key
             assert re.fullmatch(r"[0-9a-f]{64}", manifest[key.replace("UV_URL_", "UV_SHA256_")]), key
-        elif not key.startswith("UV_SHA256_"):
+        elif key == "NSIS_URL":
+            nsis = manifest["NSIS_VERSION"]
+            assert value.endswith(f"/{nsis}/nsis-{nsis}.zip"), key
+            assert re.fullmatch(r"[0-9a-f]{64}", manifest["NSIS_SHA256"]), key
+        elif not key.startswith("UV_SHA256_") and key != "NSIS_SHA256":
             assert f"`{value}`" in readme, f"README.md does not list {key}={value}"
 
     assert f'requires-python = ">={oldest}"' in read("pyproject.toml")

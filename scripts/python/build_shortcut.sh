@@ -29,17 +29,7 @@ if [[ "$host_os" != "$target_os" || "$host_arch" != "$target_arch" ]]; then
     echo "This shortcut builds $target_os/$target_arch only; this host is $host_os/$host_arch. Cross builds are not supported." >&2
     exit 2
 fi
-# WSL on the Windows checkout (/mnt/c, also through a symlink) would mix .venv/.tools/dist with the Windows
-# build, and DrvFs shows every file as 777, which dpkg-deb rejects. Linux builds need a Linux-disk clone.
-if [[ "$(uname -s)" == "Linux" ]]; then
-    case "$(stat -f -c %T "$root_dir")" in
-        v9fs | 9p | drvfs)
-            echo "$(cd "$root_dir" && pwd -P) is on a Windows drive. Build from a clone on the Linux disk:" >&2
-            echo "  git clone <repo-url> ~/<dir> && cd ~/<dir> && ./build_${target_os}_${target_arch}.sh" >&2
-            exit 2
-            ;;
-    esac
-fi
+require_clean_tree
 
 build_script="$root_dir/scripts/python/build_python_$target_os.sh"
 dist_dir="$root_dir/dist/$target_os/$target_arch"
@@ -108,13 +98,10 @@ export UV_PYTHON="$PYTHON_BUILD_VERSION" UV_PYTHON_PREFERENCE=only-managed \
     UV_PYTHON_INSTALL_DIR="$root_dir/.tools/python" UV_PYTHON_INSTALL_BIN=0
 echo "Tool: uv $uv_found at $uv_bin"
 
-# Clean intermediates and old products. dist/<os>/<arch>/nuitka is kept:
-# this shortcut does not rebuild the optional Nuitka products.
+# Clean intermediates. dist/<os>/<arch> is replaced only after tests and packaging pass
+# (publish_dist), which also keeps the optional nuitka/ products.
 rm -rf "$root_dir/build" "$root_dir"/build.stage.* "$root_dir/dist/.stage" \
     "$root_dir/.pytest_cache" "$root_dir/.ruff_cache"
-if [[ -d "$dist_dir" ]]; then
-    find "$dist_dir" -mindepth 1 -maxdepth 1 ! -name nuitka -exec rm -rf {} +
-fi
 
 export UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/hitachi-nmr5-uv-cache}"
 uv sync --frozen --dev

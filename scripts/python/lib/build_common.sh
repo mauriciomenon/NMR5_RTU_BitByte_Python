@@ -2,6 +2,31 @@
 # shellcheck disable=SC2154
 
 : "${root_dir:?root_dir must be set before sourcing build_common.sh}"
+
+# Every Linux build script sources this file. WSL on the Windows checkout (/mnt/c, also through a symlink)
+# would mix .venv/.tools/dist with the Windows build, and DrvFs shows every file as 777, which dpkg-deb
+# rejects. Linux builds need a clone on the Linux disk.
+if [[ "$(uname -s)" == "Linux" ]]; then
+    case "$(stat -f -c %T "$root_dir")" in
+        v9fs | 9p | drvfs)
+            echo "$(cd "$root_dir" && pwd -P) is on a Windows drive. Build from a clone on the Linux disk:" >&2
+            echo "  git clone <repo-url> ~/<dir> && cd ~/<dir> && ./build_debian_amd64.sh" >&2
+            exit 2
+            ;;
+    esac
+fi
+
+# Release shortcuts build only committed sources, so the printed commit names exactly what was packaged.
+require_clean_tree() {
+    git -C "$root_dir" rev-parse --git-dir >/dev/null 2>&1 || return 0
+    if [[ -n "$(git -C "$root_dir" status --porcelain --untracked-files=no)" ]]; then
+        echo "Uncommitted changes; commit or stash them before building release products:" >&2
+        git -C "$root_dir" status --short --untracked-files=no >&2
+        exit 2
+    fi
+    echo "Source: $(git -C "$root_dir" describe --tags --always) ($(git -C "$root_dir" rev-parse HEAD))"
+}
+
 # uv and the version lookup resolve the project from the cwd.
 cd "$root_dir" || exit 1
 

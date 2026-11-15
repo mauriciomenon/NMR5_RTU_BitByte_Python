@@ -79,13 +79,62 @@ $env:UV_PYTHON_INSTALL_BIN = "0"
 $env:UV_PYTHON_INSTALL_REGISTRY = "0"
 Write-Output "Tool: uv $UvFound at $UvBin"
 
-# Clean intermediates and old products. dist\w11\<arch>\nuitka is kept:
-# this shortcut does not rebuild the optional Nuitka products.
+# NSIS for the installer: the pinned official zip in .tools, SHA-256 checked. The release shortcut
+# requires the installer, so a machine without NSIS fails here instead of publishing exe + zip only.
+$NsisVersion = $Versions.NSIS_VERSION
+$NsisDir = Join-Path $RootDir ".tools\nsis-$NsisVersion"
+$MakeNsis = Join-Path $NsisDir "makensis.exe"
+if (-not (Test-Path $MakeNsis)) {
+    $NsisZip = "$NsisDir.download.zip"
+    try {
+        $ProgressPreference = "SilentlyContinue"
+        # SourceForge answers the default browser-like user agent with an HTML page, not the file.
+        Invoke-WebRequest -Uri $Versions.NSIS_URL -OutFile $NsisZip -UseBasicParsing -UserAgent "curl/8.0"
+    } catch {
+        [Console]::Error.WriteLine("Could not download $($Versions.NSIS_URL): $($_.Exception.Message)")
+        [Console]::Error.WriteLine("Unpack that zip (SHA-256 $($Versions.NSIS_SHA256)) so that $MakeNsis exists.")
+        exit 3
+    }
+    $GotSha = (Get-FileHash -Algorithm SHA256 -LiteralPath $NsisZip).Hash.ToLowerInvariant()
+    if ($GotSha -ne $Versions.NSIS_SHA256) {
+        Remove-Item -Force -LiteralPath $NsisZip
+        [Console]::Error.WriteLine("SHA-256 mismatch for $($Versions.NSIS_URL): got $GotSha, expected $($Versions.NSIS_SHA256). Download deleted.")
+        exit 3
+    }
+    if (Test-Path "$NsisDir.partial") { Remove-Item -Recurse -Force -LiteralPath "$NsisDir.partial" }
+    Expand-Archive -LiteralPath $NsisZip -DestinationPath "$NsisDir.partial"
+    Remove-Item -Force -LiteralPath $NsisZip
+    # The zip holds one top-level folder (nsis-<version>).
+    Move-Item -LiteralPath (Get-ChildItem -LiteralPath "$NsisDir.partial" -Directory | Select-Object -First 1).FullName -Destination $NsisDir
+    Remove-Item -Recurse -Force -LiteralPath "$NsisDir.partial"
+    Write-Output "Tool: NSIS downloaded from $($Versions.NSIS_URL) (sha256 $GotSha verified)"
+}
+$NsisFound = "$(& $MakeNsis /VERSION)".Trim()
+if ($LASTEXITCODE) { throw "makensis /VERSION failed ($LASTEXITCODE)" }
+if ($NsisFound -ne "v$NsisVersion") {
+    [Console]::Error.WriteLine("$MakeNsis reports $NsisFound, expected v$NsisVersion. Delete $NsisDir and run again.")
+    exit 3
+}
+$env:PATH = "$NsisDir;$env:PATH"
+$env:NMR5_REQUIRE_INSTALLER = "1"
+Write-Output "Tool: makensis $NsisFound at $MakeNsis"
+
+# Release products come only from committed sources, so the printed commit names exactly what was packaged.
+if (Test-Path (Join-Path $RootDir ".git")) {
+    $Dirty = & git -C $RootDir status --porcelain --untracked-files=no
+    if ($LASTEXITCODE) { throw "git status failed ($LASTEXITCODE)" }
+    if ($Dirty) {
+        [Console]::Error.WriteLine("Uncommitted changes; commit or stash them before building release products:")
+        $Dirty | ForEach-Object { [Console]::Error.WriteLine($_) }
+        exit 2
+    }
+    Write-Output "Source: $(& git -C $RootDir describe --tags --always) ($(& git -C $RootDir rev-parse HEAD))"
+}
+
+# Clean intermediates. dist\w11\<arch> is replaced only after tests and packaging pass
+# (Publish-Dist in build_python_w11.ps1), which also keeps the optional nuitka\ products.
 $Stale = @(Get-ChildItem -Path $RootDir -Directory -Filter "build.stage.*")
 $Stale += @("build", "dist\.stage", ".pytest_cache", ".ruff_cache" | ForEach-Object { Join-Path $RootDir $_ } | Where-Object { Test-Path $_ } | Get-Item -Force)
-if (Test-Path $DistDir) {
-    $Stale += @(Get-ChildItem -Path $DistDir -Force | Where-Object { $_.Name -ne "nuitka" })
-}
 foreach ($Item in $Stale) {
     Remove-Item -Recurse -Force -LiteralPath $Item.FullName
 }

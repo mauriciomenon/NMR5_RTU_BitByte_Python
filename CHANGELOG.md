@@ -2,6 +2,17 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
+## Nao lancado
+
+### Corrigido
+- Instalador Windows: o atalho baixa o NSIS fixado no manifesto (SHA-256 conferido) e exige o
+  `-installer.exe`; antes, sem NSIS no PC, o build terminava sem erro e sem instalador.
+- Todos os scripts de build Linux (nao so os atalhos) recusam a pasta do Windows pelo WSL.
+- Uma falha de build ou de teste nao apaga mais os produtos anteriores de `dist/<os>/<arch>/`.
+
+### Alterado
+- Os atalhos `build_<os>_<arch>` recusam arvore com alteracoes nao commitadas e imprimem o commit usado.
+
 ## 0.2.4 - 2026-11-14
 
 ### Corrigido
