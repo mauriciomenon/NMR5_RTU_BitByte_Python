@@ -29,10 +29,12 @@ if ($LASTEXITCODE) { Write-Host "build Debian falhou no WSL (codigo $LASTEXITCOD
 # Copia de volta e confere: cada arquivo do Windows tem de ter o mesmo sha256 do arquivo no Linux.
 $dest = Join-Path $root 'dist\debian\amd64'
 $linuxDist = (wsl.exe -e bash -c ('printf %s "$HOME/src/' + $name + '/dist/debian/amd64"')).Trim()
-$uncDist = (wsl.exe -e wslpath -w $linuxDist).Trim()
 if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
 New-Item -ItemType Directory -Force $dest | Out-Null
-Copy-Item -Recurse -Force (Join-Path $uncDist '*') $dest
+# Copia feita pelo Linux com cp -L: a pasta _runtime tem links simbolicos (bibliotecas Qt) que o Windows nao le
+# pelo caminho \\wsl.localhost; no Windows cada link vira uma copia do arquivo.
+wsl.exe -e cp -rL "$linuxDist/." "$winRepo/dist/debian/amd64/"
+if ($LASTEXITCODE) { Write-Host "copia de $linuxDist falhou (codigo $LASTEXITCODE)"; exit 1 }
 $sums = wsl.exe -e bash -c "cd '$linuxDist' && find . -type f -exec sha256sum {} +"
 $bad = 0
 foreach ($line in $sums) {

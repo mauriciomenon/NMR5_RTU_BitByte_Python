@@ -20,6 +20,9 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
 ### Corrigido
 - Calculadora analogica: a mensagem "Limite superior deve ser diferente de zero" perdeu o ponto final e ficou igual
   as versoes C++ e Java.
+- Build Debian pelo WSL (`build_debian_amd64_wsl.ps1`): a copia dos produtos para `dist\debian\amd64\` parava nos
+  links simbolicos da pasta `_runtime` ("Could not find a part of the path"). A copia agora e feita pelo Linux e
+  cada link vira um arquivo no Windows.
 
 ## 1.1.0 - 2026-11-15
 
