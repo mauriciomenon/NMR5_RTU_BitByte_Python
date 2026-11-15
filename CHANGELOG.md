@@ -4,6 +4,33 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
 
 ## Nao lancado
 
+## 1.1.0 - 2026-11-15
+
+### Adicionado
+- Menu `Tabelas > Canais e protocolos`: nova tabela somente leitura "Canais e protocolos das UTRs" em janela
+  propria (66 linhas: canal, canal alternativo, endereco no canal, protocolo, tipo do canal, baud, IP, porta), com
+  os dados da base SCADA NMR5 de 2026-07-14. Dados em `data/rtu_channel_rows.csv`, gerados por
+  `tools/gen_rtu_channel_table.py`.
+- Tabela "Localizacao das UTRs": linhas `SEMD1` (Logic 102, Link 68) e `SEMD3` (Logic 105, Link 72); a tabela
+  passa de 64 para 66 linhas. Os campos de localizacao dessas duas nao existem na base e aparecem como `-`.
+- Tabela de cabos: os grupos Laranja e Violeta continuam em uma linha cada e agora abrem ao clicar (ou com
+  Enter/Espaco): os 9 condutores do grupo aparecem logo abaixo, como no documento `6006-DC-7199-E` (cores do
+  padrao Rosa, pares 17 a 40, fios 51-99 e 01-09). Clicar de novo fecha.
+
+### Alterado
+- Campos numericos (PTNO, BitByte e campos analogicos): aceitam somente espacos em volta (qualquer espaco Unicode,
+  removido), um sinal `+` ou `-` opcional e digitos ASCII `0-9`, mais o separador decimal (ponto ou virgula) nos
+  campos decimais e os digitos hexadecimais ASCII (com `0x` opcional) no HEX16. Passam a ser recusados: digitos nao
+  ASCII (`１２`, `٣`, `३`), espaco no meio (`1 2`), sinal duplo, letras e, nos campos decimais, notacao com expoente
+  (`1e3`), `inf` e `nan` (agora com a mensagem "valor numerico invalido"). Mesma regra nas versoes Java e C++.
+- Calculo analogico: range, limite superior e faixa de corrente com modulo ate 1e-12 sao recusados, como na versao
+  C++ (antes so o zero exato). As mensagens das duas faixas passam a ser as da versao C++: "Range superior deve ser
+  diferente do inferior" e "Limites de corrente invalidos".
+
+### Removido
+- Pasta `cpp/` (prototipo C++ antigo, ja migrado) e os jobs `cpp_gate`/`cpp-gate` do GitLab e do Bitbucket. A
+  versao C++ fica em <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp>.
+
 ## 1.0.0 - 2026-11-14
 
 Nomes unicos por linguagem: o app passa a se chamar "NMR5 RTU BitByte (Python)" e todo produto comeca com

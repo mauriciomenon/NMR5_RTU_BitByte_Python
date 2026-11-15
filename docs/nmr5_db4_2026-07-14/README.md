@@ -20,4 +20,12 @@ lida em modo somente leitura pelo provedor `Microsoft.ACE.OLEDB.16.0` em 2026-11
 - Coluna `Logic` = `RANGER_SORTU.RTUNUM` (64 de 64 UTRs conferem).
 - Coluna `Link` = `RANGER_SORTU.PHYADD`, o endereco fisico da UTR no seu canal (63 de 64 conferem em 2026-11-13;
   a divergencia era a UTR506-1).
+- Desde 2026-11-15 a tabela tem 66 linhas: `SEMD1` (RTUNUM 102, PHYADD 68) e `SEMD3` (RTUNUM 105, PHYADD 72)
+  foram copiadas desta base.
 - Os campos de localizacao (painel, local, unidade, cota, eixo) nao existem na base.
+
+## Relacao com a tabela "Canais e protocolos das UTRs" do app
+
+`tools/gen_rtu_channel_table.py` junta `RANGER_SORTU` e `RANGER_SOPCP` por `CHANUM` e grava
+`data/rtu_channel_rows.csv` (66 linhas): canal, canal alternativo (`ALTCHN`), endereco (`PHYADD`), protocolo
+(`SPROTO`), tipo do canal (`CHWTYP`), `BAUD` nos canais seriais, IP e porta (`UDPIPA`, `UDPRSK`) nos canais TCP.

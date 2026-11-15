@@ -175,13 +175,32 @@ sudo apt install libegl1 libgl1 libxcb1 libwayland-client0 libwayland-cursor0 li
 | Tabela | Fonte | Verificacao |
 |---|---|---|
 | Codigo e cores dos cabos de UTRs | Documento Itaipu `6006-DC-7199-E R1`, "Tabla de correspondencia para diagramas de interconexiones - cables para TADMIC y SCADA", copia em `docs/6006-DC-7199-E_R1.pdf` | `tests/test_cable_table.py` fixa as linhas agrupadas do documento; em 2026-11-13 o fio do grupo II Laranja foi corrigido de 61-99 para 61-69 |
+| Canais e protocolos das UTRs (menu `Tabelas > Canais e protocolos`) | Base SCADA NMR5 de 2026-07-14, `RANGER_SORTU` + `RANGER_SOPCP` (extrato em `docs/nmr5_db4_2026-07-14/`) | `data/rtu_channel_rows.csv` e gerado por `tools/gen_rtu_channel_table.py`; `tests/test_rtu_tables.py` confere 66 linhas e a copia em `bitbyte_data.py` |
 | Localizacao das UTRs | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` conferidos com a base NMR5 de 2026-07-14 nas UTRs IEC 60870-5-101; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico, com observacao abaixo da tabela |
 
 Os dados ficam em `bitbyte_data.py`. Ao alterar uma tabela, cite a fonte aqui e atualize o teste correspondente.
 
+A tabela "Localizacao das UTRs" tem 66 linhas: 64 UTRs mais `SEMD1` e `SEMD3` (Logic e Link da base; os campos de localizacao nao existem na base e aparecem como `-`).
+
+### Tabela de canais e protocolos
+
+O menu `Tabelas > Canais e protocolos` abre, em janela propria, a tabela somente leitura "Canais e protocolos das UTRs" (UTR, Logic, Canal, Canal alternativo, Endereco no canal, Protocolo, Tipo do canal, Baud, IP, Porta; 66 linhas). Ela nao aparece na janela principal.
+
+Para gerar de novo `data/rtu_channel_rows.csv` a partir do extrato da base e de `data/rtu_rows.csv` (copia em CSV da tabela de UTRs do app, conferida por `tests/test_rtu_tables.py`):
+
+```bash
+uv run --no-project python tools/gen_rtu_channel_table.py
+```
+
+Depois copie as linhas novas para `RTU_CHANNEL_DATA` em `bitbyte_data.py` (o teste falha se as duas copias divergirem). O script e identico nos tres repos; o primeiro argumento opcional e o caminho do CSV de UTRs, relativo a raiz do repo (aqui o padrao `data/rtu_rows.csv` ja serve).
+
+### Grupos Laranja e Violeta da tabela de cabos
+
+Cada grupo Laranja/Violeta continua sendo uma linha (pares 17-20, fios 51-59 etc.). Clicar na linha, ou Enter/Espaco com ela em foco, abre logo abaixo os 9 condutores do grupo, como no documento `6006-DC-7199-E`; clicar de novo fecha. As 54 linhas sao geradas em codigo a partir da linha do grupo (`cable_group_rows` em `bitbyte_data.py`).
+
 ## Versao
 
-Versao atual do pacote: `1.0.0`
+Versao atual do pacote: `1.1.0`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 `SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;
@@ -476,9 +495,13 @@ interface. Os mesmos comandos rodam no GitHub Actions
 - `SCADA_NMR5_tool.py`: launcher e interface PyQt6.
 - `bitbyte_logic.py`: regras de conversao compativeis com a base Java.
 - `analog_logic.py`: regras analogicas Raw Counts BIAS/SCALE baseadas na v1.12.
-- `bitbyte_data.py`: dados das tabelas de UTRs e cabos.
+- `bitbyte_data.py`: dados das tabelas de UTRs, canais/protocolos e cabos.
+- `data/rtu_rows.csv`, `data/rtu_channel_rows.csv`: CSV da tabela de UTRs (entrada do gerador) e da tabela de canais (saida do gerador); o app usa as copias em `bitbyte_data.py`.
+- `tools/gen_rtu_channel_table.py`: gera `data/rtu_channel_rows.csv` a partir de `docs/nmr5_db4_2026-07-14/`.
 - `tests/test_calculos.py`: testes focados na logica BitByte/PTNO.
 - `tests/test_analog_logic.py`: testes focados na logica analogica.
+- `tests/test_input_grammar.py`: gramatica dos campos numericos (mesma tabela de casos nos tres repos).
+- `tests/test_rtu_tables.py`: tabelas de UTRs e de canais contra os CSV; linhas abertas dos grupos de cabos.
 - `tests/test_ui_smoke.py`: smoke da interface em modo offscreen.
 - `tests/test_version.py`: confere a versao unica (`pyproject.toml`, `APP_VERSION`, README) e o manifesto `tools/versions.env` contra README e CI.
 - `scripts/python/`: scripts de build; `build_shortcut.sh` e `build_shortcut_w11.ps1` sao a base dos atalhos da raiz.
