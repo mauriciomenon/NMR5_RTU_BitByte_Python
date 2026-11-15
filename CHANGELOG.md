@@ -11,6 +11,10 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
 - Uma falha de build ou de teste nao apaga mais os produtos anteriores de `dist/<os>/<arch>/`.
 - `.tar.zst` do Arch: arquivos gravados como root (uid/gid 0), nao com o usuario que fez o build.
 
+### Adicionado
+- Informacao de versao (Propriedades > Detalhes) no `nmr5_rtu.exe`, no exe unico e no instalador.
+- `clean.ps1` / `clean.sh` (equivalente a `make clean`) e `README-BUILD.txt` com cada comando, pasta e produto.
+
 ### Alterado
 - Os atalhos `build_<os>_<arch>` recusam arvore com alteracoes nao commitadas e imprimem o commit usado.
 - Os atalhos rodam todo comando `uv` com `UV_LOCKED=1`: um `uv.lock` desatualizado para o build em vez de ser

@@ -8,6 +8,15 @@ Unicode true
 
 Name "${APP_NAME} ${APP_VERSION}"
 OutFile "${OUT_FILE}"
+; Version resource of the installer exe (Properties > Details).
+VIProductVersion "${APP_VERSION}.0"
+VIFileVersion "${APP_VERSION}.0"
+VIAddVersionKey "ProductName" "${APP_NAME}"
+VIAddVersionKey "ProductVersion" "${APP_VERSION}"
+VIAddVersionKey "FileVersion" "${APP_VERSION}"
+VIAddVersionKey "FileDescription" "NMR5 RTU (PyQt6) installer"
+VIAddVersionKey "CompanyName" "Mauricio Menon"
+VIAddVersionKey "LegalCopyright" "Mauricio Menon"
 InstallDir "$PROGRAMFILES64\nmr5-rtu-pyqt"
 RequestExecutionLevel admin
 SetCompressor /SOLID lzma

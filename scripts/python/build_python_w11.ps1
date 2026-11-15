@@ -60,6 +60,27 @@ try {
     New-Item -ItemType Directory -Force -Path $StageBuildDir, $StageDistDir | Out-Null
 
     $Env:UV_CACHE_DIR = if ($Env:UV_CACHE_DIR) { $Env:UV_CACHE_DIR } else { Join-Path $env:TEMP "hitachi-nmr5-uv-cache" }
+    # Windows version resource of nmr5_rtu.exe (Properties > Details), from the pyproject.toml version.
+    if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version '$Version' is not MAJOR.MINOR.PATCH" }
+    $VersionTuple = ($Version -split '\.') -join ', '
+    $VersionFile = Join-Path $StageBuildDir "version_info.txt"
+    @(
+        "VSVersionInfo("
+        "  ffi=FixedFileInfo(filevers=($VersionTuple, 0), prodvers=($VersionTuple, 0), mask=0x3f, flags=0x0,"
+        "                    OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),"
+        "  kids=["
+        "    StringFileInfo([StringTable('040904B0', ["
+        "      StringStruct('CompanyName', 'Mauricio Menon'),"
+        "      StringStruct('FileDescription', 'NMR5 RTU (PyQt6)'),"
+        "      StringStruct('FileVersion', '$Version'),"
+        "      StringStruct('InternalName', 'nmr5_rtu'),"
+        "      StringStruct('OriginalFilename', 'nmr5_rtu.exe'),"
+        "      StringStruct('ProductName', 'NMR5 RTU PyQt6'),"
+        "      StringStruct('ProductVersion', '$Version')])]),"
+        "    VarFileInfo([VarStruct('Translation', [1033, 1200])])"
+        "  ]"
+        ")"
+    ) | Set-Content -Encoding utf8 -LiteralPath $VersionFile
     # Two builds: "onefile" is the single double-click exe, "onedir" is the app folder for the zip.
     foreach ($Mode in "onefile", "onedir") {
         & uv run pyinstaller `
@@ -69,6 +90,7 @@ try {
             --noconsole `
             --name nmr5_rtu `
             --icon (Join-Path $RootDir "assets\process-icon1.ico") `
+            --version-file $VersionFile `
             --distpath (Join-Path $StageBuildDir "dist-$Mode") `
             --workpath (Join-Path $StageBuildDir "work-$Mode") `
             --specpath (Join-Path $StageBuildDir "spec-$Mode") `
