@@ -15,7 +15,7 @@ case "${1:-}" in
 esac
 
 shopt -s nullglob
-targets=("$root_dir/build" "$root_dir/dist/.stage" "$root_dir/.pytest_cache" "$root_dir/.ruff_cache"
+targets=("$root_dir/build" "$root_dir/dist/.stage" "$root_dir/.pytest_cache" "$root_dir/.ruff_cache" "$root_dir/__pycache__" "$root_dir/tests/__pycache__"
     "$root_dir"/build.stage.* "$root_dir"/dist/*/*.previous.*)
 if [[ "$with_dist" == 1 ]]; then
     targets+=("$root_dir/dist")

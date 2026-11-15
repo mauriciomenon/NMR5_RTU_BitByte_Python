@@ -4,7 +4,7 @@ param([switch]$Dist)
 $ErrorActionPreference = "Stop"
 
 $Root = $PSScriptRoot
-$Targets = @("build", "dist\.stage", ".pytest_cache", ".ruff_cache" | ForEach-Object { Join-Path $Root $_ })
+$Targets = @("build", "dist\.stage", ".pytest_cache", ".ruff_cache", "__pycache__", "tests\__pycache__" | ForEach-Object { Join-Path $Root $_ })
 $Targets += Get-ChildItem -Directory -Path $Root -Filter "build.stage.*" | ForEach-Object FullName
 if (Test-Path (Join-Path $Root "dist")) {
     # Leftover of an interrupted publish step: dist\<os>\<arch>.previous.<pid>

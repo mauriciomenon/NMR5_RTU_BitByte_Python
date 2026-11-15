@@ -20,7 +20,7 @@ $DistDir = Join-Path $RootDir "dist\w11\$Arch\nuitka"
 $StageParent = Join-Path $RootDir "dist\.stage"
 $StageDistDir = Join-Path $StageParent "python-nuitka-w11-$Arch-$PID"
 $OldDistDir = "$DistDir.previous.$PID"
-$ProductName = "nmr5_rtu_nuitka"
+$ProductName = "nmr5-rtu-bitbyte-python-nuitka"
 
 function Invoke-StageCleanup {
     if (Test-Path $StageBuildDir) {
@@ -75,7 +75,7 @@ try {
 
     # A standalone exe needs its DLLs beside it: ship only the runtime dir, no loose copy.
     Copy-Item -Recurse -Force $RuntimeDir (Join-Path $StageDistDir "${ProductName}_runtime")
-    Compress-Archive -Path (Join-Path $StageDistDir "*") -DestinationPath (Join-Path $StageDistDir "nmr5-rtu-nuitka-$Version-w11-$Arch.zip")
+    Compress-Archive -Path (Join-Path $StageDistDir "*") -DestinationPath (Join-Path $StageDistDir "$ProductName-$Version-w11-$Arch.zip")
 
     Publish-Dist
     if (Test-Path $BuildDir) {

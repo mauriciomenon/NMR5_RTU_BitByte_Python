@@ -20,15 +20,17 @@ package_root="$stage_build_dir/pkgroot"
 trap cleanup_failed_build EXIT
 prepare_stage
 
-run_pyinstaller "nmr5_rtu" "$binary_dist_dir"
-cp -R "$binary_dist_dir/nmr5_rtu" "$stage_dist_dir/nmr5_rtu_runtime"
-write_launcher "$stage_dist_dir/nmr5_rtu" "\$app_dir/nmr5_rtu_runtime/nmr5_rtu"
+run_pyinstaller "$app_slug" "$binary_dist_dir"
+cp -R "$binary_dist_dir/$app_slug" "$stage_dist_dir/${app_slug}_runtime"
+write_launcher "$stage_dist_dir/$app_slug" "\$app_dir/${app_slug}_runtime/$app_slug"
 
-mkdir -p "$package_root/usr/local/bin" "$package_root/opt"
-cp -R "$stage_dist_dir/nmr5_rtu_runtime" "$package_root/opt/nmr5_rtu"
-write_launcher "$package_root/usr/local/bin/nmr5_rtu" "/opt/nmr5_rtu/nmr5_rtu"
-zip_from_dir "$stage_dist_dir/nmr5-rtu-pyqt-$version-arch-$arch.zip" "$stage_dist_dir" nmr5_rtu nmr5_rtu_runtime
-tar --owner=0 --group=0 --numeric-owner --zstd -cf "$stage_dist_dir/nmr5-rtu-pyqt-$version-arch-$arch.tar.zst" -C "$package_root" .
+# Single file for "copy and run" use: self-extracting .run of the same app folder (tools/sfx).
+"$root_dir/tools/sfx/make_run.sh" "$app_slug-$version" "$app_slug/$app_slug" "$binary_dist_dir" "$app_slug" \
+    "$stage_dist_dir/$app_slug-$version-arch-$arch.run"
+
+stage_linux_root "$package_root" "$binary_dist_dir/$app_slug"
+zip_from_dir "$stage_dist_dir/$app_slug-$version-arch-$arch.zip" "$stage_dist_dir" "$app_slug" "${app_slug}_runtime"
+tar --owner=0 --group=0 --numeric-owner --zstd -cf "$stage_dist_dir/$app_slug-$version-arch-$arch.tar.zst" -C "$package_root" .
 
 publish_dist
 rm -rf "$build_dir" "$stage_build_dir"

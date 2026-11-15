@@ -101,7 +101,7 @@ echo "Tool: uv $uv_found at $uv_bin"
 # Clean intermediates. dist/<os>/<arch> is replaced only after tests and packaging pass
 # (publish_dist), which also keeps the optional nuitka/ products.
 rm -rf "$root_dir/build" "$root_dir"/build.stage.* "$root_dir/dist/.stage" \
-    "$root_dir/.pytest_cache" "$root_dir/.ruff_cache"
+    "$root_dir/.pytest_cache" "$root_dir/.ruff_cache" "$root_dir/__pycache__" "$root_dir/tests/__pycache__"
 
 export UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/hitachi-nmr5-uv-cache}"
 # Every uv call of this build (sync, tests, version lookup, PyInstaller) fails if uv.lock does not match
@@ -109,7 +109,7 @@ export UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/hitachi-nmr5-uv-cache}"
 export UV_LOCKED=1
 uv sync --dev
 uv run python -c "import sys; from importlib.metadata import version as v; print('Tool: python', sys.version.split()[0], 'at', sys.base_prefix); print('Tool: PyQt6', v('PyQt6'), '+ PyInstaller', v('pyinstaller'), '(uv.lock)')"
-QT_QPA_PLATFORM=offscreen uv run pytest tests -q
+QT_QPA_PLATFORM=offscreen uv run pytest tests -q -p no:cacheprovider
 
 "$build_script"
 

@@ -1,7 +1,7 @@
 # Runtimes
 
-Instaladores de runtime para quem precisa executar o NMR5 RTU a partir do
-codigo fonte. Os produtos de `dist/` (`.exe`, `.zip`, binario unico e `.deb`)
+Instaladores de runtime para quem precisa executar o NMR5 RTU BitByte (Python) a partir do
+codigo fonte. Os produtos de `dist/` (`.exe`, `.zip`, `.run` e `.deb`)
 sao feitos com PyInstaller e ja embutem Python e Qt: nao precisam de nada
 desta pasta.
 
@@ -65,14 +65,14 @@ Como a lista foi medida:
 
 - `objdump -p` (entradas `NEEDED`) nas bibliotecas Qt e nos plugins de
   plataforma `libqxcb.so` e `libqwayland.so` dentro de
-  `dist/debian/amd64/nmr5_rtu_runtime/_internal/PyQt6/Qt6/`, com cada
+  `dist/debian/amd64/nmr5-rtu-bitbyte-python_runtime/_internal/PyQt6/Qt6/`, com cada
   biblioteca mapeada para o pacote por `dpkg -S`.
 - `ldd` em todos os ELF do pacote: `libEGL`, `libGL`, `libwayland-*` e
   `libxcb.so.1` nunca sao embutidos pelo PyInstaller. As demais bibliotecas da
   lista so sao embutidas quando existem no host de build, por isso tambem
   ficam no `Depends`.
 
-Para o binario unico ou o `.zip` (sem `.deb`) basta o que o PyInstaller nunca
+Para o `.run` ou o `.zip` (sem `.deb`) basta o que o PyInstaller nunca
 embute:
 
 ```bash

@@ -16,7 +16,7 @@ stage_dist_dir="$stage_dist_parent/python-nuitka-arch-$arch-$$"
 old_dist_dir="$dist_dir.previous.$$"
 nuitka_output_dir="$stage_build_dir/nuitka-output"
 package_root="$stage_build_dir/pkgroot"
-product_name="nmr5_rtu_nuitka"
+product_name="$app_slug-nuitka"
 
 trap cleanup_failed_build EXIT
 prepare_stage
@@ -34,8 +34,8 @@ write_launcher "$stage_dist_dir/$product_name" "\$app_dir/${product_name}_runtim
 mkdir -p "$package_root/usr/local/bin" "$package_root/opt"
 cp -R "$stage_dist_dir/${product_name}_runtime" "$package_root/opt/$product_name"
 write_launcher "$package_root/usr/local/bin/$product_name" "/opt/$product_name/$product_name"
-zip_from_dir "$stage_dist_dir/nmr5-rtu-nuitka-$version-arch-$arch.zip" "$stage_dist_dir" "$product_name" "${product_name}_runtime"
-tar --zstd -cf "$stage_dist_dir/nmr5-rtu-nuitka-$version-arch-$arch.tar.zst" -C "$package_root" .
+zip_from_dir "$stage_dist_dir/$product_name-$version-arch-$arch.zip" "$stage_dist_dir" "$product_name" "${product_name}_runtime"
+tar --zstd -cf "$stage_dist_dir/$product_name-$version-arch-$arch.tar.zst" -C "$package_root" .
 
 publish_dist
 rm -rf "$build_dir" "$stage_build_dir"

@@ -134,7 +134,7 @@ if (Test-Path (Join-Path $RootDir ".git")) {
 # Clean intermediates. dist\w11\<arch> is replaced only after tests and packaging pass
 # (Publish-Dist in build_python_w11.ps1), which also keeps the optional nuitka\ products.
 $Stale = @(Get-ChildItem -Path $RootDir -Directory -Filter "build.stage.*")
-$Stale += @("build", "dist\.stage", ".pytest_cache", ".ruff_cache" | ForEach-Object { Join-Path $RootDir $_ } | Where-Object { Test-Path $_ } | Get-Item -Force)
+$Stale += @("build", "dist\.stage", ".pytest_cache", ".ruff_cache", "__pycache__", "tests\__pycache__" | ForEach-Object { Join-Path $RootDir $_ } | Where-Object { Test-Path $_ } | Get-Item -Force)
 foreach ($Item in $Stale) {
     Remove-Item -Recurse -Force -LiteralPath $Item.FullName
 }
@@ -143,13 +143,15 @@ $env:UV_CACHE_DIR = if ($env:UV_CACHE_DIR) { $env:UV_CACHE_DIR } else { Join-Pat
 # Every uv call of this build (sync, tests, version lookup, PyInstaller) fails if uv.lock does not match
 # pyproject.toml, instead of re-locking in the middle of a release build.
 $env:UV_LOCKED = "1"
+# No __pycache__ or .pytest_cache in the source tree: after the build only dist\, .tools\ and .venv\ are left.
+$env:PYTHONDONTWRITEBYTECODE = "1"
 & uv sync --dev
 if ($LASTEXITCODE) { throw "uv sync failed ($LASTEXITCODE)" }
 & uv run python -c "import sys; from importlib.metadata import version as v; print('Tool: python', sys.version.split()[0], 'at', sys.base_prefix); print('Tool: PyQt6', v('PyQt6'), '+ PyInstaller', v('pyinstaller'), '(uv.lock)')"
 if ($LASTEXITCODE) { throw "python provenance check failed ($LASTEXITCODE)" }
 
 $env:QT_QPA_PLATFORM = "offscreen"
-& uv run pytest tests -q
+& uv run pytest tests -q -p no:cacheprovider
 $TestExit = $LASTEXITCODE
 Remove-Item Env:QT_QPA_PLATFORM
 if ($TestExit) { throw "pytest failed ($TestExit)" }

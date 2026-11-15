@@ -5,7 +5,12 @@ $ErrorActionPreference = "Stop"
 $RootDir = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 # uv and the version lookup resolve the project from the cwd.
 Set-Location $RootDir
-$Version = (& uv run python -c "from pathlib import Path; import tomllib; print(tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version'])").Trim()
+# No __pycache__ in the source tree.
+$env:PYTHONDONTWRITEBYTECODE = "1"
+# Names pinned by tests\test_version.py (same slug as pyproject.toml, same display name as the app).
+$Slug = "nmr5-rtu-bitbyte-python"
+$DisplayName = "NMR5 RTU BitByte (Python)"
+$Version =(& uv run python -c "from pathlib import Path; import tomllib; print(tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8'))['project']['version'])").Trim()
 $BuildDir = Join-Path $RootDir "build"
 $StageBuildDir = Join-Path $RootDir "build.stage.$PID"
 $Arch = $env:PROCESSOR_ARCHITECTURE
@@ -60,7 +65,7 @@ try {
     New-Item -ItemType Directory -Force -Path $StageBuildDir, $StageDistDir | Out-Null
 
     $Env:UV_CACHE_DIR = if ($Env:UV_CACHE_DIR) { $Env:UV_CACHE_DIR } else { Join-Path $env:TEMP "hitachi-nmr5-uv-cache" }
-    # Windows version resource of nmr5_rtu.exe (Properties > Details), from the pyproject.toml version.
+    # Windows version resource of the app exe (Properties > Details), from the pyproject.toml version.
     if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version '$Version' is not MAJOR.MINOR.PATCH" }
     $VersionTuple = ($Version -split '\.') -join ', '
     $VersionFile = Join-Path $StageBuildDir "version_info.txt"
@@ -71,45 +76,46 @@ try {
         "  kids=["
         "    StringFileInfo([StringTable('040904B0', ["
         "      StringStruct('CompanyName', 'Mauricio Menon'),"
-        "      StringStruct('FileDescription', 'NMR5 RTU (PyQt6)'),"
+        "      StringStruct('FileDescription', '$DisplayName'),"
         "      StringStruct('FileVersion', '$Version'),"
-        "      StringStruct('InternalName', 'nmr5_rtu'),"
-        "      StringStruct('OriginalFilename', 'nmr5_rtu.exe'),"
-        "      StringStruct('ProductName', 'NMR5 RTU PyQt6'),"
+        "      StringStruct('InternalName', '$Slug'),"
+        "      StringStruct('OriginalFilename', '$Slug.exe'),"
+        "      StringStruct('ProductName', '$DisplayName'),"
         "      StringStruct('ProductVersion', '$Version')])]),"
         "    VarFileInfo([VarStruct('Translation', [1033, 1200])])"
         "  ]"
         ")"
     ) | Set-Content -Encoding utf8 -LiteralPath $VersionFile
-    # Two builds: "onefile" is the single double-click exe, "onedir" is the app folder for the zip.
-    foreach ($Mode in "onefile", "onedir") {
-        & uv run pyinstaller `
-            --noconfirm `
-            --clean `
-            "--$Mode" `
-            --noconsole `
-            --name nmr5_rtu `
-            --icon (Join-Path $RootDir "assets\process-icon1.ico") `
-            --version-file $VersionFile `
-            --distpath (Join-Path $StageBuildDir "dist-$Mode") `
-            --workpath (Join-Path $StageBuildDir "work-$Mode") `
-            --specpath (Join-Path $StageBuildDir "spec-$Mode") `
-            --add-data "$(Join-Path $RootDir 'style.qss');." `
-            (Join-Path $RootDir "SCADA_NMR5_tool.py")
-        if ($LASTEXITCODE) { throw "pyinstaller --$Mode failed ($LASTEXITCODE)" }
+    # One onedir build: the app folder goes into the zip, the single-file exe and the installer.
+    & uv run pyinstaller `
+        --noconfirm `
+        --clean `
+        --onedir `
+        --noconsole `
+        --name $Slug `
+        --icon (Join-Path $RootDir "assets\process-icon1.ico") `
+        --version-file $VersionFile `
+        --distpath (Join-Path $StageBuildDir "dist") `
+        --workpath (Join-Path $StageBuildDir "work") `
+        --specpath (Join-Path $StageBuildDir "spec") `
+        --add-data "$(Join-Path $RootDir 'style.qss');." `
+        (Join-Path $RootDir "SCADA_NMR5_tool.py")
+    if ($LASTEXITCODE) { throw "pyinstaller failed ($LASTEXITCODE)" }
+
+    $AppDir = Join-Path $StageBuildDir "dist\$Slug"
+    $AppExe = Join-Path $AppDir "$Slug.exe"
+    if (-not (Test-Path $AppExe)) {
+        throw "Executable not found: $AppExe"
     }
 
-    $ExePath = Join-Path $StageBuildDir "dist-onefile\nmr5_rtu.exe"
-    $AppDir = Join-Path $StageBuildDir "dist-onedir\nmr5_rtu"
-    foreach ($Product in $ExePath, (Join-Path $AppDir "nmr5_rtu.exe")) {
-        if (-not (Test-Path $Product)) {
-            throw "Executable not found: $Product"
-        }
-    }
-
-    $ProductBase = "nmr5-rtu-pyqt-$Version-w11-$Arch"
-    Copy-Item -Force $ExePath (Join-Path $StageDistDir "$ProductBase.exe")
-    Compress-Archive -Path $AppDir -DestinationPath (Join-Path $StageDistDir "$ProductBase.zip")
+    $ProductBase = "$Slug-$Version-w11-$Arch"
+    $ZipPath = Join-Path $StageDistDir "$ProductBase.zip"
+    Compress-Archive -Path $AppDir -DestinationPath $ZipPath
+    # Single-file exe: the shared launcher (tools\sfx, same in the Java and C++ repos) + the zip above.
+    & (Join-Path $RootDir "tools\sfx\make_single_exe.ps1") `
+        -Launcher (Join-Path $RootDir "tools\sfx\bin\nmr5_sfx_launcher-$Arch.exe") `
+        -Zip $ZipPath -CacheId "$Slug-$Version" -ExeRel "$Slug\$Slug.exe" `
+        -Out (Join-Path $StageDistDir "$ProductBase.exe") -VersionFrom $AppExe
 
     # Installer (Program Files, Start menu shortcut, uninstaller): needs NSIS, version in tools\versions.env.
     $MakeNsis = @("makensis.exe", (Join-Path ${env:ProgramFiles(x86)} "NSIS\makensis.exe")) |
@@ -118,7 +124,7 @@ try {
     if ($MakeNsis) {
         Write-Output "Tool: makensis $(& $MakeNsis.Source /VERSION) at $($MakeNsis.Source)"
         $InstallerPath = Join-Path $StageDistDir "$ProductBase-installer.exe"
-        & $MakeNsis.Source /V2 "/DAPP_VERSION=$Version" "/DAPP_DIR=$AppDir" "/DOUT_FILE=$InstallerPath" (Join-Path $PSScriptRoot "nmr5_rtu_installer.nsi")
+        & $MakeNsis.Source /V2 "/DAPP_NAME=$DisplayName" "/DAPP_SLUG=$Slug" "/DAPP_VERSION=$Version" "/DAPP_DIR=$AppDir" "/DOUT_FILE=$InstallerPath" (Join-Path $PSScriptRoot "nmr5_rtu_installer.nsi")
         if ($LASTEXITCODE -or -not (Test-Path $InstallerPath)) { throw "makensis failed ($LASTEXITCODE)" }
     } elseif ($env:NMR5_REQUIRE_INSTALLER -eq "1") {
         throw "makensis not found and NMR5_REQUIRE_INSTALLER=1 is enabled. Run: choco install nsis"

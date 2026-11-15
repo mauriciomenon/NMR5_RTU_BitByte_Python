@@ -7,4 +7,4 @@ source "$root_dir/scripts/python/lib/build_common.sh"
 
 "$root_dir/scripts/python/build_python_nuitka_arch.sh"
 arch="$(normalize_arch)"
-"$root_dir/dist/arch/$arch/nuitka/nmr5_rtu_nuitka"
+"$root_dir/dist/arch/$arch/nuitka/$app_slug-nuitka"

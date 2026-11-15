@@ -29,6 +29,14 @@ require_clean_tree() {
 
 # uv and the version lookup resolve the project from the cwd.
 cd "$root_dir" || exit 1
+# No __pycache__ in the source tree.
+export PYTHONDONTWRITEBYTECODE=1
+
+# Names pinned by tests/test_version.py (same slug as pyproject.toml, same display name as the app).
+# shellcheck disable=SC2034
+app_slug="nmr5-rtu-bitbyte-python"
+# shellcheck disable=SC2034
+app_display_name="NMR5 RTU BitByte (Python)"
 
 normalize_arch() {
     local raw_arch="${1:-$(uname -m)}"
@@ -84,6 +92,8 @@ write_deb_control() {
     local version="$3"
     local arch="$4"
     local description="$5"
+    # Package name before the rename: apt removes it when this one is installed.
+    local old_package="$6"
     local depends
     depends="$(deb_qt_depends)"
 
@@ -94,9 +104,35 @@ write_deb_control() {
         "Priority: optional" \
         "Architecture: $arch" \
         "Depends: $depends" \
-        "Maintainer: Mauricio Menon" \
+        "Conflicts: $old_package" \
+        "Replaces: $old_package" \
+        "Provides: $old_package" \
+        "Maintainer: Mauricio Menon <54405514+mauriciomenon@users.noreply.github.com>" \
         "Description: $description" \
         >"$control_path"
+}
+
+# Root tree of the .deb and of the Arch tarball: /opt/<slug>/ (the app folder), the /usr/bin/<slug> command,
+# the menu entry and its icon.
+stage_linux_root() {
+    local package_root="$1"
+    local app_dir="$2"
+    local icon_dir="$package_root/usr/share/icons/hicolor/256x256/apps"
+
+    mkdir -p "$package_root/opt" "$package_root/usr/bin" "$package_root/usr/share/applications" "$icon_dir"
+    cp -R "$app_dir" "$package_root/opt/$app_slug"
+    write_launcher "$package_root/usr/bin/$app_slug" "/opt/$app_slug/$app_slug"
+    install -m 644 "$root_dir/assets/process-icon1.png" "$icon_dir/$app_slug.png"
+    printf '%s\n' \
+        "[Desktop Entry]" \
+        "Type=Application" \
+        "Name=$app_display_name" \
+        "Comment=Conversao BitByte/PTNO, calculo analogico e tabelas de UTRs e cabos (SCADA NMR5)" \
+        "Exec=$app_slug" \
+        "Icon=$app_slug" \
+        "Terminal=false" \
+        "Categories=Utility;" \
+        >"$package_root/usr/share/applications/$app_slug.desktop"
 }
 
 # Zip entries relative to src_dir so the archive holds no build/stage path prefix.

@@ -20,6 +20,46 @@ def test_version_matches_pyproject_everywhere():
     readme_versions = re.findall(r"Versao atual do pacote: `([^`]+)`", readme)
     assert readme_versions == [version]
 
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    project = pyproject["project"]["name"]
+    assert [p["version"] for p in lock["package"] if p["name"] == project] == [version]
+    assert f"## {version} - " in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+def test_names_match_everywhere():
+    # One slug (files, packages, commands) and one display name (what the user reads) in every file.
+    slug = "nmr5-rtu-bitbyte-python"
+    display = "NMR5 RTU BitByte (Python)"
+
+    def read(name):
+        return (ROOT / name).read_text(encoding="utf-8")
+
+    assert tomllib.loads(read("pyproject.toml"))["project"]["name"] == slug
+    assert SCADA_NMR5_tool.APP_SLUG == slug
+    assert SCADA_NMR5_tool.APP_TITLE == display
+    assert SCADA_NMR5_tool.APP_URL == "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"
+    # Qt application name: settings and data paths depend on it, so the rename must not touch it.
+    assert SCADA_NMR5_tool.APP_NAME == "NMR5 RTU"
+
+    common = read("scripts/python/lib/build_common.sh")
+    assert f'app_slug="{slug}"\n' in common
+    assert f'app_display_name="{display}"\n' in common
+    w11 = read("scripts/python/build_python_w11.ps1")
+    assert f'$Slug = "{slug}"' in w11
+    assert f'$DisplayName = "{display}"' in w11
+
+    # Old names are allowed only where an upgrade replaces the old package or install.
+    allowed = {
+        "scripts/python/build_python_debian.sh": 2,  # comment + Conflicts/Replaces/Provides argument
+        "scripts/python/nmr5_rtu_installer.nsi": 2,  # comment + old uninstall key
+    }
+    scripts = [p for d in ("scripts", "tools") for p in (ROOT / d).rglob("*") if p.suffix in (".sh", ".ps1", ".nsi")]
+    scripts += [p for p in ROOT.iterdir() if p.suffix in (".sh", ".ps1")]
+    assert len(scripts) > 40
+    for path in scripts:
+        name = path.relative_to(ROOT).as_posix()
+        assert path.read_text(encoding="utf-8").count("nmr5-rtu-pyqt") == allowed.get(name, 0), name
+
 
 def test_toolchain_manifest_matches_readme_and_ci():
     # tools/versions.env is the single source of truth for the tool versions.

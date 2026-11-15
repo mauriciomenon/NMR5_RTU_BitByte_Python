@@ -1,6 +1,7 @@
-# Hitachi NMR5 BiByte Java to PyQt6 Port
+# NMR5 RTU BitByte (Python)
 
-Porta PyQt6 do utilitario Java `BiByte_java`, usada para conversao
+Versao Python/PyQt6 do NMR5 RTU BitByte (as outras duas sao `NMR5_RTU_BitByte_Java`, a origem, e
+`NMR5_RTU_BitByte_Cpp`). O nome de cada produto diz a funcao e a linguagem. Usada para conversao
 BitByte/PTNO, calculo analogico Raw Counts BIAS/SCALE e consulta de tabelas
 de UTRs e cabos.
 
@@ -11,14 +12,14 @@ Qt ou outro runtime instalado: o PyInstaller embute tudo.
 
 | Sistema | Arquivo em `dist/<os>/<arch>/` | Como usar | Runtime necessario |
 | --- | --- | --- | --- |
-| Windows 11 amd64/arm64 | `nmr5-rtu-pyqt-<versao>-w11-<arch>-installer.exe` | Instalador NSIS: instala em `C:\Program Files\nmr5-rtu-pyqt`, cria atalho no menu Iniciar e desinstalador. | Nenhum |
-| Windows 11 amd64/arm64 | `nmr5-rtu-pyqt-<versao>-w11-<arch>.exe` | Duplo clique. Arquivo unico, sem janela de console. | Nenhum |
-| Windows 11 amd64/arm64 | `nmr5-rtu-pyqt-<versao>-w11-<arch>.zip` | Extrair e abrir `nmr5_rtu\nmr5_rtu.exe`. Abre mais rapido que o arquivo unico. | Nenhum |
-| Debian 13 amd64/arm64 | `nmr5-rtu-pyqt-<versao>-debian-<arch>.deb` | `sudo apt install ./nmr5-rtu-pyqt-<versao>-debian-<arch>.deb`, depois `nmr5_rtu`. | Nenhum: o `apt` instala as bibliotecas do `Depends` |
-| Debian 13 amd64/arm64 | `nmr5-rtu-pyqt-<versao>-debian-<arch>` | Arquivo unico: `chmod +x` e executar. | Bibliotecas graficas do sistema, ver "Runtimes" |
-| Debian 13 amd64/arm64 | `nmr5-rtu-pyqt-<versao>-debian-<arch>.zip` | Extrair e executar `./nmr5_rtu`. | Bibliotecas graficas do sistema, ver "Runtimes" |
-| Arch/Artix amd64/arm64 | `nmr5-rtu-pyqt-<versao>-arch-<arch>.zip` ou `.tar.zst` | Extrair e executar `./nmr5_rtu`. | Bibliotecas graficas do sistema (presentes em qualquer desktop) |
-| macOS arm64/amd64 (x86_64) | `nmr5-rtu-pyqt-<versao>-macos-<arch>.dmg` ou `.zip` | Abrir `NMR5 RTU.app`. Sem assinatura Developer ID nem notarizacao: na primeira vez, botao direito e Abrir. | Nenhum |
+| Windows 11 amd64/arm64 | `nmr5-rtu-bitbyte-python-<versao>-w11-<arch>-installer.exe` | Instalador NSIS: instala em `C:\Program Files\NMR5 RTU BitByte (Python)`, cria o atalho `NMR5 RTU BitByte (Python)` no menu Iniciar e o desinstalador. Remove antes a instalacao antiga `nmr5-rtu-pyqt`. | Nenhum |
+| Windows 11 amd64/arm64 | `nmr5-rtu-bitbyte-python-<versao>-w11-<arch>.exe` | Duplo clique. Arquivo unico, sem janela de console. Na primeira execucao extrai o app para `%LOCALAPPDATA%\NMR5_RTU_cache\`; nas seguintes abre direto. | Nenhum |
+| Windows 11 amd64/arm64 | `nmr5-rtu-bitbyte-python-<versao>-w11-<arch>.zip` | Extrair e abrir `nmr5-rtu-bitbyte-python\nmr5-rtu-bitbyte-python.exe`. | Nenhum |
+| Debian 13 amd64/arm64 | `nmr5-rtu-bitbyte-python-<versao>-debian-<arch>.deb` | `sudo apt install ./nmr5-rtu-bitbyte-python-<versao>-debian-<arch>.deb`, depois o comando `nmr5-rtu-bitbyte-python` ou o menu de aplicativos. Substitui o pacote antigo `nmr5-rtu-pyqt`. | Nenhum: o `apt` instala as bibliotecas do `Depends` |
+| Debian 13 amd64/arm64 | `nmr5-rtu-bitbyte-python-<versao>-debian-<arch>.run` | Arquivo unico: `chmod +x` e executar. Na primeira execucao extrai o app para `~/.cache/nmr5_rtu/`. | Bibliotecas graficas do sistema, ver "Runtimes" |
+| Debian 13 amd64/arm64 | `nmr5-rtu-bitbyte-python-<versao>-debian-<arch>.zip` | Extrair e executar `./nmr5-rtu-bitbyte-python`. | Bibliotecas graficas do sistema, ver "Runtimes" |
+| Arch/Artix amd64/arm64 | `nmr5-rtu-bitbyte-python-<versao>-arch-<arch>.run`, `.zip` ou `.tar.zst` | `.run`: `chmod +x` e executar. `.zip`: extrair e executar `./nmr5-rtu-bitbyte-python`. | Bibliotecas graficas do sistema (presentes em qualquer desktop) |
+| macOS arm64/amd64 (x86_64) | `nmr5-rtu-bitbyte-python-<versao>-macos-<arch>.dmg` ou `.zip` | Abrir `NMR5 RTU BitByte (Python).app`. Sem assinatura Developer ID nem notarizacao: na primeira vez, botao direito e Abrir. | Nenhum |
 
 Python so e necessario para executar a partir do codigo fonte
 (`uv run python SCADA_NMR5_tool.py`). Todos os produtos carregam o
@@ -44,7 +45,7 @@ hashes dos pacotes Python; `pyproject.toml` define as faixas aceitas.
 | Python instalador Windows | 3.13.17 | Executar do fonte sem `uv` | `runtimes/README.md` | Baixar nova versao em python.org e conferir o SHA-256 |
 | uv | `0.13.8` (baixado pelos atalhos para `.tools/`, SHA-256 conferido) | Ambiente, lock, download do CPython e execucao | `tools/versions.env` (`UV_VERSION`, `UV_URL_*`, `UV_SHA256_*`), `.github/workflows/ci.yml` | Alterar versao, URLs e SHA-256 (arquivos `.sha256` da release) no manifesto e a versao no workflow |
 | PyQt6 | 6.12.0 (Qt 6.12.0) | Interface grafica | `pyproject.toml:8`, `uv.lock` | `uv lock --upgrade-package pyqt6` |
-| PyInstaller | 6.22.3 | `.exe`, binario unico, zip, `.deb`, `.app` | `pyproject.toml:14`, `uv.lock` | `uv lock --upgrade-package pyinstaller` |
+| PyInstaller | 6.22.3 | Pasta do app de todos os produtos (`.exe`, `.run`, zip, `.deb`, `.app`) | `pyproject.toml:14`, `uv.lock` | `uv lock --upgrade-package pyinstaller` |
 | Nuitka | 4.3.5 | Build opcional `build_python_nuitka_*` | `pyproject.toml:13`, `uv.lock` | `uv lock --upgrade-package nuitka` |
 | pytest | 9.2.0 | Testes | `pyproject.toml:15`, `uv.lock` | `uv lock --upgrade-package pytest` |
 | ruff | 0.17.5 | Lint | `pyproject.toml:16`, `uv.lock` | `uv lock --upgrade-package ruff` |
@@ -60,7 +61,7 @@ hashes dos pacotes Python; `pyproject.toml` define as faixas aceitas.
 | step-security/harden-runner | v2.22.4 `1d88384fd173af6ecb012dfd0264a306b711241a` | Secret Scan | `.github/workflows/secret_scan.yml:21` | Trocar SHA e comentario da tag |
 | Imagem Python GitLab/Bitbucket | `ghcr.io/astral-sh/uv:0.13.8-python3.13-trixie-slim@sha256:9a9f205ad2f9aaf63597afef4042c455392f9253937028264b98226e91c09518` | Pipelines nao executados, ver abaixo | `tools/versions.env` (`CI_UV_IMAGE`), `.gitlab-ci.yml:17`, `bitbucket-pipelines.yml:11` | Alterar o manifesto e os dois pipelines |
 | Imagem C++ GitLab/Bitbucket | `python:3.13-bookworm@sha256:cc55e4ded9c95f6ce2133b3d096db43f214d280c2a8af65d83e246c8fa7d168c` | Pipelines nao executados, ver abaixo | `.gitlab-ci.yml:39`, `bitbucket-pipelines.yml:25` | Editar tag e digest |
-| Qt para `cpp/` | 6.11.0 via `aqtinstall==3.3.0` | Jobs C++ do GitLab/Bitbucket | `.gitlab-ci.yml:41`, `.gitlab-ci.yml:53` | Ver repo `Hitachi_NMR5_bibyte_Cpp` |
+| Qt para `cpp/` | 6.11.0 via `aqtinstall==3.3.0` | Jobs C++ do GitLab/Bitbucket | `.gitlab-ci.yml:41`, `.gitlab-ci.yml:53` | Ver repo `NMR5_RTU_BitByte_Cpp` |
 
 Depois de qualquer `uv lock`, rode `uv sync` e a secao "Validacao".
 
@@ -84,7 +85,7 @@ verificados ou de SHAs listados, sempre fixadas por SHA completo.
    da versao no `CHANGELOG.md`.
 3. Anexe os produtos de cada maquina:
    `gh release upload v<versao> dist/<os>/<arch>/*-<versao>-* --clobber` (so os
-   produtos; o launcher `nmr5_rtu` e a pasta `nmr5_rtu_runtime/` nao vao).
+   produtos; o launcher `nmr5-rtu-bitbyte-python` e a pasta `nmr5-rtu-bitbyte-python_runtime/` nao vao).
 4. Os produtos nao sao assinados: macOS sem Developer ID e sem notarizacao
    (somente assinatura ad-hoc), Windows sem Authenticode.
 
@@ -115,7 +116,8 @@ todos os produtos. Cada atalho:
 3. Imprime uma linha `Tool: ...` com caminho e versao de cada ferramenta usada.
 4. Recusa a arvore com alteracoes nao commitadas (codigo 2) e imprime o commit
    usado, para o pacote corresponder exatamente a um commit.
-5. Limpa `build/`, `build.stage.*/`, `dist/.stage/` e caches de teste.
+5. Limpa `build/`, `build.stage.*/`, `dist/.stage/`, `__pycache__/` e caches de teste; roda sem gravar
+   `__pycache__` nem `.pytest_cache`, entao no fim sobram so `dist/`, `.tools/` e `.venv/` fora do git.
 6. Com `UV_LOCKED=1` (todo comando `uv` falha se o `uv.lock` nao bater com o
    `pyproject.toml`), roda `uv sync --dev` e `pytest tests`, gera todos os produtos
    PyInstaller numa pasta temporaria e so entao substitui `dist/<os>/<arch>/`
@@ -128,11 +130,11 @@ Qualquer falha encerra com codigo diferente de zero.
 | --- | --- | --- |
 | `.\build_w11_amd64.ps1` | Windows 11 amd64 | `dist\w11\amd64\`: `.exe` unico, `.zip` da pasta do app e `-installer.exe` |
 | `.\build_w11_arm64.ps1` | Windows 11 arm64 | `dist\w11\arm64\`: os mesmos produtos |
-| `./build_debian_amd64.sh` | Debian/Ubuntu amd64 | `dist/debian/amd64/`: binario unico, `.zip`, `.deb`, `nmr5_rtu` + `nmr5_rtu_runtime/` |
+| `./build_debian_amd64.sh` | Debian/Ubuntu amd64 | `dist/debian/amd64/`: `.run`, `.zip`, `.deb`, `nmr5-rtu-bitbyte-python` + `nmr5-rtu-bitbyte-python_runtime/` |
 | `./build_debian_arm64.sh` | Debian/Ubuntu arm64 | `dist/debian/arm64/`: os mesmos produtos |
-| `./build_arch_amd64.sh` | Arch/Artix amd64 | `dist/arch/amd64/`: `.zip`, `.tar.zst`, `nmr5_rtu` + `nmr5_rtu_runtime/` |
+| `./build_arch_amd64.sh` | Arch/Artix amd64 | `dist/arch/amd64/`: `.run`, `.zip`, `.tar.zst`, `nmr5-rtu-bitbyte-python` + `nmr5-rtu-bitbyte-python_runtime/` |
 | `./build_arch_arm64.sh` | Arch/Artix arm64 | `dist/arch/arm64/`: os mesmos produtos |
-| `./build_macos_arm64.sh` | macOS arm64 | `dist/macos/arm64/`: `NMR5 RTU.app`, `.zip`, `.dmg` |
+| `./build_macos_arm64.sh` | macOS arm64 | `dist/macos/arm64/`: `NMR5 RTU BitByte (Python).app`, `.zip`, `.dmg` |
 | `./build_macos_amd64.sh` | macOS amd64 (Intel x86_64) | `dist/macos/amd64/`: os mesmos produtos |
 
 No WSL, rode os atalhos Linux num clone no disco do Linux (ex.: `~/src/`), nunca
@@ -162,7 +164,7 @@ codigo fonte. Detalhes, URLs, SHA-256 e licenca em `runtimes/README.md`.
   Python (python.org). Necessario apenas para rodar `SCADA_NMR5_tool.py` do
   fonte. O `.exe` e o `.zip` de `dist/` nao precisam dele.
 - Debian: os runtimes sao pacotes `apt`. O `.deb` declara tudo em `Depends`.
-  Para o binario unico ou o `.zip`, em um Debian sem ambiente grafico
+  Para o `.run` ou o `.zip`, em um Debian sem ambiente grafico
   instalado:
 
 ```bash
@@ -182,7 +184,7 @@ Os dados ficam em `bitbyte_data.py` (e em `cpp/data/*.csv` na copia C++). Ao alt
 
 ## Versao
 
-Versao atual do pacote: `0.2.4`
+Versao atual do pacote: `1.0.0`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 `SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;
@@ -191,7 +193,7 @@ A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 ## Versao C++
 
 A pasta `cpp/` permanece neste repo por enquanto, mas a versao C++/Qt QML e
-mantida no repo separado `Hitachi_NMR5_bibyte_Cpp`. Correcoes e novos builds
+mantida no repo separado `NMR5_RTU_BitByte_Cpp`. Correcoes e novos builds
 da versao C++ devem ser feitos la; os jobs `cpp_gate`/`cpp-gate` daqui apenas
 compilam e testam a copia local.
 
@@ -214,9 +216,9 @@ uv run python SCADA_NMR5_tool.py
 Este projeto consolida duas bases de autoria de Mauricio Menon:
 
 - Porta PyQt6 atual:
-  - Remoto: `https://github.com/mauriciomenon/Hitachi_NMR5_bibyte_java2qt6_port`
+  - Remoto: `https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python`
 - Origem Java BitByte/PTNO:
-  - Remoto: `https://github.com/mauriciomenon/BiByte_java`
+  - Remoto: `https://github.com/mauriciomenon/NMR5_RTU_BitByte_Java`
   - Referencia funcional: regras de conversao BitByte/PTNO e tabelas de UTRs/cabos.
   - Historico relevante: aplicacao Swing/Java com builds Ant/Gradle e releases Java.
 - Origem analogica Raw Counts BIAS/SCALE:
@@ -366,10 +368,10 @@ Build e execucao:
 
 Produtos esperados:
 
-- `dist/debian/<arch>/nmr5-rtu-pyqt-<version>-debian-<arch>`: binario unico (PyInstaller `--onefile`).
-- `dist/debian/<arch>/nmr5_rtu` e `dist/debian/<arch>/nmr5_rtu_runtime/`: launcher e pasta do app.
-- `dist/debian/<arch>/nmr5-rtu-pyqt-<version>-debian-<arch>.zip`
-- `dist/debian/<arch>/nmr5-rtu-pyqt-<version>-debian-<arch>.deb`: instala em `/opt/nmr5_rtu` com launcher `/usr/local/bin/nmr5_rtu`.
+- `dist/debian/<arch>/nmr5-rtu-bitbyte-python-<version>-debian-<arch>.run`: arquivo unico (pasta `--onedir` + `tools/sfx/make_run.sh`).
+- `dist/debian/<arch>/nmr5-rtu-bitbyte-python` e `dist/debian/<arch>/nmr5-rtu-bitbyte-python_runtime/`: launcher e pasta do app.
+- `dist/debian/<arch>/nmr5-rtu-bitbyte-python-<version>-debian-<arch>.zip`
+- `dist/debian/<arch>/nmr5-rtu-bitbyte-python-<version>-debian-<arch>.deb`: instala `/opt/nmr5-rtu-bitbyte-python/`, o comando `/usr/bin/nmr5-rtu-bitbyte-python` e a entrada de menu `/usr/share/applications/nmr5-rtu-bitbyte-python.desktop`; `Conflicts`/`Replaces`/`Provides: nmr5-rtu-pyqt` (o pacote antigo sai na instalacao).
 
 O `Depends` do `.deb` foi medido em Debian 13 (`objdump -p` e `ldd` sobre as
 bibliotecas Qt e os plugins xcb/wayland do pacote, mapeados com `dpkg -S`) e
@@ -389,9 +391,10 @@ Build e execucao:
 
 Produtos esperados:
 
-- `dist/arch/<arch>/nmr5_rtu`
-- `dist/arch/<arch>/nmr5-rtu-pyqt-<version>-arch-<arch>.zip`
-- `dist/arch/<arch>/nmr5-rtu-pyqt-<version>-arch-<arch>.tar.zst`
+- `dist/arch/<arch>/nmr5-rtu-bitbyte-python` e `dist/arch/<arch>/nmr5-rtu-bitbyte-python_runtime/`
+- `dist/arch/<arch>/nmr5-rtu-bitbyte-python-<version>-arch-<arch>.run`
+- `dist/arch/<arch>/nmr5-rtu-bitbyte-python-<version>-arch-<arch>.zip`
+- `dist/arch/<arch>/nmr5-rtu-bitbyte-python-<version>-arch-<arch>.tar.zst`
 
 O `.tar.zst` de Arch/Artix e um tarball instalavel com a arvore de arquivos,
 nao um pacote nativo `pacman`.
@@ -410,11 +413,11 @@ Build e execucao:
 
 Produtos esperados:
 
-- `dist/w11/<arch>/nmr5-rtu-pyqt-<version>-w11-<arch>.exe`: arquivo unico (PyInstaller `--onefile --noconsole`).
-- `dist/w11/<arch>/nmr5-rtu-pyqt-<version>-w11-<arch>.zip`: pasta `nmr5_rtu\` completa (PyInstaller `--onedir`).
-- `dist/w11/<arch>/nmr5-rtu-pyqt-<version>-w11-<arch>-installer.exe`: instalador NSIS da mesma pasta (`scripts/python/nmr5_rtu_installer.nsi`), somente quando o `makensis` existe.
+- `dist/w11/<arch>/nmr5-rtu-bitbyte-python-<version>-w11-<arch>.exe`: arquivo unico, launcher de `tools/sfx` + o zip abaixo (mesmo launcher dos repos Java e C++).
+- `dist/w11/<arch>/nmr5-rtu-bitbyte-python-<version>-w11-<arch>.zip`: pasta `nmr5-rtu-bitbyte-python\` completa (PyInstaller `--onedir --noconsole`).
+- `dist/w11/<arch>/nmr5-rtu-bitbyte-python-<version>-w11-<arch>-installer.exe`: instalador NSIS da mesma pasta (`scripts/python/nmr5_rtu_installer.nsi`), somente quando o `makensis` existe.
 
-O icone do executavel vem de `assets/process-icon1.ico`, o mesmo do `BiByte_java`.
+O icone do executavel vem de `assets/process-icon1.ico` (o `.png` e o icone do menu no Linux), o mesmo da versao Java.
 
 ### Opcao Nuitka
 
@@ -443,11 +446,11 @@ Os scripts build+run Nuitka seguem o mesmo padrao:
 
 No macOS, os produtos esperados sao:
 
-- `dist/macos/<arch>/nmr5_rtu`
-- `dist/macos/<arch>/nmr5_rtu_runtime/`
-- `dist/macos/<arch>/NMR5 RTU.app`
-- `dist/macos/<arch>/nmr5-rtu-pyqt-<version>-macos-<arch>.zip`
-- `dist/macos/<arch>/nmr5-rtu-pyqt-<version>-macos-<arch>.dmg`, quando `hdiutil` estiver disponivel e funcional.
+- `dist/macos/<arch>/nmr5-rtu-bitbyte-python`
+- `dist/macos/<arch>/nmr5-rtu-bitbyte-python_runtime/`
+- `dist/macos/<arch>/NMR5 RTU BitByte (Python).app`
+- `dist/macos/<arch>/nmr5-rtu-bitbyte-python-<version>-macos-<arch>.zip`
+- `dist/macos/<arch>/nmr5-rtu-bitbyte-python-<version>-macos-<arch>.dmg`, quando `hdiutil` estiver disponivel e funcional.
 
 Os produtos Nuitka ficam em `dist/<os>/<arch>/nuitka/` para nao sobrescrever o
 build PyInstaller validado.
@@ -483,9 +486,10 @@ interface. Os mesmos comandos rodam no GitHub Actions
 - `tests/test_version.py`: confere a versao unica (`pyproject.toml`, `APP_VERSION`, README) e o manifesto `tools/versions.env` contra README e CI.
 - `scripts/python/`: scripts de build; `build_shortcut.sh` e `build_shortcut_w11.ps1` sao a base dos atalhos da raiz.
 - `tools/versions.env`: manifesto das versoes de ferramentas do build e do CI.
+- `tools/sfx/`: launcher do arquivo unico (`.exe` no Windows, `.run` no Linux), igual nos tres repos; ver `tools/sfx/README.md`.
 - `runtimes/`: instaladores de runtime e `runtimes/README.md`.
-- `assets/process-icon1.ico`: icone do executavel Windows.
-- `cpp/`: copia da versao C++/Qt QML, mantida no repo `Hitachi_NMR5_bibyte_Cpp`.
+- `assets/process-icon1.ico` e `.png`: icone do executavel Windows e do menu no Linux.
+- `cpp/`: copia da versao C++/Qt QML, mantida no repo `NMR5_RTU_BitByte_Cpp`.
 - `historico_codigo/`: versoes antigas preservadas por nome, fora do caminho funcional.
 - `RECOVERY_BACKLOG.md`: itens nao bloqueantes para revisar depois.
 

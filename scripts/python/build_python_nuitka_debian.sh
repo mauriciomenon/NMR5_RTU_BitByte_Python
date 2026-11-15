@@ -16,8 +16,7 @@ stage_dist_dir="$stage_dist_parent/python-nuitka-debian-$arch-$$"
 old_dist_dir="$dist_dir.previous.$$"
 nuitka_output_dir="$stage_build_dir/nuitka-output"
 package_root="$stage_build_dir/debroot"
-product_name="nmr5_rtu_nuitka"
-package_name="nmr5-rtu-nuitka"
+product_name="$app_slug-nuitka"
 
 trap cleanup_failed_build EXIT
 prepare_stage
@@ -35,11 +34,11 @@ write_launcher "$stage_dist_dir/$product_name" "\$app_dir/${product_name}_runtim
 mkdir -p "$package_root/DEBIAN" "$package_root/usr/local/bin" "$package_root/opt"
 cp -R "$stage_dist_dir/${product_name}_runtime" "$package_root/opt/$product_name"
 write_launcher "$package_root/usr/local/bin/$product_name" "/opt/$product_name/$product_name"
-write_deb_control "$package_root/DEBIAN/control" "$package_name" "$version" "$arch" \
-    "NMR5 RTU SCADA conversion utility built with Nuitka"
+write_deb_control "$package_root/DEBIAN/control" "$product_name" "$version" "$arch" \
+    "$app_display_name built with Nuitka" "nmr5-rtu-nuitka"
 
-zip_from_dir "$stage_dist_dir/nmr5-rtu-nuitka-$version-debian-$arch.zip" "$stage_dist_dir" "$product_name" "${product_name}_runtime"
-dpkg-deb --root-owner-group --build "$package_root" "$stage_dist_dir/nmr5-rtu-nuitka-$version-debian-$arch.deb"
+zip_from_dir "$stage_dist_dir/$product_name-$version-debian-$arch.zip" "$stage_dist_dir" "$product_name" "${product_name}_runtime"
+dpkg-deb --root-owner-group --build "$package_root" "$stage_dist_dir/$product_name-$version-debian-$arch.deb"
 
 publish_dist
 rm -rf "$build_dir" "$stage_build_dir"

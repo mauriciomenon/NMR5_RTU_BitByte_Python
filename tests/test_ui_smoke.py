@@ -51,6 +51,17 @@ def window(qapp, warnings):
     window.close()
 
 
+def test_title_and_about_name_the_app_language_and_version(window):
+    version = SCADA_NMR5_tool.APP_VERSION
+    assert window.windowTitle() == f"NMR5 RTU BitByte (Python) {version}"
+    lines = window.about_text().splitlines()
+    assert lines[:2] == ["NMR5 RTU BitByte (Python)", f"Versao {version}"]
+    assert "BitByte/PTNO" in lines[2]
+    assert lines[3].startswith(f"Python {sys.version.split()[0]}, PyQt6 ")
+    assert "Autor: Mauricio Menon" in lines
+    assert "Codigo: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python" in lines
+
+
 def test_calcular_with_valid_and_invalid_values(window, warnings):
     panel = window.analog_panel
 

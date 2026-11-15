@@ -27,10 +27,10 @@ stage_dist_dir="$stage_dist_parent/python-nuitka-macos-$arch-$$"
 old_dist_dir="$dist_dir.previous.$$"
 nuitka_output_dir="$stage_build_dir/nuitka-output"
 package_dir="$stage_build_dir/package"
-product_name="nmr5_rtu_nuitka"
-app_name="NMR5 RTU Nuitka"
-zip_path="$stage_dist_dir/nmr5-rtu-nuitka-$version-macos-$arch.zip"
-dmg_path="$stage_dist_dir/nmr5-rtu-nuitka-$version-macos-$arch.dmg"
+product_name="$app_slug-nuitka"
+app_name="$app_display_name Nuitka"
+zip_path="$stage_dist_dir/$product_name-$version-macos-$arch.zip"
+dmg_path="$stage_dist_dir/$product_name-$version-macos-$arch.dmg"
 
 trap cleanup_failed_build EXIT
 prepare_stage

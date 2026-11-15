@@ -5,7 +5,7 @@ from functools import partial
 from pathlib import Path
 from typing import cast
 
-from PyQt6.QtCore import PYQT_VERSION_STR, Qt
+from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR, Qt
 from PyQt6.QtGui import QAction, QActionGroup
 from PyQt6.QtWidgets import (
     QAbstractItemView,
@@ -39,10 +39,14 @@ ANALOG_ROW_HEIGHT = 30
 SEARCH_ROW_HEIGHT = 34
 SUBTITLE_ROW_HEIGHT = 28
 COMPACT_SUBTITLE_BUTTON_HEIGHT = 26
+# APP_NAME is the Qt application name (settings/data paths): it must not change. APP_TITLE is what the user sees.
 APP_NAME = "NMR5 RTU"
-APP_TITLE = "NMR5 RTU"
-APP_VERSION = "0.2.4"
+APP_TITLE = "NMR5 RTU BitByte (Python)"
+APP_SLUG = "nmr5-rtu-bitbyte-python"
+APP_VERSION = "1.0.0"
 APP_AUTHOR = "Mauricio Menon"
+APP_URL = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"
+APP_FUNCTION = "Conversao BitByte/PTNO, calculo analogico (Raw Counts BIAS/SCALE) e localizacao de UTRs e cabos do SCADA NMR5 (Itaipu)."
 AVAILABLE_THEMES = ("gruvbox", "dark", "light", "gray", "blue")
 THEME_ACCENTS = {
     "gruvbox": ("#fe8019", "#fabd2f"),
@@ -473,10 +477,11 @@ class SostatPanel(QGroupBox):
 class App(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(APP_TITLE)
+        self.setWindowTitle(f"{APP_TITLE} {APP_VERSION}")
         self.about_versions = {
             "python": sys.version.split()[0],
             "pyqt6": PYQT_VERSION_STR,
+            "qt": QT_VERSION_STR,
         }
 
         style_path = Path(__file__).with_name("style.qss")
@@ -596,15 +601,21 @@ QPushButton#themeCycleButton:hover {{
         current_index = AVAILABLE_THEMES.index(self.current_theme)
         self.apply_theme(AVAILABLE_THEMES[(current_index + 1) % len(AVAILABLE_THEMES)])
 
-    def show_about(self):
+    def about_text(self):
+        versions = self.about_versions
         lines = [
-            f"{APP_NAME} {APP_VERSION}",
+            APP_TITLE,
+            f"Versao {APP_VERSION}",
+            APP_FUNCTION,
+            f"Python {versions['python']}, PyQt6 {versions['pyqt6']} (Qt {versions['qt']})",
             f"Autor: {APP_AUTHOR}",
-            f"Python: {self.about_versions['python']}",
-            f"PyQt6: {self.about_versions['pyqt6']}",
+            f"Codigo: {APP_URL}",
             "Build: PyInstaller, Nuitka",
         ]
-        QMessageBox.about(self, "Sobre", "\n".join(lines))
+        return "\n".join(lines)
+
+    def show_about(self):
+        QMessageBox.about(self, "Sobre", self.about_text())
 
     def reset_all(self):
         self.sostat_panel.limpar_valores()
@@ -780,7 +791,8 @@ class SortableItem(QTableWidgetItem):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
-    app.setApplicationDisplayName(APP_TITLE)
+    # Qt appends the display name to a window title that does not end with it, so it carries the version too.
+    app.setApplicationDisplayName(f"{APP_TITLE} {APP_VERSION}")
     window = App()
     window.show()
     sys.exit(app.exec())

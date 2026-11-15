@@ -4,7 +4,16 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
 
 ## Nao lancado
 
+## 1.0.0 - 2026-11-14
+
+Nomes unicos por linguagem: o app passa a se chamar "NMR5 RTU BitByte (Python)" e todo produto comeca com
+`nmr5-rtu-bitbyte-python` (as versoes Java e C++ usam `-java` e `-cpp`). Atualizacao: o instalador Windows
+desinstala antes a instalacao antiga (`nmr5-rtu-pyqt`) e o `.deb` substitui o pacote antigo `nmr5-rtu-pyqt`;
+nao ficam duas copias. Repositorio: `https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python`.
+
 ### Corrigido
+- `.deb`: o comando instalado era `nmr5_rtu`, o mesmo do `.deb` da versao C++ (os dois pacotes colidiam). Agora
+  e `/usr/bin/nmr5-rtu-bitbyte-python`, com o app em `/opt/nmr5-rtu-bitbyte-python/`.
 - Instalador Windows: o atalho baixa o NSIS fixado no manifesto (SHA-256 conferido) e exige o
   `-installer.exe`; antes, sem NSIS no PC, o build terminava sem erro e sem instalador.
 - Todos os scripts de build Linux (nao so os atalhos) recusam a pasta do Windows pelo WSL.
@@ -12,14 +21,31 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
 - `.tar.zst` do Arch: arquivos gravados como root (uid/gid 0), nao com o usuario que fez o build.
 
 ### Adicionado
-- Informacao de versao (Propriedades > Detalhes) no `nmr5_rtu.exe`, no exe unico e no instalador.
+- Titulo da janela com nome e versao; "Sobre" mostra nome, versao, funcao, versoes de Python/PyQt6/Qt, autor e
+  o endereco do codigo.
+- Arquivo unico Linux `.run` (Debian e Arch), que extrai uma vez para `~/.cache/nmr5_rtu/`, confere a pasta
+  antes de reutilizar e apaga extracoes de versoes antigas.
+- `.deb` e `.tar.zst`: entrada no menu de aplicativos (`.desktop`) com icone.
+- Informacao de versao (Propriedades > Detalhes) no exe do app, no exe unico e no instalador.
 - `clean.ps1` / `clean.sh` (equivalente a `make clean`) e `README-BUILD.txt` com cada comando, pasta e produto.
 
 ### Alterado
+- Exe unico Windows: usa o launcher comum dos tres repos (`tools/sfx`). Extrai uma vez para
+  `%LOCALAPPDATA%\NMR5_RTU_cache\` e abre direto nas execucoes seguintes (antes extraia a cada execucao);
+  confere os arquivos antes de reutilizar e apaga extracoes de versoes antigas.
+- Nomes: produtos `nmr5-rtu-bitbyte-python-<versao>-<os>-<arch>.<ext>`, exe `nmr5-rtu-bitbyte-python.exe`,
+  pasta de instalacao `C:\Program Files\NMR5 RTU BitByte (Python)`, pacote `.deb` `nmr5-rtu-bitbyte-python`,
+  `NMR5 RTU BitByte (Python).app`; projeto Python `nmr5-rtu-bitbyte-python`. Os produtos Nuitka opcionais usam
+  `nmr5-rtu-bitbyte-python-nuitka`.
+- Os atalhos de build nao deixam intermediarios na pasta do repo (sem `__pycache__` nem `.pytest_cache`).
 - Os atalhos `build_<os>_<arch>` recusam arvore com alteracoes nao commitadas e imprimem o commit usado.
 - Os atalhos rodam todo comando `uv` com `UV_LOCKED=1`: um `uv.lock` desatualizado para o build em vez de ser
   refeito no meio dele.
 - README: comando de upload anexa so os produtos da versao; o Python minimo (3.13) nao e testado no CI.
+
+### Removido
+- Exe unico PyInstaller `--onefile` (Windows) e binario unico `--onefile` (Debian), trocados pelo launcher comum.
+- Nomes antigos `nmr5-rtu-pyqt-*`, `nmr5_rtu.exe`, comando `nmr5_rtu` e `/usr/local/bin/nmr5_rtu`.
 
 ## 0.2.4 - 2026-11-14
 
