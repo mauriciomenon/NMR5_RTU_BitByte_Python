@@ -15,7 +15,8 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
   passa de 64 para 66 linhas. Os campos de localizacao dessas duas nao existem na base e aparecem como `-`.
 - Tabela de cabos: os grupos Laranja e Violeta continuam em uma linha cada e agora abrem ao clicar (ou com
   Enter/Espaco): os 9 condutores do grupo aparecem logo abaixo, como no documento `6006-DC-7199-E` (cores do
-  padrao Rosa, pares 17 a 40, fios 51-99 e 01-09). Clicar de novo fecha.
+  padrao Rosa, pares 17 a 40, fios 51-99 e 01-09). Clicar de novo fecha. A seta de abrir/fechar fica em cima do
+  numero, na celula Par do grupo (`▸ 37-40` fechado, `▾ 37-40` aberto).
 
 ### Alterado
 - Campos numericos (PTNO, BitByte e campos analogicos): aceitam somente espacos em volta (qualquer espaco Unicode,

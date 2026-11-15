@@ -256,7 +256,11 @@ def test_cable_group_opens_and_closes_on_click_and_keys(window):
     closed, opened = SCADA_NMR5_tool.CABLE_GROUP_CLOSED, SCADA_NMR5_tool.CABLE_GROUP_OPEN
     assert table.rowCount() == 42
     before = cable_rows(table)
-    group_row = before.index([f"{closed}-".strip(), "-", "33-36", "91-99", "I", "Violeta"])
+    # One arrow, on the number (Par cell); the first cell has no arrow.
+    group_row = before.index(["-", "-", f"{closed}33-36", "91-99", "I", "Violeta"])
+    assert [row[2] for row in before[36:]] == [
+        f"{closed}{pairs}" for pairs in ("17-20", "21-24", "25-28", "29-32", "33-36", "37-40")
+    ]
 
     # A Rosa row is not a group.
     table.cellClicked.emit(0, 0)
@@ -265,10 +269,25 @@ def test_cable_group_opens_and_closes_on_click_and_keys(window):
     table.cellClicked.emit(group_row, 3)
     rows = cable_rows(table)
     assert table.rowCount() == 51
-    assert rows[group_row] == [f"{opened}-".strip(), "-", "33-36", "91-99", "I", "Violeta"]
+    assert rows[group_row] == ["-", "-", f"{opened}33-36", "91-99", "I", "Violeta"]
     assert rows[group_row + 5] == ["Verde", "Preto", "35", "95", "I", "Violeta"]
     assert rows[group_row + 9] == ["Ciano", "-", "-", "99", "I", "Violeta"]
-    assert rows[group_row + 10][2:4] == ["37-40", "01-09"]
+    assert rows[group_row + 10][2:4] == [f"{closed}37-40", "01-09"]
+
+    # Group 37-40: a click on the number itself opens it.
+    last = group_row + 10
+    table.cellClicked.emit(last, 2)
+    rows = cable_rows(table)
+    assert rows[last][2] == f"{opened}37-40"
+    assert rows[last + 1] == ["Azul", "Preto", "37", "01", "II", "Violeta"]
+    assert rows[last + 9] == ["Ciano", "-", "-", "09", "II", "Violeta"]
+    # The search still finds the group by its number.
+    window.search_input.setText("37-40")
+    window.procurar_geral()
+    assert table.item(last, 2).isSelected()
+    table.clearSelection()
+    table.cellClicked.emit(last, 2)
+    assert cable_rows(table)[last][2] == f"{closed}37-40"
 
     # A conductor row does nothing; Enter on the group row closes it, Space opens it again.
     table.cellClicked.emit(group_row + 1, 0)

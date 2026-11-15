@@ -57,6 +57,8 @@ APP_VERSION = "1.1.0"
 # First cell of a cable group row (Laranja/Violeta): closed and open marks.
 CABLE_GROUP_CLOSED = "\u25b8 "
 CABLE_GROUP_OPEN = "\u25be "
+# The expand arrow is shown on the number: the Par cell of the group row (e.g. "37-40").
+CABLE_PAIR_COLUMN = 2
 CABLE_GROUP_TOOLTIP = "Clique (ou Enter/Espaco) para abrir ou fechar os 9 condutores do grupo"
 APP_AUTHOR = "Mauricio Menon"
 APP_URL = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"
@@ -749,10 +751,11 @@ QPushButton#themeCycleButton:hover {{
             header.setStretchLastSection(False)
             self.second_table.setColumnWidth(0, 68)
             self.second_table.setColumnWidth(1, 60)
-            self.second_table.setColumnWidth(2, 36)
+            # Room for the arrow and the pair range ("25b8 37-40").
+            self.second_table.setColumnWidth(2, 62)
             self.second_table.setColumnWidth(3, 42)
             self.second_table.setColumnWidth(4, 48)
-            self.second_table.setColumnWidth(5, 76)
+            self.second_table.setColumnWidth(5, 70)
         layout.addWidget(panel, 2)
 
     def createButton(self, text, function, layout, compact=False):
@@ -819,8 +822,8 @@ QPushButton#themeCycleButton:hover {{
                 item = SortableItem(text, family=row + 1, sort_text=text)
                 item.setToolTip(CABLE_GROUP_TOOLTIP)
                 self.second_table.setItem(row, column, item)
-            cast(SortableItem, self.second_table.item(row, 0)).setText(
-                CABLE_GROUP_CLOSED + row_data[0]
+            cast(SortableItem, self.second_table.item(row, CABLE_PAIR_COLUMN)).setText(
+                CABLE_GROUP_CLOSED + row_data[CABLE_PAIR_COLUMN]
             )
 
     def toggle_cable_group(self, row, _column=0):
@@ -832,23 +835,24 @@ QPushButton#themeCycleButton:hover {{
         group = CABLE_COLOR_DATA[family - 1]
         # A sorted table moves a row as soon as one cell is set; no sorting while the rows change.
         table.setSortingEnabled(False)
-        if head.text().startswith(CABLE_GROUP_OPEN):
+        pair = cast(SortableItem, table.item(row, CABLE_PAIR_COLUMN))
+        if pair.text().startswith(CABLE_GROUP_OPEN):
             for index in reversed(range(table.rowCount())):
                 item = cast(SortableItem, table.item(index, 0))
                 if item.family == family and item.child:
                     table.removeRow(index)
-            head.setText(CABLE_GROUP_CLOSED + group[0])
+            pair.setText(CABLE_GROUP_CLOSED + group[CABLE_PAIR_COLUMN])
         else:
             for child, row_data in enumerate(cable_group_rows(group), start=1):
                 table.insertRow(row + child)
                 for column, text in enumerate(row_data):
-                    # Indent under the group mark; the row sorts with its group (sort_text).
+                    # Indented first cell; the row sorts with its group (sort_text).
                     shown = "   " + text if column == 0 else text
                     item = SortableItem(
                         shown, family=family, child=child, sort_text=group[column]
                     )
                     table.setItem(row + child, column, item)
-            head.setText(CABLE_GROUP_OPEN + group[0])
+            pair.setText(CABLE_GROUP_OPEN + group[CABLE_PAIR_COLUMN])
         table.setSortingEnabled(True)
 
     def populate_table(self, table, data):
