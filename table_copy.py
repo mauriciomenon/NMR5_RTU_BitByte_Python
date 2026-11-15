@@ -1,6 +1,7 @@
 """Copy value / copy row and the text filter shared by every table of the app."""
 
 import re
+import unicodedata
 from functools import partial
 
 from PyQt6.QtCore import Qt
@@ -22,9 +23,14 @@ def rows_to_text(rows, headers=None):
     return "\n".join("\t".join(clean_cell(cell) for cell in line) for line in lines)
 
 
+def fold(text):
+    """Search form of a text: lower case, no accents ("Forca" finds "Força" and the other way round)."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).lower()
+
+
 def row_matches(cells, needle):
-    """True when the (already lower case) needle is empty or is inside any cell, ignoring case."""
-    return not needle or any(needle in cell.lower() for cell in cells)
+    """True when the (already folded) needle is empty or is inside any cell, ignoring case and accents."""
+    return not needle or any(needle in fold(cell) for cell in cells)
 
 
 def _row_cells(table, row):
@@ -96,6 +102,12 @@ def fill_menu(menu, get_table, show_shortcuts=True):
         # Shown as a hint only: the working shortcut is the QShortcut of the table (see install).
         if keys and show_shortcuts:
             entry.setShortcut(QKeySequence(keys))
+    menu.addSeparator()
+    # Ctrl+A is the table's own key; the hint is only shown where it works (context menu).
+    select_all = menu.addAction("Selecionar tudo")
+    select_all.triggered.connect(lambda _checked=False: get_table().selectAll())
+    if show_shortcuts:
+        select_all.setShortcut(QKeySequence("Ctrl+A"))
 
 
 def context_menu(table, pos):
@@ -115,9 +127,10 @@ def _show_context_menu(table, pos):
 
 
 def install(table):
-    """Right-click copy menu and copy shortcuts on a QTableWidget."""
+    """Right-click copy menu, copy shortcuts and double-click copy on a QTableWidget."""
     table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
     table.customContextMenuRequested.connect(partial(_show_context_menu, table))
+    table.itemDoubleClicked.connect(lambda _item: copy_value(table))
     for _label, keys, action in COPY_ACTIONS:
         if keys:
             shortcut = QShortcut(QKeySequence(keys), table)
@@ -128,7 +141,7 @@ def install(table):
 
 def filter_rows(table, text, extra_cells=None):
     """Show only the rows with the text in any column; extra_cells(row) adds text that is not on screen."""
-    needle = text.strip().lower()
+    needle = fold(text.strip())
     for row in range(table.rowCount()):
         cells = _row_cells(table, row)
         if extra_cells is not None:

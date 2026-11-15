@@ -6,9 +6,15 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
-from PyQt6.QtCore import QEvent, Qt
-from PyQt6.QtGui import QKeyEvent, QShortcut
-from PyQt6.QtWidgets import QAbstractItemView, QApplication, QDialog, QMessageBox
+from PyQt6.QtCore import QEvent, QPointF, QSettings, Qt
+from PyQt6.QtGui import QFontMetrics, QKeyEvent, QMouseEvent, QShortcut
+from PyQt6.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QDialog,
+    QMessageBox,
+    QStyle,
+)
 
 import SCADA_NMR5_tool
 import table_copy
@@ -27,7 +33,9 @@ RESULT_LABELS = (
 
 
 @pytest.fixture(scope="module")
-def qapp():
+def qapp(tmp_path_factory):
+    # The saved theme goes to a test folder, never to the user's settings.
+    QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(tmp_path_factory.mktemp("settings")))
     return QApplication.instance() or QApplication([])
 
 
@@ -57,11 +65,71 @@ def test_title_and_about_name_the_app_language_and_version(window):
     version = SCADA_NMR5_tool.APP_VERSION
     assert window.windowTitle() == f"NMR5 RTU BitByte (Python) {version}"
     lines = window.about_text().splitlines()
-    assert lines[:2] == ["NMR5 RTU BitByte (Python)", f"Versao {version}"]
-    assert "BitByte/PTNO" in lines[2]
+    # Source run: no build file next to the module.
+    assert lines[:3] == [
+        "NMR5 RTU BitByte (Python)",
+        f"Versao {version} - build dev",
+        "Conversao BitByte/PTNO, calculadora analogica, UTRs e cabos do SCADA NMR5.",
+    ]
     assert lines[3].startswith(f"Python {sys.version.split()[0]}, PyQt6 ")
-    assert "Autor: Mauricio Menon" in lines
-    assert "Codigo: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python" in lines
+    assert lines[4:] == [
+        "Autor: Mauricio Menon",
+        "Codigo: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python",
+    ]
+
+
+def test_build_label_reads_the_file_written_by_the_build(tmp_path):
+    info = tmp_path / "build_info.json"
+    info.write_text('{"build": 57, "date": "2026-11-15"}', encoding="utf-8")
+    assert SCADA_NMR5_tool.build_label(info) == "build 57 (2026-11-15)"
+    for bad in ('{"build": "x", "date": "2026-11-15"}', '{"build": 3, "date": "15/11/2026"}', "{", "[]"):
+        info.write_text(bad, encoding="utf-8")
+        assert SCADA_NMR5_tool.build_label(info) == "build dev"
+    assert SCADA_NMR5_tool.build_label(tmp_path / "missing.json") == "build dev"
+
+
+def menus_of(window):
+    return {action.text(): action.menu() for action in window.menuBar().actions()}
+
+
+def test_menus_theme_in_settings_and_about_in_help(window):
+    menus = menus_of(window)
+    assert list(menus) == ["NMR5 RTU", "Editar", "Tabelas", "Configuracoes", "Ajuda"]
+    assert [action.text() for action in menus["NMR5 RTU"].actions()] == ["Limpar filtros/calculos"]
+    assert [action.text() for action in menus["Ajuda"].actions()] == ["Sobre"]
+    theme_menu = {action.text(): action.menu() for action in menus["Configuracoes"].actions()}["Tema"]
+    themes = theme_menu.actions()
+    assert [action.text() for action in themes] == ["Gruvbox", "Escuro", "Claro", "Cinza", "Azul", "Dracula"]
+    assert [action.isChecked() for action in themes] == [True, False, False, False, False, False]
+
+
+def test_chosen_theme_comes_back_on_the_next_run(qapp, warnings):
+    first = SCADA_NMR5_tool.App()
+    first.theme_actions["dracula"].trigger()
+    assert "#282a36" in first.styleSheet()
+    first.close()
+
+    second = SCADA_NMR5_tool.App()
+    assert second.current_theme == "dracula"
+    assert second.theme_actions["dracula"].isChecked()
+    # An unknown saved value falls back to the default theme.
+    second.settings.setValue("theme", "no-such-theme")
+    second.close()
+    third = SCADA_NMR5_tool.App()
+    assert third.current_theme == "gruvbox"
+    third.close()
+
+
+def test_results_are_selectable_and_enter_in_valor_calculates(window, warnings):
+    selectable = Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard
+    labels = [getattr(window.analog_panel, name) for name in RESULT_LABELS]
+    labels.append(window.sostat_panel.entry_ptno_bitbyte_resultbox)
+    assert all(label.textInteractionFlags() == selectable for label in labels)
+
+    panel = window.analog_panel
+    panel.analog_measured.setText("7,5")
+    panel.analog_measured.returnPressed.emit()
+    assert panel.analog_measured_result.text() == "7.5"
 
 
 def test_calcular_with_valid_and_invalid_values(window, warnings):
@@ -241,6 +309,89 @@ def test_channel_table_opens_only_from_the_menu(window):
     dialog.close()
 
 
+def assert_no_cut_column(table):
+    """Every visible cell text fits its column, measured with the font the table really paints with."""
+    # The 13px of style.qss, not the default font: the old bug measured before the stylesheet was applied.
+    assert table.font().pixelSize() == 13
+    metrics = QFontMetrics(table.font())
+    # The item delegate keeps this margin on each side of the text; less room and Qt elides ("172.31...").
+    margin = table.style().pixelMetric(QStyle.PixelMetric.PM_FocusFrameHMargin, None, table) + 1
+    header = table.horizontalHeader()
+    for column in range(table.columnCount()):
+        texts = [table.item(row, column).text() for row in range(table.rowCount()) if not table.isRowHidden(row)]
+        widest = max(metrics.horizontalAdvance(text) for text in texts)
+        assert table.columnWidth(column) >= widest + 2 * margin, (column, texts[0])
+        assert table.columnWidth(column) >= header.sectionSizeHint(column), column
+
+
+def test_channel_window_shows_every_column_whole(window, qapp):
+    window.show_channel_table()
+    qapp.processEvents()
+    table = window.channel_table
+    assert_no_cut_column(table)
+    ip = table.horizontalHeaderItem(8).text()
+    assert ip == "IP"
+    # The window is wide enough for all columns: the IP and Porta columns end inside the viewport.
+    header = table.horizontalHeader()
+    assert header.sectionViewportPosition(9) + header.sectionSize(9) <= table.viewport().width()
+    window.channel_dialog.close()
+
+
+def test_main_tables_fit_their_content_even_with_open_groups(window, qapp):
+    window.show()
+    qapp.processEvents()
+    assert_no_cut_column(window.table)
+    cables = window.second_table
+    for wires in ("51-59", "01-09"):
+        cables.cellClicked.emit(cables.findItems(wires, Qt.MatchFlag.MatchExactly)[0].row(), 0)
+    qapp.processEvents()
+    assert_no_cut_column(cables)
+    # Every theme keeps the same font size, so the widths stay right after a theme change.
+    window.theme_actions["light"].trigger()
+    qapp.processEvents()
+    assert_no_cut_column(window.table)
+    window.theme_actions["gruvbox"].trigger()
+
+
+def test_channel_window_has_an_edit_menu_with_select_all(window, qapp):
+    window.show_channel_table()
+    bar = window.channel_dialog.layout().menuBar()
+    menus = {action.text(): action.menu() for action in bar.actions()}
+    entries = {action.text(): action for action in menus["Editar"].actions()}
+    assert list(entries) == ["Copiar valor", "Copiar linha", "Copiar linha com cabecalho", "", "Selecionar tudo"]
+    table = window.channel_table
+    entries["Selecionar tudo"].trigger()
+    assert len(table.selectedItems()) == 66 * 10
+    clipboard = qapp.clipboard()
+    before = clipboard.text()
+    table.clearSelection()
+    row = table.findItems("UTR506", Qt.MatchFlag.MatchExactly)[0].row()
+    table.setCurrentCell(row, 8)
+    entries["Copiar valor"].trigger()
+    assert clipboard.text() == "172.31.93.14"
+    clipboard.setText(before)
+    window.channel_dialog.close()
+
+
+def test_cable_group_rows_show_a_hand_pointer_and_a_help_line(window):
+    table = window.second_table
+    assert window.cable_note.text() == SCADA_NMR5_tool.CABLE_GROUP_HELP
+
+    def move_to(row):
+        pos = QPointF(table.visualItemRect(table.item(row, 1)).center())
+        table.mouseMoveEvent(
+            QMouseEvent(
+                QEvent.Type.MouseMove, pos, pos, Qt.MouseButton.NoButton, Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+        )
+        return table.viewport().cursor().shape()
+
+    group = table.findItems("91-99", Qt.MatchFlag.MatchExactly)[0].row()
+    assert move_to(group) == Qt.CursorShape.PointingHandCursor
+    assert move_to(0) == Qt.CursorShape.ArrowCursor
+
+
 def press_key(widget, key):
     widget.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, key, Qt.KeyboardModifier.NoModifier))
 
@@ -341,6 +492,8 @@ def test_every_table_has_the_copy_menu_and_shortcuts(window):
             "Copiar valor",
             "Copiar linha",
             "Copiar linha com cabecalho",
+            "",
+            "Selecionar tudo",
         ]
     window.channel_dialog.close()
 
@@ -348,10 +501,9 @@ def test_every_table_has_the_copy_menu_and_shortcuts(window):
 def test_edit_menu_copies_from_the_last_table_used(window, qapp):
     clipboard = qapp.clipboard()
     before = clipboard.text()
-    menus = {action.text(): action.menu() for action in window.menuBar().actions()}
-    assert list(menus) == ["NMR5 RTU", "Editar", "Tabelas"]
+    menus = menus_of(window)
     entries = {action.text(): action for action in menus["Editar"].actions()}
-    assert list(entries) == ["Copiar valor", "Copiar linha", "Copiar linha com cabecalho"]
+    assert list(entries) == ["Copiar valor", "Copiar linha", "Copiar linha com cabecalho", "", "Selecionar tudo"]
     # A window-wide Ctrl+C would stop the text fields from copying.
     assert all(action.shortcut().isEmpty() for action in entries.values())
 
@@ -394,9 +546,15 @@ def test_search_field_filters_both_tables_on_every_column(window):
     assert shown(window.table) == []
     assert len(shown(window.second_table)) == 2
 
+    # Accents do not matter: "Força" finds "Casa de Forca".
+    window.search_input.setText("Força")
+    assert shown(window.table) and all("Casa de Forca" in row for row in shown(window.table))
+    assert not window.filter_label.isHidden()
+
     window.reset_all()
     assert len(shown(window.table)) == 66
     assert len(shown(window.second_table)) == 42
+    assert window.filter_label.isHidden()
 
 
 def test_search_finds_a_closed_cable_group_by_its_conductors(window):

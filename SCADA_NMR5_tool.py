@@ -1,11 +1,19 @@
 #!/usr/bin/env -S uv run python
 
+import json
 import sys
+from datetime import date
 from functools import partial
 from pathlib import Path
-from typing import cast
+from typing import TypeIs, cast
 
-from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR, Qt
+from PyQt6.QtCore import (
+    PYQT_VERSION_STR,
+    QT_VERSION_STR,
+    QCoreApplication,
+    QSettings,
+    Qt,
+)
 from PyQt6.QtGui import QAction, QActionGroup
 from PyQt6.QtWidgets import (
     QAbstractItemView,
@@ -41,6 +49,8 @@ from bitbyte_data import (
     RTU_DATA,
     RTU_TABLE_NOTE,
     cable_group_rows,
+    check_cable_rows,
+    load_rows,
 )
 from bitbyte_logic import bitbyte_from_ptno_result, ptno_from_bitbyte_result
 
@@ -54,24 +64,55 @@ COMPACT_SUBTITLE_BUTTON_HEIGHT = 26
 APP_NAME = "NMR5 RTU"
 APP_TITLE = "NMR5 RTU BitByte (Python)"
 APP_SLUG = "nmr5-rtu-bitbyte-python"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 # First cell of a cable group row (Laranja/Violeta): closed and open marks.
 CABLE_GROUP_CLOSED = "\u25b8 "
 CABLE_GROUP_OPEN = "\u25be "
 # The expand arrow is shown on the number: the Par cell of the group row (e.g. "37-40").
 CABLE_PAIR_COLUMN = 2
 CABLE_GROUP_TOOLTIP = "Clique (ou Enter/Espaco) para abrir ou fechar os 9 condutores do grupo"
+# Help line below the cable table (same text as the Java version).
+CABLE_GROUP_HELP = "Grupos Laranja e Violeta: clique na linha (ou Enter/Espaco) abre e fecha os 9 condutores."
 APP_AUTHOR = "Mauricio Menon"
 APP_URL = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"
-APP_FUNCTION = "Conversao BitByte/PTNO, calculo analogico (Raw Counts BIAS/SCALE) e localizacao de UTRs e cabos do SCADA NMR5 (Itaipu)."
-AVAILABLE_THEMES = ("gruvbox", "dark", "light", "gray", "blue")
+APP_FUNCTION = "Conversao BitByte/PTNO, calculadora analogica, UTRs e cabos do SCADA NMR5."
+# Written next to this file by the official build (scripts/python); absent in a source run ("build dev").
+BUILD_INFO_PATH = Path(__file__).with_name("build_info.json")
+SETTINGS_ORG = "NMR5"
+# Menu order and names: the same six themes, with the same names, in the Java and C++ versions.
+THEME_NAMES = {
+    "gruvbox": "Gruvbox",
+    "dark": "Escuro",
+    "light": "Claro",
+    "gray": "Cinza",
+    "blue": "Azul",
+    "dracula": "Dracula",
+}
+AVAILABLE_THEMES = tuple(THEME_NAMES)
 THEME_ACCENTS = {
     "gruvbox": ("#fe8019", "#fabd2f"),
     "dark": ("#7aa2f7", "#9cc1ff"),
     "light": ("#2563eb", "#3b82f6"),
     "gray": ("#4b6f8f", "#5f86aa"),
     "blue": ("#1d64b7", "#2f7ed3"),
+    "dracula": ("#bd93f9", "#ff79c6"),
 }
+
+
+def build_label(path=BUILD_INFO_PATH):
+    """'build N (AAAA-MM-DD)' from the file the official build writes, else 'build dev'."""
+    try:
+        info = json.loads(path.read_text(encoding="utf-8"))
+        return f"build {int(info['build'])} ({date.fromisoformat(info['date']).isoformat()})"
+    except (OSError, ValueError, KeyError, TypeError):
+        return "build dev"
+
+
+def make_selectable(label):
+    """Result text that can be selected with the mouse or keyboard and copied (Ctrl+C or right click)."""
+    label.setTextInteractionFlags(
+        Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard
+    )
 
 
 THEME_STYLE_OVERRIDES = {
@@ -134,6 +175,23 @@ QPushButton:hover { background: #504945; }
 QTableWidget { background: #1d2021; alternate-background-color: #282828; gridline-color: #504945; selection-background-color: #665c54; selection-color: #fabd2f; }
 QHeaderView::section { background: #3c3836; color: #fbf1c7; border-color: #665c54; }
 """,
+    # Colors of the C++ Dracula theme (qml/Theme.qml).
+    "dracula": """
+QMainWindow, QWidget { background: #282a36; color: #f8f8f2; }
+QGroupBox { border-color: #44475a; background: #343746; }
+QGroupBox#sostatPanel { background: #282a36; }
+QLabel { color: #f8f8f2; }
+QLabel#analogInlineLabel, QLabel#analogResultLabel { background: #21222c; color: #f8f8f2; }
+QLabel#analogPrimaryValue, QLabel#analogPrimaryIntValue, QLabel#analogOutputValue { background: #191a21; border-color: #6272a4; color: #f8f8f2; }
+QLabel#ptnoResult { background: #21222c; border-color: #44475a; color: #f8f8f2; }
+QGroupBox#calcSection { background: #343746; border-color: #44475a; }
+QLineEdit { background: #191a21; color: #f8f8f2; border-color: #6272a4; }
+QLineEdit#analogInputNarrow, QLineEdit#analogInputWide, QComboBox#analogInputMode { border-color: #bfbfbf; }
+QPushButton { background: #44475a; border-color: #6272a4; }
+QPushButton:hover { background: #6272a4; }
+QTableWidget { background: #191a21; alternate-background-color: #21222c; gridline-color: #44475a; selection-background-color: #44475a; selection-color: #f1fa8c; }
+QHeaderView::section { background: #343746; color: #f8f8f2; border-color: #6272a4; }
+""",
 }
 
 
@@ -176,6 +234,19 @@ class AnalogPanel(QGroupBox):
         self.analog_primary_int.setObjectName("analogPrimaryIntValue")
         self.analog_status = QLabel("--")
         self.analog_status.setObjectName("analogStatusOk")
+        for label in (
+            self.analog_current,
+            self.analog_measured_result,
+            self.analog_bias,
+            self.analog_scale,
+            self.analog_raw_int,
+            self.analog_raw_hex,
+            self.analog_primary_hex,
+            self.analog_primary_int,
+            self.analog_status,
+        ):
+            make_selectable(label)
+        self.analog_measured.returnPressed.connect(lambda: self.calculate_analog())
 
         self.preset_4_20 = QPushButton("4-20 mA")
         self.preset_4_20.setObjectName("analogPresetButton")
@@ -431,6 +502,7 @@ class SostatPanel(QGroupBox):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
         self.entry_ptno_bitbyte_resultbox.setObjectName("ptnoResult")
+        make_selectable(self.entry_ptno_bitbyte_resultbox)
         self.entry_ptno_bitbyte_resultbox.setFixedHeight(SUBTITLE_ROW_HEIGHT)
         bitbyte_layout.addWidget(self.entry_ptno_bitbyte_resultbox)
         bitbyte_layout.addSpacing(5)
@@ -501,9 +573,25 @@ class App(QMainWindow):
             "qt": QT_VERSION_STR,
         }
 
+        # A valid data/<name>.csv next to the app (or in the current folder) replaces a built-in table, like C++.
+        app_dir = Path(QCoreApplication.applicationDirPath())
+        data_dirs = [
+            app_dir / "data",
+            app_dir.parent / "data",
+            app_dir.parent / "share" / "nmr5-rtu" / "data",
+            Path.cwd() / "data",
+        ]
+        self.rtu_rows = load_rows("rtu_rows.csv", data_dirs, RTU_DATA)
+        self.cable_rows = load_rows("cable_rows.csv", data_dirs, CABLE_COLOR_DATA, check_cable_rows)
+        self.channel_rows = load_rows("rtu_channel_rows.csv", data_dirs, RTU_CHANNEL_DATA)
+
         style_path = Path(__file__).with_name("style.qss")
         self.base_style = style_path.read_text(encoding="utf-8")
-        self.current_theme = "gruvbox"
+        # Chosen theme, kept for the next run (ini file in the user's settings folder).
+        self.settings = QSettings(
+            QSettings.Format.IniFormat, QSettings.Scope.UserScope, SETTINGS_ORG, APP_SLUG
+        )
+        self.current_theme = str(self.settings.value("theme", "gruvbox"))
         self.theme_actions = {}
         # Built on first use: the channel table is never part of the main layout.
         self.channel_dialog = None
@@ -548,11 +636,16 @@ class App(QMainWindow):
         self.search_input.setObjectName("searchInput")
         self.search_input.setAccessibleName("Pesquisar")
         self.search_input.setFixedHeight(34)
+        self.search_input.setClearButtonEnabled(True)
         # Typing filters the rows of both tables; "Ir" also selects the matching cells.
         self.search_input.textChanged.connect(self.apply_filter)
         search_layout = QHBoxLayout()
         search_layout.setSpacing(8)
         search_layout.addWidget(self.search_input)
+        self.filter_label = QLabel("Filtro ativo")
+        self.filter_label.setObjectName("filterActive")
+        self.filter_label.setVisible(False)
+        search_layout.addWidget(self.filter_label)
         search_button = self.createButton(
             "Ir", self.procurar_geral, search_layout, compact=True
         )
@@ -572,23 +665,7 @@ class App(QMainWindow):
     def _setup_menus(self):
         menu_bar = cast(QMenuBar, self.menuBar())
         app_menu = cast(QMenu, menu_bar.addMenu("NMR5 RTU"))
-
-        theme_group = QActionGroup(self)
-        theme_group.setExclusive(True)
-
-        for name in AVAILABLE_THEMES:
-            action = QAction(name.capitalize(), self)
-            action.setCheckable(True)
-            action.setChecked(name == self.current_theme)
-            action.triggered.connect(partial(self.apply_theme, name))
-            theme_group.addAction(action)
-            app_menu.addAction(action)
-            self.theme_actions[name] = action
-
-        app_menu.addSeparator()
         app_menu.addAction("Limpar filtros/calculos", self.reset_all)
-        app_menu.addSeparator()
-        app_menu.addAction("Sobre", self.show_about)
 
         # Same actions as the right-click menu of the tables, for keyboard and screen-reader users.
         # No shortcut here: a window shortcut would take Ctrl+C away from the text fields.
@@ -597,6 +674,22 @@ class App(QMainWindow):
 
         tables_menu = cast(QMenu, menu_bar.addMenu("Tabelas"))
         tables_menu.addAction("Canais e protocolos", self.show_channel_table)
+
+        settings_menu = cast(QMenu, menu_bar.addMenu("Configuracoes"))
+        theme_menu = cast(QMenu, settings_menu.addMenu("Tema"))
+        theme_group = QActionGroup(self)
+        theme_group.setExclusive(True)
+        for name, label in THEME_NAMES.items():
+            action = QAction(label, self)
+            action.setCheckable(True)
+            action.setChecked(name == self.current_theme)
+            action.triggered.connect(partial(self.apply_theme, name))
+            theme_group.addAction(action)
+            theme_menu.addAction(action)
+            self.theme_actions[name] = action
+
+        help_menu = cast(QMenu, menu_bar.addMenu("Ajuda"))
+        help_menu.addAction("Sobre", self.show_about)
 
     def copy_table(self):
         """Table the Editar menu copies from: the one with the focus, else the last one with a selection change."""
@@ -619,10 +712,13 @@ class App(QMainWindow):
             table.setColumnCount(len(RTU_CHANNEL_HEADERS))
             table.setHorizontalHeaderLabels(RTU_CHANNEL_HEADERS)
             self.configure_table(table)
-            self.populate_table(table, RTU_CHANNEL_DATA)
+            self.populate_table(table, self.channel_rows)
             table.setSortingEnabled(True)
-            table.resizeColumnsToContents()
             search.textChanged.connect(partial(table_copy.filter_rows, table))
+            # Editar menu of this window: copy and select all act on its table.
+            menu_bar = QMenuBar(dialog)
+            table_copy.fill_menu(cast(QMenu, menu_bar.addMenu("Editar")), lambda: table, show_shortcuts=False)
+            dialog_layout.setMenuBar(menu_bar)
             dialog_layout.addWidget(table)
             note = QLabel(RTU_CHANNEL_NOTE)
             note.setObjectName("rtuTableNote")
@@ -633,6 +729,9 @@ class App(QMainWindow):
             self.channel_search = search
             self.channel_note = note
             self.channel_dialog = dialog
+            # Measured only now: show() polishes the window, so the widths use the font of style.qss.
+            dialog.show()
+            fit_window_to_table(dialog, table)
         self.channel_dialog.show()
         self.channel_dialog.raise_()
         self.channel_dialog.activateWindow()
@@ -642,6 +741,7 @@ class App(QMainWindow):
         if theme_name not in THEME_STYLE_OVERRIDES:
             theme_name = "gruvbox"
         self.current_theme = theme_name
+        self.settings.setValue("theme", theme_name)
         self.setStyleSheet(self.base_style + THEME_STYLE_OVERRIDES[theme_name])
         theme_button = getattr(self, "theme_button", None)
         if theme_button is not None:
@@ -674,12 +774,11 @@ QPushButton#themeCycleButton:hover {{
         versions = self.about_versions
         lines = [
             APP_TITLE,
-            f"Versao {APP_VERSION}",
+            f"Versao {APP_VERSION} - {build_label()}",
             APP_FUNCTION,
             f"Python {versions['python']}, PyQt6 {versions['pyqt6']} (Qt {versions['qt']})",
             f"Autor: {APP_AUTHOR}",
             f"Codigo: {APP_URL}",
-            "Build: PyInstaller, Nuitka",
         ]
         return "\n".join(lines)
 
@@ -730,18 +829,6 @@ QPushButton#themeCycleButton:hover {{
         self.table.itemSelectionChanged.connect(partial(setattr, self, "last_table", self.table))
         self.add_table_data()
         self.table.setSortingEnabled(True)
-        header = self.table.horizontalHeader()
-        if header is not None:
-            header.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
-            header.setStretchLastSection(False)
-            self.table.setColumnWidth(0, 62)
-            self.table.setColumnWidth(1, 72)
-            self.table.setColumnWidth(2, 42)
-            self.table.setColumnWidth(3, 42)
-            self.table.setColumnWidth(4, 150)
-            self.table.setColumnWidth(5, 64)
-            self.table.setColumnWidth(6, 70)
-            self.table.setColumnWidth(7, 60)
         layout.addWidget(panel, 3)
 
     def setupSecondTable(self, layout):
@@ -767,21 +854,14 @@ QPushButton#themeCycleButton:hover {{
             ]
         )
         panel_layout.addWidget(self.second_table)
+        self.cable_note = QLabel(CABLE_GROUP_HELP)
+        self.cable_note.setObjectName("rtuTableNote")
+        self.cable_note.setWordWrap(True)
+        panel_layout.addWidget(self.cable_note)
         self.configure_table(self.second_table)
         self.second_table.itemSelectionChanged.connect(partial(setattr, self, "last_table", self.second_table))
         self.populate_second_table()
         self.second_table.setSortingEnabled(True)
-        header = self.second_table.horizontalHeader()
-        if header is not None:
-            header.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
-            header.setStretchLastSection(False)
-            self.second_table.setColumnWidth(0, 68)
-            self.second_table.setColumnWidth(1, 60)
-            # Room for the arrow and the pair range ("25b8 37-40").
-            self.second_table.setColumnWidth(2, 62)
-            self.second_table.setColumnWidth(3, 42)
-            self.second_table.setColumnWidth(4, 48)
-            self.second_table.setColumnWidth(5, 70)
         layout.addWidget(panel, 2)
 
     def createButton(self, text, function, layout, compact=False):
@@ -800,6 +880,9 @@ QPushButton#themeCycleButton:hover {{
         table.setWordWrap(False)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table_copy.install(table)
+        # Every column as wide as its widest cell or header, measured again whenever the text, the font
+        # (style.qss is applied when the window is shown) or the visible rows change: nothing is cut.
+        cast(QHeaderView, table.horizontalHeader()).setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         vertical_header = table.verticalHeader()
         if vertical_header is not None:
             vertical_header.setDefaultSectionSize(26)
@@ -818,18 +901,19 @@ QPushButton#themeCycleButton:hover {{
     def cable_group_cells(self, row):
         """Text of the 9 conductors of a closed or open group row: the filter finds a group by any of them."""
         head = self.second_table.item(row, 0)
-        if not isinstance(head, SortableItem) or head.family == 0 or head.child:
+        if not is_group_head(head):
             return []
-        group = CABLE_COLOR_DATA[head.family - 1]
+        group = self.cable_rows[head.family - 1]
         return [text for row_data in cable_group_rows(group) for text in row_data]
 
     def apply_filter(self):
         text = self.search_input.text()
+        self.filter_label.setVisible(bool(text.strip()))
         table_copy.filter_rows(self.table, text)
         table_copy.filter_rows(self.second_table, text, self.cable_group_cells)
 
     def procurar_geral(self):
-        search_text = self.search_input.text().strip().lower()
+        search_text = table_copy.fold(self.search_input.text().strip())
         self.table.clearSelection()
         self.second_table.clearSelection()
         self.select_matching_items(self.table, search_text)
@@ -842,7 +926,7 @@ QPushButton#themeCycleButton:hover {{
         for row in range(table.rowCount()):
             for col in range(table.columnCount()):
                 item = table.item(row, col)
-                if item and search_text in item.text().strip().lower():
+                if item and search_text in table_copy.fold(item.text()):
                     item.setSelected(True)
                     if first_match is None:
                         first_match = item
@@ -850,12 +934,12 @@ QPushButton#themeCycleButton:hover {{
             table.scrollToItem(first_match)
 
     def add_table_data(self):
-        self.populate_table(self.table, RTU_DATA)
+        self.populate_table(self.table, self.rtu_rows)
 
     def populate_second_table(self):
-        self.populate_table(self.second_table, CABLE_COLOR_DATA)
+        self.populate_table(self.second_table, self.cable_rows)
         # Laranja/Violeta rows are groups: one row that opens its 9 conductor rows on click.
-        for row, row_data in enumerate(CABLE_COLOR_DATA):
+        for row, row_data in enumerate(self.cable_rows):
             if row_data[5] not in CABLE_GROUP_RINGS:
                 continue
             for column, text in enumerate(row_data):
@@ -869,10 +953,10 @@ QPushButton#themeCycleButton:hover {{
     def toggle_cable_group(self, row, _column=0):
         table = self.second_table
         head = table.item(row, 0)
-        if not isinstance(head, SortableItem) or head.family == 0 or head.child:
+        if not is_group_head(head):
             return
         family = head.family
-        group = CABLE_COLOR_DATA[family - 1]
+        group = self.cable_rows[family - 1]
         # A sorted table moves a row as soon as one cell is set; no sorting while the rows change.
         table.setSortingEnabled(False)
         pair = cast(SortableItem, table.item(row, CABLE_PAIR_COLUMN))
@@ -943,8 +1027,46 @@ class SortableItem(QTableWidgetItem):
         return self.child < other.child
 
 
+def is_group_head(item: object) -> TypeIs["SortableItem"]:
+    """True for a cell of a Laranja/Violeta group row (not of its conductor rows)."""
+    return isinstance(item, SortableItem) and item.family != 0 and not item.child
+
+
+def fit_window_to_table(window, table):
+    """Measure the columns now (after show) and widen the window until every column is in view."""
+    table.resizeColumnsToContents()
+    header = cast(QHeaderView, table.horizontalHeader())
+    scroll_bar = table.verticalScrollBar()
+    table_width = (
+        header.length()
+        + cast(QHeaderView, table.verticalHeader()).width()
+        + 2 * table.frameWidth()
+        + (scroll_bar.sizeHint().width() if scroll_bar is not None else 0)
+    )
+    # Margins and spacing of the window around the table stay as they are.
+    needed = table_width + window.width() - table.width()
+    if window.width() < needed:
+        window.resize(needed, window.height())
+
+
 class CableTable(QTableWidget):
-    """Enter and Space on the current row act like a click (open or close a cable group)."""
+    """Enter and Space on the current row act like a click (open or close a cable group).
+
+    The mouse pointer is a hand over a group row: a click there opens or closes it.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.setMouseTracking(True)
+
+    def mouseMoveEvent(self, e):
+        viewport = self.viewport()
+        if e is not None and viewport is not None:
+            if is_group_head(self.itemAt(e.position().toPoint())):
+                viewport.setCursor(Qt.CursorShape.PointingHandCursor)
+            else:
+                viewport.unsetCursor()
+        super().mouseMoveEvent(e)
 
     def keyPressEvent(self, e):
         keys = (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space)

@@ -49,6 +49,14 @@ def test_row_matches_any_cell_ignoring_case():
     assert not table_copy.row_matches(ROWS[0], "gis")
 
 
+def test_search_ignores_accents_both_ways():
+    assert table_copy.fold("Força Ação") == "forca acao"
+    # Typed with accent, data without; and data with accent, typed without.
+    assert table_copy.row_matches(ROWS[0], table_copy.fold("FORÇA"))
+    assert table_copy.row_matches(["Usina Itaipú"], table_copy.fold("itaipu"))
+    assert not table_copy.row_matches(ROWS[0], table_copy.fold("forte"))
+
+
 @pytest.fixture(scope="module")
 def qapp():
     return QApplication.instance() or QApplication([])
@@ -134,8 +142,16 @@ def test_install_adds_context_menu_and_shortcuts(table, qapp):
     pos = table.visualItemRect(table.item(1, 2)).center()
     menu = table_copy.context_menu(table, pos)
     actions = {action.text(): action for action in menu.actions()}
-    assert list(actions) == ["Copiar valor", "Copiar linha", "Copiar linha com cabecalho"]
+    assert list(actions) == ["Copiar valor", "Copiar linha", "Copiar linha com cabecalho", "", "Selecionar tudo"]
     actions["Copiar valor"].trigger()
     assert qapp.clipboard().text() == "127,6"
     actions["Copiar linha com cabecalho"].trigger()
     assert qapp.clipboard().text() == "UTR\tLocal\tCota [m]\nUTR202\tGIS 500 kV\t127,6"
+    actions["Selecionar tudo"].trigger()
+    assert len(table.selectedItems()) == 9
+
+    # Double click on a cell copies its value.
+    table.clearSelection()
+    table.setCurrentCell(2, 0)
+    table.itemDoubleClicked.emit(table.item(2, 0))
+    assert qapp.clipboard().text() == "SEMD1"

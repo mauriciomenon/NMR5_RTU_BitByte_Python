@@ -142,14 +142,16 @@ Windows e o `dpkg-deb` rejeita as permissoes 777 do disco do Windows.
 O atalho Windows baixa o NSIS fixado no manifesto (`NSIS_URL`, SHA-256
 conferido) para `.tools\nsis-<versao>\`, confere o `makensis /VERSION` e exige o
 `-installer.exe` (`NMR5_REQUIRE_INSTALLER=1`): sem NSIS o atalho falha em vez de
-publicar sem instalador. Os scripts antigos `build_python_w11.ps1` usam o
+publicar sem instalador. Os scripts variantes `scripts\python\build_python_w11.ps1` usam o
 `makensis` do PATH ou de `C:\Program Files (x86)\NSIS` e, sem ele, so avisam. O
 `.dmg` do macOS so e obrigatorio com `NMR5_REQUIRE_DMG=1`.
 
-Os scripts antigos `build_python_*` e `build_run_python_*` continuam validos:
-fazem somente o build (sem bootstrap, sem limpeza e sem testes) e sao chamados
-pelos atalhos. Executados direto, usam o `uv` e o Python que estiverem no
-ambiente; produtos de release devem sair dos atalhos.
+Na raiz ficam so os atalhos `build_<os>_<arch>.*` e `clean.*`. Os scripts
+variantes `build_python_*` e `build_run_python_*` (inclusive Nuitka) ficam em
+`scripts/python/` e rodam de la: fazem somente o build (sem bootstrap, sem
+limpeza e sem testes) e sao chamados pelos atalhos. Executados direto, usam o
+`uv` e o Python que estiverem no ambiente; produtos de release devem sair dos
+atalhos.
 
 ## Runtimes
 
@@ -180,6 +182,15 @@ sudo apt install libegl1 libgl1 libxcb1 libwayland-client0 libwayland-cursor0 li
 
 Os dados ficam em `bitbyte_data.py`. Ao alterar uma tabela, cite a fonte aqui e atualize o teste correspondente.
 
+CSV externo (mesmos nomes, pastas e cabecalhos da versao C++): um arquivo `data/rtu_rows.csv`,
+`data/cable_rows.csv` ou `data/rtu_channel_rows.csv` valido substitui a tabela embutida. O app procura, nesta
+ordem, em `<pasta do executavel>/data/`, `<pasta do executavel>/../data/`,
+`<pasta do executavel>/../share/nmr5-rtu/data/` e `<pasta atual>/data/`; vale o primeiro que existir. Os
+arquivos de `data/` deste repo servem de modelo (`tests/test_rtu_tables.py` confere que sao iguais as tabelas
+embutidas). Cabecalho diferente, linha com numero errado de campos, arquivo sem linhas ou grupo
+Laranja/Violeta com faixa invalida: o app avisa no stderr e usa a tabela embutida. Campos sao aparados e
+linhas em branco ignoradas.
+
 A tabela "Localizacao das UTRs" tem 66 linhas: 64 UTRs mais `SEMD1` e `SEMD3` (Logic e Link da base; os campos de localizacao nao existem na base e aparecem como `-`).
 
 ### Tabela de canais e protocolos
@@ -196,20 +207,34 @@ Depois copie as linhas novas para `RTU_CHANNEL_DATA` em `bitbyte_data.py` (o tes
 
 ### Grupos Laranja e Violeta da tabela de cabos
 
-Cada grupo Laranja/Violeta continua sendo uma linha (pares 17-20, fios 51-59 etc.). Clicar na linha, ou Enter/Espaco com ela em foco, abre logo abaixo os 9 condutores do grupo, como no documento `6006-DC-7199-E`; clicar de novo fecha. As 54 linhas sao geradas em codigo a partir da linha do grupo (`cable_group_rows` em `bitbyte_data.py`).
+Cada grupo Laranja/Violeta continua sendo uma linha (pares 17-20, fios 51-59 etc.). Clicar na linha (o ponteiro vira mao sobre ela), ou Enter/Espaco com ela em foco, abre logo abaixo os 9 condutores do grupo, como no documento `6006-DC-7199-E`; clicar de novo fecha. Uma linha de ajuda abaixo da tabela explica isso. As 54 linhas sao geradas em codigo a partir da linha do grupo (`cable_group_rows` em `bitbyte_data.py`).
 
 ### Copiar e pesquisar nas tabelas
 
 Vale para as tres tabelas (UTRs, cabos e a janela de canais e protocolos):
 
-- Copiar: clique direito na tabela (ou menu `Editar` da janela principal) > `Copiar valor` (Ctrl+C), `Copiar linha` (Ctrl+Shift+C) ou `Copiar linha com cabecalho`. A linha vai com TAB entre os valores (cola no Excel uma coluna por valor); com varias linhas ou celulas selecionadas, copia todas. TAB e quebra de linha dentro de um valor viram espaco. O menu `Editar` copia da tabela em foco ou, sem foco em tabela, da ultima em que a selecao mudou (UTRs ou cabos).
-- Pesquisar: o campo "Buscar nas tabelas" filtra, enquanto se digita, as linhas das tabelas de UTRs e de cabos pelo texto em qualquer coluna, sem diferenciar maiusculas (os dados nao tem acento); `Ir` tambem seleciona as celulas encontradas. Um grupo de cabos fechado aparece quando o texto esta em um dos seus condutores. A janela de canais e protocolos tem o campo `Pesquisar` proprio.
+- Copiar: clique direito na tabela (ou menu `Editar` da janela principal e da janela de canais) > `Copiar valor` (Ctrl+C), `Copiar linha` (Ctrl+Shift+C), `Copiar linha com cabecalho` ou `Selecionar tudo` (Ctrl+A). Duplo clique numa celula copia o valor. A linha vai com TAB entre os valores (cola no Excel uma coluna por valor); com varias linhas ou celulas selecionadas, copia todas. TAB e quebra de linha dentro de um valor viram espaco. O menu `Editar` da janela principal copia da tabela em foco ou, sem foco em tabela, da ultima em que a selecao mudou (UTRs ou cabos).
+- Pesquisar: o campo "Buscar nas tabelas" filtra, enquanto se digita, as linhas das tabelas de UTRs e de cabos pelo texto em qualquer coluna, sem diferenciar maiusculas nem acentos (`Força` acha `Casa de Forca`); `Ir` tambem seleciona as celulas encontradas. Com texto no campo aparece "Filtro ativo"; o `x` do campo (ou `NMR5 RTU > Limpar filtros/calculos`) limpa. Um grupo de cabos fechado aparece quando o texto esta em um dos seus condutores. A janela de canais e protocolos tem o campo `Pesquisar` proprio.
+- Colunas: toda coluna fica com a largura do maior texto (ou do titulo), medida depois que a janela aparece com a fonte do `style.qss`; nada e cortado, inclusive IP e Porta da janela de canais, que abre larga o bastante para todas as colunas.
+
+### Menus, tema e resultados
+
+- `NMR5 RTU`: `Limpar filtros/calculos`. `Editar`: copiar e selecionar. `Tabelas`: `Canais e protocolos`.
+  `Configuracoes > Tema`: Gruvbox (padrao), Escuro, Claro, Cinza, Azul, Dracula (mesmos nomes nas versoes Java
+  e C++); o tema escolhido fica gravado e volta na proxima execucao (arquivo
+  `%APPDATA%\NMR5\nmr5-rtu-bitbyte-python.ini` no Windows, `~/.config/NMR5/nmr5-rtu-bitbyte-python.ini` no
+  Linux). A bolinha no alto da tabela continua trocando o tema. `Ajuda > Sobre`: nome, versao, numero e data do
+  build, funcao, versoes de Python/PyQt6/Qt, autor e codigo.
+- Os resultados do conversor e da calculadora podem ser selecionados com o mouse ou teclado e copiados (Ctrl+C
+  ou clique direito). Enter no campo `Valor` calcula.
+- Conversor: "Entrada invalida" para texto ou numero negativo e "Entrada fora dos intervalos validos" para um
+  numero fora das faixas (mesmas mensagens da versao C++).
 
 A logica fica em `table_copy.py` (texto copiado e filtro), usada por todas as tabelas.
 
 ## Versao
 
-Versao atual do pacote: `1.2.0`
+Versao atual do pacote: `1.3.0`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 `SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;
@@ -359,7 +384,7 @@ O ambiente local fica em `.venv/`.
 
 ## Build executavel Python
 
-Os scripts de build da versao PyQt6 geram artefatos finais fora de `build/`,
+Os scripts variantes (em `scripts/python/`; os atalhos `build_<os>_<arch>.*` da raiz chamam os mesmos) geram artefatos finais fora de `build/`,
 preservam `dist/` antigo ate o build novo terminar com sucesso e publicam em
 `dist/<os>/<arch>/`.
 
@@ -370,25 +395,25 @@ exemplo, o script produz `dist/macos/arm64/`; em Windows amd64, produz
 ### macOS
 
 ```bash
-./build_python_macos.sh
+./scripts/python/build_python_macos.sh
 ```
 
 Build e execucao:
 
 ```bash
-./build_run_python_macos.sh
+./scripts/python/build_run_python_macos.sh
 ```
 
 ### Debian
 
 ```bash
-./build_python_debian.sh
+./scripts/python/build_python_debian.sh
 ```
 
 Build e execucao:
 
 ```bash
-./build_run_python_debian.sh
+./scripts/python/build_run_python_debian.sh
 ```
 
 Produtos esperados:
@@ -405,13 +430,13 @@ fica em `deb_qt_depends` de `scripts/python/lib/build_common.sh`.
 ### Arch/Artix
 
 ```bash
-./build_python_arch.sh
+./scripts/python/build_python_arch.sh
 ```
 
 Build e execucao:
 
 ```bash
-./build_run_python_arch.sh
+./scripts/python/build_run_python_arch.sh
 ```
 
 Produtos esperados:
@@ -427,13 +452,13 @@ nao um pacote nativo `pacman`.
 ### Windows 11 PowerShell
 
 ```powershell
-.\build_python_w11.ps1
+.\scripts\python\build_python_w11.ps1
 ```
 
 Build e execucao:
 
 ```powershell
-.\build_run_python_w11.ps1
+.\scripts\python\build_run_python_w11.ps1
 ```
 
 Produtos esperados:
@@ -447,26 +472,26 @@ O icone do executavel vem de `assets/process-icon1.ico` (o `.png` e o icone do m
 ### Opcao Nuitka
 
 ```bash
-./build_python_nuitka_macos.sh
-./build_python_nuitka_debian.sh
-./build_python_nuitka_arch.sh
+./scripts/python/build_python_nuitka_macos.sh
+./scripts/python/build_python_nuitka_debian.sh
+./scripts/python/build_python_nuitka_arch.sh
 ```
 
 Windows 11 PowerShell com Nuitka:
 
 ```powershell
-.\build_python_nuitka_w11.ps1
+.\scripts\python\build_python_nuitka_w11.ps1
 ```
 
 Os scripts build+run Nuitka seguem o mesmo padrao:
 
 ```bash
-./build_run_python_nuitka_debian.sh
-./build_run_python_nuitka_arch.sh
+./scripts/python/build_run_python_nuitka_debian.sh
+./scripts/python/build_run_python_nuitka_arch.sh
 ```
 
 ```powershell
-.\build_run_python_nuitka_w11.ps1
+.\scripts\python\build_run_python_nuitka_w11.ps1
 ```
 
 No macOS, os produtos esperados sao:
@@ -506,7 +531,7 @@ interface. Os mesmos comandos rodam no GitHub Actions
 - `analog_logic.py`: regras analogicas Raw Counts BIAS/SCALE baseadas na v1.12.
 - `bitbyte_data.py`: dados das tabelas de UTRs, canais/protocolos e cabos.
 - `table_copy.py`: copiar valor/linha e filtro de pesquisa, comuns a todas as tabelas.
-- `data/rtu_rows.csv`, `data/rtu_channel_rows.csv`: CSV da tabela de UTRs (entrada do gerador) e da tabela de canais (saida do gerador); o app usa as copias em `bitbyte_data.py`.
+- `data/rtu_rows.csv`, `data/cable_rows.csv`, `data/rtu_channel_rows.csv`: CSV das tabelas de UTRs (entrada do gerador), cabos e canais (saida do gerador), iguais as copias em `bitbyte_data.py` e aos CSV da versao C++; modelo para o CSV externo.
 - `tools/gen_rtu_channel_table.py`: gera `data/rtu_channel_rows.csv` a partir de `docs/nmr5_db4_2026-07-14/`.
 - `tests/test_calculos.py`: testes focados na logica BitByte/PTNO.
 - `tests/test_analog_logic.py`: testes focados na logica analogica.

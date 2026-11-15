@@ -52,7 +52,7 @@ def bitbyte_from_ptno_result(value):
     result = bitbyte_from_ptno(value)
 
     if result < 0:
-        return -1, _invalid_message(), "Erro"
+        return -1, _error_message(ptno), "Erro"
     if 0 <= ptno <= 2047:
         return (
             result,
@@ -92,7 +92,7 @@ def ptno_from_bitbyte_result(value):
     result = ptno_from_bitbyte(value)
 
     if result < 0:
-        return -1, _invalid_message(), "Erro"
+        return -1, _error_message(bitbyte), "Erro"
     if 0 <= bitbyte <= 2047:
         return result, "2WAY sem timestamp, verificar se e analogico", "Resultado"
     if 7000 <= bitbyte <= 8192:
@@ -114,5 +114,10 @@ def _ptno_from_bitbyte_block(value, range_start, result_offset):
     return (value + result_offset) - (8 * block)
 
 
-def _invalid_message():
-    return "Entrada invalida. Verifique valores e intervalos validos na documentacao."
+# Same texts as the C++ version; a negative number is an invalid input, like text.
+INVALID_INPUT = "Entrada invalida"
+OUT_OF_RANGE = "Entrada fora dos intervalos validos"
+
+
+def _error_message(parsed):
+    return INVALID_INPUT if parsed < 0 else OUT_OF_RANGE

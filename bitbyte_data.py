@@ -1,3 +1,7 @@
+import csv
+import sys
+from pathlib import Path
+
 RTU_DATA = [
     ["UTR501", "A01R01", "1", "1", "Casa de Forca", "U01", "108", "C-D"],
     ["UTR502", "A02R01", "2", "2", "Casa de Forca", "U02", "108", "C-D"],
@@ -224,3 +228,60 @@ RTU_CHANNEL_DATA = [
     ["SEMD1", "102", "67", "195", "68", "IEC 60870-5-101", "PCI", "19200", "", ""],
     ["SEMD3", "105", "71", "199", "72", "IEC 60870-5-101", "PCI", "19200", "", ""],
 ]
+
+# External CSV files that replace the built-in tables: same names and header lines as the C++ version.
+CSV_HEADERS = {
+    "rtu_rows.csv": ["utr", "som", "logic", "link", "localizacao", "unidade", "cota", "eixo"],
+    "cable_rows.csv": ["cor", "pb", "par", "fio", "anilha", "corAnilha"],
+    "rtu_channel_rows.csv": [
+        "utr", "logic", "canal", "canal_alternativo", "endereco", "protocolo", "tipo_canal", "baud", "ip", "porta",
+    ],
+}
+
+
+def check_cable_rows(rows):
+    """A Laranja/Violeta row must expand to its 9 conductors (pair and wire ranges like "17-20")."""
+    for row in rows:
+        if row[5] in CABLE_GROUP_RINGS:
+            cable_group_rows(row)
+
+
+def read_csv_rows(path, header):
+    """Data rows of a table CSV; ValueError when the header, a row length or the content is wrong.
+
+    Like the C++ version: fields are trimmed and blank lines skipped.
+    """
+    with open(path, encoding="utf-8-sig", newline="") as handle:
+        lines = [[field.strip() for field in line] for line in csv.reader(handle)]
+    if not lines or lines[0] != header:
+        raise ValueError("Cabecalho CSV invalido")
+    rows = []
+    for number, line in enumerate(lines[1:], start=2):
+        if not any(line):
+            continue
+        if len(line) != len(header):
+            raise ValueError(f"Linha CSV invalida: {number}")
+        rows.append(line)
+    if not rows:
+        raise ValueError("CSV sem dados")
+    return rows
+
+
+def load_rows(file_name, folders, built_in, check=None):
+    """Rows of the first folder/file_name that exists, else built_in.
+
+    An invalid file is reported on stderr and the built-in table is used (the next folders are not tried).
+    """
+    for folder in folders:
+        path = Path(folder) / file_name
+        if not path.is_file():
+            continue
+        try:
+            rows = read_csv_rows(path, CSV_HEADERS[file_name])
+            if check is not None:
+                check(rows)
+        except (OSError, UnicodeDecodeError, csv.Error, ValueError) as exc:
+            print(f"Invalid table data file {path}: {exc} - using built-in data", file=sys.stderr)
+            return built_in
+        return rows
+    return built_in

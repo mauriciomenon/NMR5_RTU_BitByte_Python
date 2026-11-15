@@ -2,6 +2,41 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
+## 1.3.0 - 2026-11-15
+
+### Adicionado
+- Menu `Configuracoes > Tema` com seis temas, com os mesmos nomes nas versoes Java e C++: Gruvbox (padrao),
+  Escuro, Claro, Cinza, Azul e Dracula (novo). O tema escolhido fica gravado e volta na proxima execucao. A
+  bolinha que troca o tema continua.
+- Menu `Ajuda > Sobre`. O Sobre mostra o numero e a data do build ("Versao 1.3.0 - build N (AAAA-MM-DD)"; N =
+  numero de commits) e a funcao em uma linha. Rodando do fonte aparece "build dev".
+- CSV externo: `data/rtu_rows.csv`, `data/cable_rows.csv` ou `data/rtu_channel_rows.csv` valido ao lado do
+  executavel (ou na pasta atual) substitui a tabela embutida, com os mesmos nomes, pastas e cabecalhos da versao
+  C++. Arquivo invalido: aviso e tabela embutida. `data/cable_rows.csv` entra no repo como modelo.
+- Janela "Canais e protocolos": menu `Editar` proprio. Em todas as tabelas: `Selecionar tudo` no menu e no
+  clique direito; duplo clique numa celula copia o valor.
+- Resultados do conversor e da calculadora podem ser selecionados e copiados. Enter no campo `Valor` calcula.
+- Pesquisa sem diferenciar acentos (`Força` acha `Casa de Forca`). Indicador "Filtro ativo" e botao `x` para
+  limpar o campo de busca.
+- Tabela de cabos: ponteiro de mao sobre as linhas de grupo e linha de ajuda abaixo da tabela.
+
+### Alterado
+- Conversor: mensagens separadas, iguais as da versao C++: "Entrada invalida" (texto ou numero negativo) e
+  "Entrada fora dos intervalos validos" (numero fora das faixas).
+- O primeiro menu `NMR5 RTU` fica so com `Limpar filtros/calculos`; temas e Sobre mudaram de menu.
+- Raiz do repo: so os atalhos `build_<os>_<arch>.*`, `build_debian_amd64_wsl.ps1` e `clean.*`. Os atalhos
+  variantes `build_python_*` e `build_run_python_*` da raiz (copias de `scripts/python/`) foram apagados; os
+  scripts continuam em `scripts/python/` e rodam de la.
+- Exe unico do Windows (launcher `tools/sfx`, igual nos tres repos): a limpeza do cache apaga so as outras
+  versoes do mesmo app e variante (prefixo = id do cache sem `-<versao>-<sha12>`) e tambem as pastas com os
+  nomes antigos (`nmr5-rtu-*`, `nmr5-rtu-pyqt-*`, `BitByte-*`) que nao estejam em uso.
+
+### Corrigido
+- Colunas cortadas: a janela de canais cortava o IP porque as larguras eram medidas antes de a janela aparecer,
+  com a fonte padrao e nao a de 13px do `style.qss`. Agora todas as colunas (UTRs, cabos e canais) se ajustam ao
+  conteudo com a fonte real, inclusive depois de abrir grupos de cabos, e a janela de canais abre larga o
+  bastante para todas as colunas.
+
 ## 1.2.0 - 2026-11-15
 
 ### Adicionado
