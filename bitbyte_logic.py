@@ -5,17 +5,24 @@ supported value. SOSTAT identity points and 2WAY no timestamp points share part
 of the BitByte space, so reverse conversion follows the Java behavior.
 """
 
+import re
+
+# Number grammar shared by every numeric field: optional sign, ASCII digits only.
+# int()/float()/str.isdigit() also take "1_0" and non-ASCII digits (fullwidth, Arabic-Indic); Java and C++ do not.
+ASCII_INT = re.compile(r"[+-]?[0-9]+")
+
 
 def parse_input(value):
     if value is None:
         return -1
+    # str.strip() removes every Unicode whitespace (tab, NBSP, U+3000, ...).
     text = str(value).strip()
-    # int() accepts "1_0" as 10; Java and C++ reject it, so a typo must not become a valid address.
-    if "_" in text:
+    if not ASCII_INT.fullmatch(text):
         return -1
     try:
         return int(text)
     except ValueError:
+        # int() refuses texts above its digit limit (thousands of digits).
         return -1
 
 

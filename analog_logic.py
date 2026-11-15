@@ -1,9 +1,15 @@
 import math
+import re
 from dataclasses import dataclass
+
+from bitbyte_logic import ASCII_INT
 
 RAW_MIN = -(2**15)
 RAW_MAX = 2**15 - 1
 RAW_MODES = ("raw_int16", "raw_hex16")
+# Same grammar as ASCII_INT, plus one decimal separator (the comma is already a point here) or a 0x prefix.
+ASCII_DECIMAL = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)")
+ASCII_HEX = re.compile(r"[+-]?(?:0x)?[0-9a-f]+")
 
 
 @dataclass(frozen=True)
@@ -125,15 +131,15 @@ def parse_analog_input(value, input_mode):
 
 
 def parse_finite_float(value, field):
-    # Decimal comma is accepted because operators type PT-BR numbers.
-    text = str(value).strip().replace(",", ".")
-    # float()/int() accept "1_0"; the C++ and Java versions do not, so neither do we.
-    if "_" in text:
-        raise ValueError(f"{field}: valor numerico invalido.")
-    try:
+    if isinstance(value, (int, float)):
+        number = float(value)
+    else:
+        # Decimal comma is accepted because operators type PT-BR numbers.
+        text = str(value).strip().replace(",", ".")
+        # float() also takes "1_0", "1e3", "inf" and non-ASCII digits; the field grammar does not.
+        if not ASCII_DECIMAL.fullmatch(text):
+            raise ValueError(f"{field}: valor numerico invalido.")
         number = float(text)
-    except ValueError:
-        raise ValueError(f"{field}: valor numerico invalido.") from None
     if not math.isfinite(number):
         raise ValueError(f"{field}: valor deve ser um numero finito.")
     return number
@@ -142,7 +148,7 @@ def parse_finite_float(value, field):
 def parse_int16(value):
     message = f"INT16 deve ser um inteiro entre {RAW_MIN} e {RAW_MAX}."
     text = str(value).strip()
-    if "_" in text:
+    if not ASCII_INT.fullmatch(text):
         raise ValueError(message)
     try:
         raw_value = int(text)
@@ -156,8 +162,7 @@ def parse_int16(value):
 def parse_hex16_to_int(value):
     message = "HEX16 deve estar entre 0x0000 e 0xffff."
     text = str(value).strip().lower()
-    text = text.removeprefix("0x")
-    if "_" in text:
+    if not ASCII_HEX.fullmatch(text):
         raise ValueError(message)
     try:
         raw_value = int(text, 16)
