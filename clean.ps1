@@ -7,8 +7,8 @@ $Root = $PSScriptRoot
 $Targets = @("build", "dist\.stage", ".pytest_cache", ".ruff_cache" | ForEach-Object { Join-Path $Root $_ })
 $Targets += Get-ChildItem -Directory -Path $Root -Filter "build.stage.*" | ForEach-Object FullName
 if (Test-Path (Join-Path $Root "dist")) {
-    # Leftover of an interrupted publish step.
-    $Targets += Get-ChildItem -Directory -Path (Join-Path $Root "dist\*") -Filter "*.previous.*" | ForEach-Object FullName
+    # Leftover of an interrupted publish step: dist\<os>\<arch>.previous.<pid>
+    $Targets += Get-ChildItem -Directory -Path (Join-Path $Root "dist") | Get-ChildItem -Directory -Filter "*.previous.*" | ForEach-Object FullName
 }
 if ($Dist) { $Targets += Join-Path $Root "dist" }
 foreach ($Target in $Targets) {
