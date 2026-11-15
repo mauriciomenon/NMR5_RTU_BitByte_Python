@@ -15,7 +15,12 @@ Formato do arquivo final:
 - Na primeira execucao o launcher extrai o zip com `System32\tar.exe` para
   `%LOCALAPPDATA%\NMR5_RTU_cache\<cacheId>` e inicia `exeRelPath`. Nas seguintes confere se todo arquivo
   do zip existe la com o mesmo tamanho (senao extrai de novo) e inicia.
-- Extracoes de outras versoes do mesmo app sao apagadas, exceto as que estao em uso.
+- Depois de iniciar o app, apaga `<cache>\<prefixo>*`, onde prefixo = `cacheId` sem o trecho final
+  `-<versao>-<sha12>` (ex.: `nmr5-rtu-bitbyte-java-minimo` para `nmr5-rtu-bitbyte-java-minimo-7.4.0-<sha12>`):
+  outras versoes do mesmo app e variante; uma variante nao apaga a outra. Apaga tambem as pastas dos nomes
+  antigos (`nmr5-rtu-*`, que inclui `nmr5-rtu-pyqt-*`, e `BitByte-*`), nunca uma pasta `nmr5-rtu-bitbyte-*`
+  de outro app. Nunca apaga a pasta atual, pastas em uso (o app aberto impede renomear), extracoes em
+  andamento (`.tmp-`) nem links.
 - Launcher e subsistema GUI: nao abre console. Argumentos sao repassados ao app.
 - Para liberar espaco ou forcar nova extracao: apagar `%LOCALAPPDATA%\NMR5_RTU_cache`.
 
