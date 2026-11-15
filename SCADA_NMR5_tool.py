@@ -126,6 +126,8 @@ QLabel { color: #1f2a32; }
 QLabel#analogInlineLabel, QLabel#analogResultLabel { background: #eef2f6; color: #1f2a32; }
 QLabel#analogPrimaryValue, QLabel#analogPrimaryIntValue, QLabel#analogOutputValue { background: #ffffff; border-color: #c5ccd5; color: #1f2a32; }
 QLineEdit { background: #ffffff; color: #1f2a32; border-color: #9ca6b2; }
+QLineEdit#ptnoInput { background: #ffffff; border-color: #9ca6b2; }
+QLabel#ptnoResult { background: #ffffff; border-color: #c5ccd5; color: #1f2a32; }
 QLineEdit#analogInputNarrow, QLineEdit#analogInputWide, QComboBox#analogInputMode { border-color: #9ca6b2; }
 QPushButton { background: #edf2f7; border-color: #9ca6b2; }
 QPushButton:hover { background: #e3e9f0; }
@@ -140,6 +142,8 @@ QLabel { color: #20252b; }
 QLabel#analogInlineLabel, QLabel#analogResultLabel { background: #d6dbe0; color: #20252b; }
 QGroupBox#calcSection { background: #f4f5f7; border-color: #a0a7b0; }
 QLineEdit { background: #ffffff; color: #20252b; border-color: #8f969f; }
+QLineEdit#ptnoInput { background: #ffffff; border-color: #8f969f; }
+QLabel#ptnoResult { background: #f5f6f8; border-color: #a0a7b0; color: #20252b; }
 QPushButton { background: #f0f2f5; border-color: #8f969f; }
 QPushButton:hover { background: #dfe3e8; }
 QTableWidget { background: #f5f6f8; alternate-background-color: #edf0f3; selection-background-color: #8d99aa; }
@@ -154,6 +158,8 @@ QLabel#analogInlineLabel, QLabel#analogResultLabel { background: #0f344f; color:
 QLabel#analogPrimaryValue, QLabel#analogPrimaryIntValue, QLabel#analogOutputValue { background: #0f344f; border-color: #5e89aa; color: #ecf4ff; }
 QGroupBox#calcSection { background: #1e5a87; border-color: #3f6688; }
 QLineEdit { background: #163f5f; color: #ecf4ff; border-color: #3f6688; }
+QLineEdit#ptnoInput { background: #163f5f; border-color: #3f6688; }
+QLabel#ptnoResult { background: #0f344f; border-color: #4d7190; color: #ecf4ff; }
 QLineEdit#analogInputNarrow, QLineEdit#analogInputWide, QComboBox#analogInputMode { border-color: #86aeca; }
 QPushButton { background: #2f6891; border-color: #4e7ca4; }
 QPushButton:hover { background: #3e84ad; }
@@ -169,6 +175,8 @@ QLabel#analogInlineLabel, QLabel#analogResultLabel { background: #1d2021; color:
 QLabel#analogPrimaryValue, QLabel#analogPrimaryIntValue, QLabel#analogOutputValue { background: #1d2021; border-color: #d5c4a1; color: #fbf1c7; }
 QGroupBox#calcSection { background: #32302f; border-color: #665c54; }
 QLineEdit { background: #1d2021; color: #fbf1c7; border-color: #928374; }
+QLineEdit#ptnoInput { background: #1d2021; border-color: #928374; }
+QLabel#ptnoResult { background: #1d2021; border-color: #665c54; color: #ebdbb2; }
 QLineEdit#analogInputNarrow, QLineEdit#analogInputWide, QComboBox#analogInputMode { border-color: #d5c4a1; }
 QPushButton { background: #3c3836; border-color: #665c54; }
 QPushButton:hover { background: #504945; }
@@ -186,6 +194,7 @@ QLabel#analogPrimaryValue, QLabel#analogPrimaryIntValue, QLabel#analogOutputValu
 QLabel#ptnoResult { background: #21222c; border-color: #44475a; color: #f8f8f2; }
 QGroupBox#calcSection { background: #343746; border-color: #44475a; }
 QLineEdit { background: #191a21; color: #f8f8f2; border-color: #6272a4; }
+QLineEdit#ptnoInput { background: #191a21; border-color: #6272a4; }
 QLineEdit#analogInputNarrow, QLineEdit#analogInputWide, QComboBox#analogInputMode { border-color: #bfbfbf; }
 QPushButton { background: #44475a; border-color: #6272a4; }
 QPushButton:hover { background: #6272a4; }
@@ -1054,15 +1063,20 @@ def table_width(table):
 
 
 def widen_window(window, extra):
-    """Make the window `extra` pixels wider, but never wider than the screen it is on."""
+    """Make the window `extra` pixels wider, never wider than its screen, and move it left if it would
+    then end past the right edge of the screen."""
     if extra <= 0:
         return
-    width = window.width() + extra
     screen = window.screen()
-    if screen is not None:
-        frame = window.frameGeometry().width() - window.width()
-        width = min(width, screen.availableGeometry().width() - frame)
-    window.resize(max(width, window.width()), window.height())
+    if screen is None:
+        window.resize(window.width() + extra, window.height())
+        return
+    available = screen.availableGeometry()
+    frame = window.frameGeometry().width() - window.width()
+    window.resize(max(min(window.width() + extra, available.width() - frame), window.width()), window.height())
+    overflow = window.frameGeometry().right() - available.right()
+    if overflow > 0:
+        window.move(max(available.left(), window.x() - overflow), window.y())
 
 
 def fit_window_to_table(window, table):

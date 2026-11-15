@@ -342,10 +342,10 @@ def test_channel_window_shows_every_column_whole(window, qapp):
 
 
 class FakeWindow:
-    """Just what widen_window uses: a 1000 px window with an 8 px frame on a 1600 px screen."""
+    """Just what widen_window uses: a 1000 px window at x, with an 8 px frame, on a 1600 px screen."""
 
-    def __init__(self):
-        self.size = 1000
+    def __init__(self, x):
+        self.size, self.left = 1000, x
 
     def width(self):
         return self.size
@@ -353,8 +353,14 @@ class FakeWindow:
     def height(self):
         return 600
 
+    def x(self):
+        return self.left
+
+    def y(self):
+        return 0
+
     def frameGeometry(self):
-        return QRect(0, 0, self.size + 16, 640)
+        return QRect(self.left, 0, self.size + 16, 640)
 
     def screen(self):
         return self
@@ -365,12 +371,28 @@ class FakeWindow:
     def resize(self, width, _height):
         self.size = width
 
+    def move(self, x, _y):
+        self.left = x
 
-@pytest.mark.parametrize(("extra", "width"), [(0, 1000), (-50, 1000), (300, 1300), (900, 1584)])
-def test_widen_window_grows_by_what_is_missing_up_to_the_screen(extra, width):
-    window = FakeWindow()
+
+@pytest.mark.parametrize(
+    ("x", "extra", "width", "left"),
+    [
+        (0, 0, 1000, 0),
+        (0, -50, 1000, 0),
+        (0, 300, 1300, 0),
+        # Wider than the screen allows: screen width minus the frame.
+        (0, 900, 1584, 0),
+        # It fits, but would end past the right edge: moved left just enough.
+        (500, 300, 1300, 284),
+        (500, 900, 1584, 0),
+    ],
+)
+def test_widen_window_stays_inside_the_screen(x, extra, width, left):
+    window = FakeWindow(x)
     SCADA_NMR5_tool.widen_window(window, extra)
-    assert window.width() == width
+    assert (window.width(), window.x()) == (width, left)
+    assert window.frameGeometry().right() <= window.availableGeometry().right()
 
 
 def test_main_tables_fit_their_content_even_with_open_groups(window, qapp):
