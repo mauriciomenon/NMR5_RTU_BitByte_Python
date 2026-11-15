@@ -41,7 +41,7 @@ def calculate_analog(
         raise ValueError("Range superior deve ser diferente do inferior")
 
     if abs(lim_sup_value) <= NEAR_ZERO:
-        raise ValueError("Limite superior deve ser diferente de zero.")
+        raise ValueError("Limite superior deve ser diferente de zero")
 
     current_span = lim_sup_value - lim_inf_value
     if abs(current_span) <= NEAR_ZERO:

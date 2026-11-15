@@ -116,7 +116,7 @@ def test_calculate_analog_rejects_near_zero_spans_like_cpp(span):
     with pytest.raises(ValueError, match="^Limites de corrente invalidos$"):
         # 4 + 1e-12 - 4 is not exactly 1e-12 in binary floats, so the current span uses half of it.
         calculate_analog(4, 4 + span / 2, 0, 10, 5)
-    with pytest.raises(ValueError, match="^Limite superior deve ser diferente de zero"):
+    with pytest.raises(ValueError, match="^Limite superior deve ser diferente de zero$"):
         calculate_analog(-4, span, 0, 10, 5)
 
 

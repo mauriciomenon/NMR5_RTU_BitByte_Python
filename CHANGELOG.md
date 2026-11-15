@@ -4,6 +4,10 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
 
 ## Nao lancado
 
+### Corrigido
+- Calculadora analogica: a mensagem "Limite superior deve ser diferente de zero" perdeu o ponto final e ficou igual
+  as versoes C++ e Java.
+
 ## 1.1.0 - 2026-11-15
 
 ### Adicionado
