@@ -7,6 +7,7 @@ from bitbyte_logic import ASCII_INT
 RAW_MIN = -(2**15)
 RAW_MAX = 2**15 - 1
 RAW_MODES = ("raw_int16", "raw_hex16")
+NEAR_ZERO = 1e-12
 # Same grammar as ASCII_INT, plus one decimal separator (the comma is already a point here) or a 0x prefix.
 ASCII_DECIMAL = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)")
 ASCII_HEX = re.compile(r"[+-]?(?:0x)?[0-9a-f]+")
@@ -34,16 +35,17 @@ def calculate_analog(
     range_sup_value = parse_finite_float(range_sup, "Range sup")
     input_value = parse_analog_input(value, input_mode)
 
+    # Same rule and span messages as the C++ AnalogCalculator (qFuzzyIsNull): a near-zero divisor is an error.
     range_span = range_sup_value - range_inf_value
-    if range_span == 0:
-        raise ValueError("Range superior deve ser diferente do range inferior.")
+    if abs(range_span) <= NEAR_ZERO:
+        raise ValueError("Range superior deve ser diferente do inferior")
 
-    if lim_sup_value == 0:
+    if abs(lim_sup_value) <= NEAR_ZERO:
         raise ValueError("Limite superior deve ser diferente de zero.")
 
     current_span = lim_sup_value - lim_inf_value
-    if current_span == 0:
-        raise ValueError("Limite superior deve ser diferente do limite inferior.")
+    if abs(current_span) <= NEAR_ZERO:
+        raise ValueError("Limites de corrente invalidos")
 
     if input_mode == "measured":
         measured_value = input_value

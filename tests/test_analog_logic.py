@@ -92,12 +92,12 @@ def test_calculate_analog_from_negative_hex16():
 
 
 def test_calculate_analog_rejects_zero_range_span():
-    with pytest.raises(ValueError, match="Range superior"):
+    with pytest.raises(ValueError, match="^Range superior deve ser diferente do inferior$"):
         calculate_analog(4, 20, 10, 10, 5)
 
 
 def test_calculate_analog_rejects_zero_current_span():
-    with pytest.raises(ValueError, match="diferente do limite inferior"):
+    with pytest.raises(ValueError, match="^Limites de corrente invalidos$"):
         calculate_analog(4, 4, 0, 10, 5)
 
 
@@ -107,6 +107,23 @@ def test_calculate_analog_rejects_zero_upper_limit():
     # lim_sup == 0 wins over the zero span check.
     with pytest.raises(ValueError, match="diferente de zero"):
         calculate_analog(0, 0, 0, 10, 5)
+
+
+@pytest.mark.parametrize("span", [1e-12, -1e-12, 1e-13, 0.0])
+def test_calculate_analog_rejects_near_zero_spans_like_cpp(span):
+    with pytest.raises(ValueError, match="^Range superior deve ser diferente do inferior$"):
+        calculate_analog(4, 20, 0, span, 5)
+    with pytest.raises(ValueError, match="^Limites de corrente invalidos$"):
+        # 4 + 1e-12 - 4 is not exactly 1e-12 in binary floats, so the current span uses half of it.
+        calculate_analog(4, 4 + span / 2, 0, 10, 5)
+    with pytest.raises(ValueError, match="^Limite superior deve ser diferente de zero"):
+        calculate_analog(-4, span, 0, 10, 5)
+
+
+def test_calculate_analog_accepts_spans_just_above_the_limit():
+    # 2e-12, not 1.1e-12: the subtraction of two floats must stay above 1e-12.
+    assert calculate_analog(0, 2e-12, 0, 2e-12, 1e-12).range_percent == 50.0
+    assert calculate_analog(0, -2e-12, 0, -2e-12, -1e-12).range_percent == 50.0
 
 
 FIELD_NAMES = ("Limite inferior", "Limite superior", "Range inf", "Range sup", "Valor")
@@ -129,9 +146,9 @@ def test_calculate_analog_rejects_non_finite_current_ma_input():
 
 def test_calculate_analog_rejects_non_finite_computed_current():
     with pytest.raises(ValueError, match=r"^Corrente \(mA\): "):
-        calculate_analog(-1e308, 1e308, 0, 1e-300, 1e308)
+        calculate_analog(4, 20, 0, 1e-11, 1e308)
     with pytest.raises(ValueError, match="fora da faixa numerica"):
-        calculate_analog(0, 1e-300, 0, 10, 1e300, "current_ma")
+        calculate_analog(0, 1e-11, 0, 1e308, 1e300, "current_ma")
 
 
 @pytest.mark.parametrize("lim_sup", [20, 10, 0.3, 7.77])
