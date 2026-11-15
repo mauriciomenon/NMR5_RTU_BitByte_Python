@@ -60,8 +60,6 @@ hashes dos pacotes Python; `pyproject.toml` define as faixas aceitas.
 | astral-sh/setup-uv | v10.3.3 `68559e99cc807c1eb7e9238fd43a15bba460eec2` | CI | `.github/workflows/ci.yml` | Trocar SHA e comentario da tag |
 | step-security/harden-runner | v2.22.4 `1d88384fd173af6ecb012dfd0264a306b711241a` | Secret Scan | `.github/workflows/secret_scan.yml:21` | Trocar SHA e comentario da tag |
 | Imagem Python GitLab/Bitbucket | `ghcr.io/astral-sh/uv:0.13.8-python3.13-trixie-slim@sha256:9a9f205ad2f9aaf63597afef4042c455392f9253937028264b98226e91c09518` | Pipelines nao executados, ver abaixo | `tools/versions.env` (`CI_UV_IMAGE`), `.gitlab-ci.yml:17`, `bitbucket-pipelines.yml:11` | Alterar o manifesto e os dois pipelines |
-| Imagem C++ GitLab/Bitbucket | `python:3.13-bookworm@sha256:cc55e4ded9c95f6ce2133b3d096db43f214d280c2a8af65d83e246c8fa7d168c` | Pipelines nao executados, ver abaixo | `.gitlab-ci.yml:39`, `bitbucket-pipelines.yml:25` | Editar tag e digest |
-| Qt para `cpp/` | 6.11.0 via `aqtinstall==3.3.0` | Jobs C++ do GitLab/Bitbucket | `.gitlab-ci.yml:41`, `.gitlab-ci.yml:53` | Ver repo `NMR5_RTU_BitByte_Cpp` |
 
 Depois de qualquer `uv lock`, rode `uv sync` e a secao "Validacao".
 
@@ -92,8 +90,7 @@ verificados ou de SHAs listados, sempre fixadas por SHA completo.
 `.gitlab-ci.yml` e `bitbucket-pipelines.yml` nao sao executados em lugar nenhum
 hoje: o unico remote e o GitHub. Ficam no repo como pipelines equivalentes,
 com a mesma imagem, os mesmos pacotes e os mesmos comandos do gate Python do
-GitHub, e nunca foram validados depois da ultima alteracao. Os jobs
-`cpp_gate`/`cpp-gate` deles compilam a copia local de `cpp/`.
+GitHub, e nunca foram validados depois da ultima alteracao.
 
 ## Build rapido
 
@@ -180,7 +177,7 @@ sudo apt install libegl1 libgl1 libxcb1 libwayland-client0 libwayland-cursor0 li
 | Codigo e cores dos cabos de UTRs | Documento Itaipu `6006-DC-7199-E R1`, "Tabla de correspondencia para diagramas de interconexiones - cables para TADMIC y SCADA", copia em `docs/6006-DC-7199-E_R1.pdf` | `tests/test_cable_table.py` fixa as linhas agrupadas do documento; em 2026-11-13 o fio do grupo II Laranja foi corrigido de 61-99 para 61-69 |
 | Localizacao das UTRs | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` conferidos com a base NMR5 de 2026-07-14 nas UTRs IEC 60870-5-101; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico, com observacao abaixo da tabela |
 
-Os dados ficam em `bitbyte_data.py` (e em `cpp/data/*.csv` na copia C++). Ao alterar uma tabela, cite a fonte aqui e atualize o teste correspondente.
+Os dados ficam em `bitbyte_data.py`. Ao alterar uma tabela, cite a fonte aqui e atualize o teste correspondente.
 
 ## Versao
 
@@ -192,10 +189,10 @@ A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 
 ## Versao C++
 
-A pasta `cpp/` permanece neste repo por enquanto, mas a versao C++/Qt QML e
-mantida no repo separado `NMR5_RTU_BitByte_Cpp`. Correcoes e novos builds
-da versao C++ devem ser feitos la; os jobs `cpp_gate`/`cpp-gate` daqui apenas
-compilam e testam a copia local.
+A versao C++/Qt QML fica no repositorio proprio
+<https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp>. A pasta `cpp/` que
+existia aqui (prototipo antigo, ja migrado para la) foi removida na versao
+1.1.0, junto com os jobs `cpp_gate`/`cpp-gate` dos pipelines.
 
 ## Launcher
 
@@ -489,7 +486,6 @@ interface. Os mesmos comandos rodam no GitHub Actions
 - `tools/sfx/`: launcher do arquivo unico (`.exe` no Windows, `.run` no Linux), igual nos tres repos; ver `tools/sfx/README.md`.
 - `runtimes/`: instaladores de runtime e `runtimes/README.md`.
 - `assets/process-icon1.ico` e `.png`: icone do executavel Windows e do menu no Linux.
-- `cpp/`: copia da versao C++/Qt QML, mantida no repo `NMR5_RTU_BitByte_Cpp`.
 - `historico_codigo/`: versoes antigas preservadas por nome, fora do caminho funcional.
 - `RECOVERY_BACKLOG.md`: itens nao bloqueantes para revisar depois.
 

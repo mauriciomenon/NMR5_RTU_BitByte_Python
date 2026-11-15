@@ -12,8 +12,7 @@ __pycache__/
 nuitka-crash-report.xml
 build/
 dist/
-cpp/build/
-cpp/dist/
+cpp/
 .mimosa/
 .v2c/
 .video_agent/

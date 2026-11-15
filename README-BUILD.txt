@@ -92,8 +92,9 @@ Nuitka (opcional, build_python_nuitka_*): dist/<os>/<arch>/nuitka/ (preservado p
   build\, build.stage.<pid>\   arquivos do PyInstaller (apagados no fim do build)
   dist\.stage\           pacotes sendo montados antes de irem para dist\<os>\<arch>\ (apagada no fim)
   cache do uv            %TEMP%\hitachi-nmr5-uv-cache (Windows), /tmp/hitachi-nmr5-uv-cache (Linux)
-  cpp\                   prototipo C++ antigo; NAO faz parte destes produtos (o C++ real e o repo
-                         NMR5_RTU_BitByte_Cpp)
+
+  A versao C++ nao fica mais neste repo (pasta cpp\ removida na 1.1.0):
+  https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp
 
 
 6. ONDE ESTA A CHAMADA DO EMPACOTADOR (cadeia de scripts)
