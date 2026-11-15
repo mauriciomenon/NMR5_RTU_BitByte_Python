@@ -39,10 +39,10 @@ hashes dos pacotes Python; `pyproject.toml` define as faixas aceitas.
 | --- | --- | --- | --- | --- |
 | Windows 11 | amd64 e arm64 | Build e uso do `.exe` | Host de build, sem pin | Atualizacao do sistema |
 | Debian | 13 (trixie), WSL2 distro `Debian` | Build do binario, zip e `.deb` | Host de build, sem pin | `apt full-upgrade`; refazer a medicao do `Depends` |
-| Python de build | `3.15.2` (CPython gerenciado pelo uv, igual em Windows e Debian) | Interpretador embutido em todos os produtos | `tools/versions.env` (`PYTHON_BUILD_VERSION`), `.github/workflows/ci.yml:25` | Alterar o manifesto e a matriz do CI; rodar o atalho e os testes |
-| Python minimo | `3.13` | Executar do fonte; testado no CI | `tools/versions.env` (`PYTHON_MIN_VERSION`), `pyproject.toml:6`, `.github/workflows/ci.yml:25` | Alterar os tres pontos e rodar `uv lock` |
+| Python de build | `3.15.2` (CPython gerenciado pelo uv, igual em Windows e Debian) | Interpretador embutido em todos os produtos | `tools/versions.env` (`PYTHON_BUILD_VERSION`), `.github/workflows/ci.yml` | Alterar o manifesto e o `python-version` do CI; rodar o atalho e os testes |
+| Python minimo | `3.13` | Executar do fonte (o CI testa so o Python de build) | `tools/versions.env` (`PYTHON_MIN_VERSION`), `pyproject.toml:6` | Alterar os dois pontos e rodar `uv lock` |
 | Python instalador Windows | 3.13.17 | Executar do fonte sem `uv` | `runtimes/README.md` | Baixar nova versao em python.org e conferir o SHA-256 |
-| uv | `0.13.8` (baixado pelos atalhos para `.tools/`, SHA-256 conferido) | Ambiente, lock, download do CPython e execucao | `tools/versions.env` (`UV_VERSION`, `UV_URL_*`, `UV_SHA256_*`), `.github/workflows/ci.yml:37` | Alterar versao, URLs e SHA-256 (arquivos `.sha256` da release) no manifesto e a versao no workflow |
+| uv | `0.13.8` (baixado pelos atalhos para `.tools/`, SHA-256 conferido) | Ambiente, lock, download do CPython e execucao | `tools/versions.env` (`UV_VERSION`, `UV_URL_*`, `UV_SHA256_*`), `.github/workflows/ci.yml` | Alterar versao, URLs e SHA-256 (arquivos `.sha256` da release) no manifesto e a versao no workflow |
 | PyQt6 | 6.12.0 (Qt 6.12.0) | Interface grafica | `pyproject.toml:8`, `uv.lock` | `uv lock --upgrade-package pyqt6` |
 | PyInstaller | 6.22.3 | `.exe`, binario unico, zip, `.deb`, `.app` | `pyproject.toml:14`, `uv.lock` | `uv lock --upgrade-package pyinstaller` |
 | Nuitka | 4.3.5 | Build opcional `build_python_nuitka_*` | `pyproject.toml:13`, `uv.lock` | `uv lock --upgrade-package nuitka` |
@@ -54,9 +54,9 @@ hashes dos pacotes Python; `pyproject.toml` define as faixas aceitas.
 | NSIS | `3.12` (zip oficial, baixado pelo atalho Windows para `.tools\nsis-3.12\`) | Gera o instalador Windows (`makensis`) no build local | `tools/versions.env` (`NSIS_VERSION`, `NSIS_URL`, `NSIS_SHA256`) | Alterar versao, URL e SHA-256 no manifesto |
 | MSVC Build Tools | 2022, toolset v143 | Somente Nuitka em Windows | Sem pin | Visual Studio Installer |
 | gcc | `build-essential` do Debian 13 | Somente Nuitka em Linux | Sem pin | `apt upgrade build-essential` |
-| GitHub Actions runner | `ubuntu-26.04` | CI Python e Secret Scan | `tools/versions.env` (`CI_RUNNER_IMAGE`), `.github/workflows/ci.yml:19`, `.github/workflows/secret_scan.yml:17` | Alterar o manifesto e os dois workflows |
+| GitHub Actions runner | `ubuntu-26.04` | CI Python e Secret Scan | `tools/versions.env` (`CI_RUNNER_IMAGE`), `.github/workflows/ci.yml`, `.github/workflows/secret_scan.yml` | Alterar o manifesto e os dois workflows |
 | actions/checkout | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | CI e Secret Scan | `.github/workflows/ci.yml`, `.github/workflows/secret_scan.yml` | Trocar SHA e comentario da tag |
-| astral-sh/setup-uv | v10.3.3 `68559e99cc807c1eb7e9238fd43a15bba460eec2` | CI | `.github/workflows/ci.yml:35` | Trocar SHA e comentario da tag |
+| astral-sh/setup-uv | v10.3.3 `68559e99cc807c1eb7e9238fd43a15bba460eec2` | CI | `.github/workflows/ci.yml` | Trocar SHA e comentario da tag |
 | step-security/harden-runner | v2.22.4 `1d88384fd173af6ecb012dfd0264a306b711241a` | Secret Scan | `.github/workflows/secret_scan.yml:21` | Trocar SHA e comentario da tag |
 | Imagem Python GitLab/Bitbucket | `ghcr.io/astral-sh/uv:0.13.8-python3.13-trixie-slim@sha256:9a9f205ad2f9aaf63597afef4042c455392f9253937028264b98226e91c09518` | Pipelines nao executados, ver abaixo | `tools/versions.env` (`CI_UV_IMAGE`), `.gitlab-ci.yml:17`, `bitbucket-pipelines.yml:11` | Alterar o manifesto e os dois pipelines |
 | Imagem C++ GitLab/Bitbucket | `python:3.13-bookworm@sha256:cc55e4ded9c95f6ce2133b3d096db43f214d280c2a8af65d83e246c8fa7d168c` | Pipelines nao executados, ver abaixo | `.gitlab-ci.yml:39`, `bitbucket-pipelines.yml:25` | Editar tag e digest |
@@ -83,7 +83,8 @@ verificados ou de SHAs listados, sempre fixadas por SHA completo.
    `gh release create v<versao> --notes-file <notas>`; as notas saem da secao
    da versao no `CHANGELOG.md`.
 3. Anexe os produtos de cada maquina:
-   `gh release upload v<versao> dist/<os>/<arch>/* --clobber`.
+   `gh release upload v<versao> dist/<os>/<arch>/*-<versao>-* --clobber` (so os
+   produtos; o launcher `nmr5_rtu` e a pasta `nmr5_rtu_runtime/` nao vao).
 4. Os produtos nao sao assinados: macOS sem Developer ID e sem notarizacao
    (somente assinatura ad-hoc), Windows sem Authenticode.
 
@@ -115,7 +116,8 @@ todos os produtos. Cada atalho:
 4. Recusa a arvore com alteracoes nao commitadas (codigo 2) e imprime o commit
    usado, para o pacote corresponder exatamente a um commit.
 5. Limpa `build/`, `build.stage.*/`, `dist/.stage/` e caches de teste.
-6. Roda `uv sync --frozen --dev` e `pytest tests`, gera todos os produtos
+6. Com `UV_LOCKED=1` (todo comando `uv` falha se o `uv.lock` nao bater com o
+   `pyproject.toml`), roda `uv sync --dev` e `pytest tests`, gera todos os produtos
    PyInstaller numa pasta temporaria e so entao substitui `dist/<os>/<arch>/`
    (a subpasta opcional `nuitka/` e preservada; uma falha mantem os produtos
    anteriores). Lista os arquivos com tamanho.

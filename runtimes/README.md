@@ -7,7 +7,7 @@ desta pasta.
 
 ## Windows: Python 3.13.17
 
-Mesma serie usada no CI (Python 3.13). A 3.13.17 e a ultima versao 3.13 com
+Serie do Python minimo suportado (3.13). A 3.13.17 e a ultima versao 3.13 com
 instalador Windows publicado; a 3.13.18 saiu somente como codigo fonte.
 
 | Arquivo | Tamanho (bytes) | SHA-256 | URL oficial |

@@ -104,8 +104,11 @@ rm -rf "$root_dir/build" "$root_dir"/build.stage.* "$root_dir/dist/.stage" \
     "$root_dir/.pytest_cache" "$root_dir/.ruff_cache"
 
 export UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/hitachi-nmr5-uv-cache}"
-uv sync --frozen --dev
-uv run --frozen python -c "import sys; from importlib.metadata import version as v; print('Tool: python', sys.version.split()[0], 'at', sys.base_prefix); print('Tool: PyQt6', v('PyQt6'), '+ PyInstaller', v('pyinstaller'), '(uv.lock)')"
+# Every uv call of this build (sync, tests, version lookup, PyInstaller) fails if uv.lock does not match
+# pyproject.toml, instead of re-locking in the middle of a release build.
+export UV_LOCKED=1
+uv sync --dev
+uv run python -c "import sys; from importlib.metadata import version as v; print('Tool: python', sys.version.split()[0], 'at', sys.base_prefix); print('Tool: PyQt6', v('PyQt6'), '+ PyInstaller', v('pyinstaller'), '(uv.lock)')"
 QT_QPA_PLATFORM=offscreen uv run pytest tests -q
 
 "$build_script"

@@ -9,9 +9,13 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
   `-installer.exe`; antes, sem NSIS no PC, o build terminava sem erro e sem instalador.
 - Todos os scripts de build Linux (nao so os atalhos) recusam a pasta do Windows pelo WSL.
 - Uma falha de build ou de teste nao apaga mais os produtos anteriores de `dist/<os>/<arch>/`.
+- `.tar.zst` do Arch: arquivos gravados como root (uid/gid 0), nao com o usuario que fez o build.
 
 ### Alterado
 - Os atalhos `build_<os>_<arch>` recusam arvore com alteracoes nao commitadas e imprimem o commit usado.
+- Os atalhos rodam todo comando `uv` com `UV_LOCKED=1`: um `uv.lock` desatualizado para o build em vez de ser
+  refeito no meio dele.
+- README: comando de upload anexa so os produtos da versao; o Python minimo (3.13) nao e testado no CI.
 
 ## 0.2.4 - 2026-11-14
 

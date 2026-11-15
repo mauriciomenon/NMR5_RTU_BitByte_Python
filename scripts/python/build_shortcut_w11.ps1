@@ -140,9 +140,12 @@ foreach ($Item in $Stale) {
 }
 
 $env:UV_CACHE_DIR = if ($env:UV_CACHE_DIR) { $env:UV_CACHE_DIR } else { Join-Path $env:TEMP "hitachi-nmr5-uv-cache" }
-& uv sync --frozen --dev
+# Every uv call of this build (sync, tests, version lookup, PyInstaller) fails if uv.lock does not match
+# pyproject.toml, instead of re-locking in the middle of a release build.
+$env:UV_LOCKED = "1"
+& uv sync --dev
 if ($LASTEXITCODE) { throw "uv sync failed ($LASTEXITCODE)" }
-& uv run --frozen python -c "import sys; from importlib.metadata import version as v; print('Tool: python', sys.version.split()[0], 'at', sys.base_prefix); print('Tool: PyQt6', v('PyQt6'), '+ PyInstaller', v('pyinstaller'), '(uv.lock)')"
+& uv run python -c "import sys; from importlib.metadata import version as v; print('Tool: python', sys.version.split()[0], 'at', sys.base_prefix); print('Tool: PyQt6', v('PyQt6'), '+ PyInstaller', v('pyinstaller'), '(uv.lock)')"
 if ($LASTEXITCODE) { throw "python provenance check failed ($LASTEXITCODE)" }
 
 $env:QT_QPA_PLATFORM = "offscreen"

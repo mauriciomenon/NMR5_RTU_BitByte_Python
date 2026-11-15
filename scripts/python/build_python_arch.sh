@@ -28,7 +28,7 @@ mkdir -p "$package_root/usr/local/bin" "$package_root/opt"
 cp -R "$stage_dist_dir/nmr5_rtu_runtime" "$package_root/opt/nmr5_rtu"
 write_launcher "$package_root/usr/local/bin/nmr5_rtu" "/opt/nmr5_rtu/nmr5_rtu"
 zip_from_dir "$stage_dist_dir/nmr5-rtu-pyqt-$version-arch-$arch.zip" "$stage_dist_dir" nmr5_rtu nmr5_rtu_runtime
-tar --zstd -cf "$stage_dist_dir/nmr5-rtu-pyqt-$version-arch-$arch.tar.zst" -C "$package_root" .
+tar --owner=0 --group=0 --numeric-owner --zstd -cf "$stage_dist_dir/nmr5-rtu-pyqt-$version-arch-$arch.tar.zst" -C "$package_root" .
 
 publish_dist
 rm -rf "$build_dir" "$stage_build_dir"
