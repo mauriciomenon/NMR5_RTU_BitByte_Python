@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, QRect, QSettings, Qt
-from PyQt6.QtGui import QFontMetrics, QKeyEvent, QMouseEvent, QShortcut
+from PyQt6.QtGui import QFontMetrics, QKeyEvent, QMouseEvent, QPalette, QShortcut
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -118,6 +118,33 @@ def test_chosen_theme_comes_back_on_the_next_run(qapp, warnings):
     third = SCADA_NMR5_tool.App()
     assert third.current_theme == "gruvbox"
     third.close()
+
+
+def contrast_ratio(first, second):
+    """WCAG contrast ratio of two QColors (1 to 21)."""
+
+    def luminance(color):
+        channels = [c / 255 for c in (color.red(), color.green(), color.blue())]
+        linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    light, dark = sorted((luminance(first), luminance(second)), reverse=True)
+    return (light + 0.05) / (dark + 0.05)
+
+
+def test_analog_status_line_is_readable_in_every_theme(window, qapp):
+    status = window.analog_panel.analog_status
+    window.show()
+    for theme in SCADA_NMR5_tool.AVAILABLE_THEMES:
+        window.apply_theme(theme)
+        for warning in (False, True):
+            window.analog_panel.set_analog_status("12 mA | 50.0% range | 60.0% raw", warning)
+            qapp.processEvents()
+            text = status.palette().color(QPalette.ColorRole.WindowText)
+            # Left padding of the label: the background as drawn on screen.
+            background = status.grab().toImage().pixelColor(1, 1)
+            ratio = contrast_ratio(text, background)
+            assert ratio >= 4.5, (theme, warning, text.name(), background.name(), round(ratio, 2))
 
 
 def test_results_are_selectable_and_enter_in_valor_calculates(window, warnings):

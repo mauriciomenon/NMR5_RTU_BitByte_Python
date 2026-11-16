@@ -234,7 +234,7 @@ A logica fica em `table_copy.py` (texto copiado e filtro), usada por todas as ta
 
 ## Versao
 
-Versao atual do pacote: `1.3.0`
+Versao atual do pacote: `1.3.1`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 `SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;

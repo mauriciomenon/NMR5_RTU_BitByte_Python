@@ -2,6 +2,14 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
+## 1.3.1 - 2026-11-15
+
+### Corrigido
+- Temas Claro e Cinza: a linha de estado da calculadora analogica (ex.: `12 mA | 50.0% range | 60.0% raw`) e o
+  aviso `FORA ESCALA` saiam em cinza claro e laranja claro sobre fundo claro, quase invisiveis (contraste 1,3 a
+  1,7). Agora usam cores escuras proprias de cada tema (contraste minimo 4,5 em todos os seis temas, conferido
+  por teste).
+
 ## 1.3.0 - 2026-11-15
 
 ### Adicionado

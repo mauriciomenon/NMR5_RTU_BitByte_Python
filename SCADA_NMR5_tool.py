@@ -64,7 +64,7 @@ COMPACT_SUBTITLE_BUTTON_HEIGHT = 26
 APP_NAME = "NMR5 RTU"
 APP_TITLE = "NMR5 RTU BitByte (Python)"
 APP_SLUG = "nmr5-rtu-bitbyte-python"
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.3.1"
 # First cell of a cable group row (Laranja/Violeta): closed and open marks.
 CABLE_GROUP_CLOSED = "\u25b8 "
 CABLE_GROUP_OPEN = "\u25be "
@@ -128,6 +128,8 @@ QLabel#analogPrimaryValue, QLabel#analogPrimaryIntValue, QLabel#analogOutputValu
 QLineEdit { background: #ffffff; color: #1f2a32; border-color: #9ca6b2; }
 QLineEdit#ptnoInput { background: #ffffff; border-color: #9ca6b2; }
 QLabel#ptnoResult { background: #ffffff; border-color: #c5ccd5; color: #1f2a32; }
+QLabel#analogStatusOk { color: #4b5563; }
+QLabel#analogStatusWarning { color: #9a3412; }
 QLineEdit#analogInputNarrow, QLineEdit#analogInputWide, QComboBox#analogInputMode { border-color: #9ca6b2; }
 QPushButton { background: #edf2f7; border-color: #9ca6b2; }
 QPushButton:hover { background: #e3e9f0; }
@@ -144,6 +146,8 @@ QGroupBox#calcSection { background: #f4f5f7; border-color: #a0a7b0; }
 QLineEdit { background: #ffffff; color: #20252b; border-color: #8f969f; }
 QLineEdit#ptnoInput { background: #ffffff; border-color: #8f969f; }
 QLabel#ptnoResult { background: #f5f6f8; border-color: #a0a7b0; color: #20252b; }
+QLabel#analogStatusOk { color: #374151; }
+QLabel#analogStatusWarning { color: #9a3412; }
 QPushButton { background: #f0f2f5; border-color: #8f969f; }
 QPushButton:hover { background: #dfe3e8; }
 QTableWidget { background: #f5f6f8; alternate-background-color: #edf0f3; selection-background-color: #8d99aa; }
