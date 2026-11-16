@@ -2,6 +2,15 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
+## 1.3.2 - 2026-11-16
+
+### Corrigido
+- Tela pequena ou com escala: em 1366 x 768, ou 1920 x 1080 com escala de 125% a 150%, a janela abria mais alta
+  que a area util e o tamanho minimo nao deixava diminuir: a parte de baixo da calculadora (resultados e linha de
+  estado) ficava fora da tela. Agora a janela e o tamanho minimo nunca passam da area util da tela (a janela e
+  movida para dentro se preciso) e a coluna da calculadora ganha barra de rolagem vertical quando falta altura,
+  como na versao C++ 1.3.1. Em tela grande com escala de 100% o tamanho e o desenho sao os mesmos da 1.3.1.
+
 ## 1.3.1 - 2026-11-15
 
 ### Corrigido

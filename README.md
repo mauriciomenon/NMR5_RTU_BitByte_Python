@@ -119,9 +119,6 @@ Runtime dentro dos produtos: Python 3.15.2, PyQt6 6.12.0, Qt 6.12.0.
 
 ## Limitacoes conhecidas
 
-- Tamanho minimo da janela: cerca de 1020 x 860 pixels (escala 100%). Em tela de 1366 x 768, ou 1920 x 1080 com
-  escala de 150%, a parte de baixo da calculadora (linha de estado) fica fora da tela. Use escala de 125% ou
-  menos, ou um monitor maior. Ja era assim nas versoes anteriores.
 - O `.exe` unico roda de uma copia em `%LOCALAPPDATA%\NMR5_RTU_cache\`: uma pasta `data\` ao lado do `.exe` nao e
   lida. Para CSV externo use o `.zip` ou o instalador.
 - CSV externo invalido so e avisado no stderr, que o app de janela nao mostra: confira as tabelas depois de trocar
@@ -267,7 +264,7 @@ pesquisa). Os mesmos comandos rodam no GitHub Actions (`.github/workflows/ci.yml
 
 ## Versao
 
-Versao atual do pacote: `1.3.1`
+Versao atual do pacote: `1.3.2`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 `SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;
