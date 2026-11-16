@@ -110,10 +110,11 @@ Laranja/Violeta de faixa invalida e ignorado: o app usa a tabela embutida e so a
 
 | O que | Onde | Data | Resultado |
 | --- | --- | --- | --- |
+| `.exe` unico 1.3.2 | Windows 11 Pro 10.0.26300 amd64, tela 1920 x 1200 | 2026-11-16 | Escala 100%: mesma janela da 1.3.1 (1737 x 823, captura igual pixel a pixel fora do numero da versao no titulo). Com `QT_SCALE_FACTOR=1.4` (area util 1371 x 823): a janela cabe na tela, a calculadora ganha barra de rolagem e rolada ate o fim mostra a linha de estado. Conversor (PTNO 25063 -> BitByte 4727) e calculadora conferidos nas capturas |
 | `.exe` unico 1.3.1 | Windows 11 Pro 10.0.26300 amd64, usuario sem administrador; `.exe` numa pasta com espaco e acento e cache num `%LOCALAPPDATA%` com acento | 2026-11-15 | Abre (primeira vez em ~20 s); conversor (PTNO 25063 -> BitByte 4727 -> PTNO 25063, 10005 -> 10, avisos SOSTAT e PseudoPoint, erro para texto), calculadora (normal e `FORA ESCALA`), os seis temas, pesquisa, `Canais e protocolos` e `Sobre` conferidos em capturas; a extracao da versao anterior foi apagada sozinha |
 | Instalador 1.3.0 | Windows 11 Pro 10.0.26300 amd64 | 2026-11-15 | Atualiza a 1.2.0 instalada (mesma pasta e mesma entrada em Aplicativos), abre de `C:\Program Files\NMR5 RTU BitByte (Python)\`, desinstala sem deixar pasta, chave de registro nem atalho. O instalador 1.3.1 usa o mesmo script e nao foi reinstalado |
-| `.deb`/`.run`/`.zip` 1.3.1 | Debian 13.7 amd64 (WSL2) | 2026-11-15 | Build oficial com os 247 testes passando; o app abre (modo offscreen). Nao testado num Debian com tela |
-| Testes automatizados | Windows 11 e Debian 13 | 2026-11-15 | 247 testes `pytest` (calculos, tabelas contra as fontes, interface offscreen, contraste dos temas) |
+| `.deb`/`.run`/`.zip` 1.3.2 | Debian 13.7 amd64 (WSL2) | 2026-11-16 | Build oficial com os 249 testes passando. Nao testado num Debian com tela |
+| Testes automatizados | Windows 11 e Debian 13 | 2026-11-16 | 249 testes `pytest` (calculos, tabelas contra as fontes, interface offscreen, contraste dos temas, janela em tela pequena) |
 
 Runtime dentro dos produtos: Python 3.15.2, PyQt6 6.12.0, Qt 6.12.0.
 
