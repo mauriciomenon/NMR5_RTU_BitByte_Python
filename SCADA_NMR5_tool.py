@@ -12,6 +12,7 @@ from PyQt6.QtCore import (
     QT_VERSION_STR,
     QCoreApplication,
     QSettings,
+    QSize,
     Qt,
 )
 from PyQt6.QtGui import QAction, QActionGroup
@@ -20,6 +21,7 @@ from PyQt6.QtWidgets import (
     QApplication,
     QComboBox,
     QDialog,
+    QFrame,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
@@ -31,6 +33,7 @@ from PyQt6.QtWidgets import (
     QMenuBar,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
@@ -625,7 +628,18 @@ class App(QMainWindow):
         controls_layout.setContentsMargins(0, 0, 0, 0)
         controls_layout.setSpacing(5)
         self.setupInitialComponents(controls_layout)
-        layout.addWidget(controls_panel, 0)
+        # The calculator column scrolls when the window is shorter than it (small or scaled screens).
+        calc_scroll = QScrollArea()
+        calc_scroll.setObjectName("calcScroll")
+        calc_scroll.setWidget(controls_panel)
+        calc_scroll.setWidgetResizable(True)
+        calc_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        calc_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        # Room for the 12 px scroll bar of style.qss beside the narrowest column; without it, 490 as before.
+        calc_scroll.setMinimumWidth(482)
+        calc_scroll.setMaximumWidth(490)
+        self.calc_scroll = calc_scroll
+        layout.addWidget(calc_scroll, 0)
 
         tables_panel = QWidget()
         tables_layout = QVBoxLayout(tables_panel)
@@ -889,7 +903,21 @@ QPushButton#themeCycleButton:hover {{
 
     def fit_to_tables(self):
         """After show: split the room between the two tables as their columns need it, and widen the window
-        by what is still missing (up to the screen width), so every column is in view."""
+        by what is still missing (up to the screen width), so every column is in view.
+
+        Before that, the window and its minimum get the height of the whole calculator column (as in 1.3.1),
+        but never more than the work area of the screen: there the calculator column scrolls."""
+        screen = self.screen()
+        if screen is not None:
+            room = screen.availableGeometry().size() - (self.frameGeometry().size() - self.size())
+            needed = QSize(
+                self.minimumSizeHint().width(),
+                cast(QWidget, self.calc_scroll.widget()).minimumSizeHint().height()
+                + self.height()
+                - self.calc_scroll.height(),
+            )
+            self.setMinimumSize(needed.boundedTo(room))
+            self.resize(self.size().expandedTo(needed).boundedTo(room))
         widths = [table_width(table) for table in (self.table, self.second_table)]
         for index, width in enumerate(widths):
             self.tables_body_layout.setStretch(index, width)
@@ -1067,20 +1095,20 @@ def table_width(table):
 
 
 def widen_window(window, extra):
-    """Make the window `extra` pixels wider, never wider than its screen, and move it left if it would
-    then end past the right edge of the screen."""
-    if extra <= 0:
-        return
+    """Make the window `extra` pixels wider (if positive), never wider than its screen, and move it left or up
+    if it ends past the right or bottom edge of the screen."""
     screen = window.screen()
     if screen is None:
-        window.resize(window.width() + extra, window.height())
+        window.resize(window.width() + max(extra, 0), window.height())
         return
     available = screen.availableGeometry()
-    frame = window.frameGeometry().width() - window.width()
-    window.resize(max(min(window.width() + extra, available.width() - frame), window.width()), window.height())
-    overflow = window.frameGeometry().right() - available.right()
-    if overflow > 0:
-        window.move(max(available.left(), window.x() - overflow), window.y())
+    if extra > 0:
+        frame = window.frameGeometry().width() - window.width()
+        window.resize(max(min(window.width() + extra, available.width() - frame), window.width()), window.height())
+    right = window.frameGeometry().right() - available.right()
+    bottom = window.frameGeometry().bottom() - available.bottom()
+    if right > 0 or bottom > 0:
+        window.move(max(available.left(), window.x() - max(right, 0)), max(available.top(), window.y() - max(bottom, 0)))
 
 
 def fit_window_to_table(window, table):

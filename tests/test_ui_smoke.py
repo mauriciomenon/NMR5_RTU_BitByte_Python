@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
     QMessageBox,
+    QScrollArea,
     QStyle,
 )
 
@@ -369,10 +370,11 @@ def test_channel_window_shows_every_column_whole(window, qapp):
 
 
 class FakeWindow:
-    """Just what widen_window uses: a 1000 px window at x, with an 8 px frame, on a 1600 px screen."""
+    """Just what widen_window uses: a 1000x600 px window at (x, y), with a 640 px high frame, on a 1600x1000 px
+    screen."""
 
-    def __init__(self, x):
-        self.size, self.left = 1000, x
+    def __init__(self, x, y=0):
+        self.size, self.left, self.top = 1000, x, y
 
     def width(self):
         return self.size
@@ -384,10 +386,10 @@ class FakeWindow:
         return self.left
 
     def y(self):
-        return 0
+        return self.top
 
     def frameGeometry(self):
-        return QRect(self.left, 0, self.size + 16, 640)
+        return QRect(self.left, self.top, self.size + 16, 640)
 
     def screen(self):
         return self
@@ -398,8 +400,8 @@ class FakeWindow:
     def resize(self, width, _height):
         self.size = width
 
-    def move(self, x, _y):
-        self.left = x
+    def move(self, x, y):
+        self.left, self.top = x, y
 
 
 @pytest.mark.parametrize(
@@ -420,6 +422,33 @@ def test_widen_window_stays_inside_the_screen(x, extra, width, left):
     SCADA_NMR5_tool.widen_window(window, extra)
     assert (window.width(), window.x()) == (width, left)
     assert window.frameGeometry().right() <= window.availableGeometry().right()
+
+
+def test_widen_window_moves_a_window_that_ends_below_the_screen_up():
+    window = FakeWindow(100, 500)
+    SCADA_NMR5_tool.widen_window(window, 0)
+    # The 640 px frame now ends on the last row of the 1000 px screen; x does not change.
+    assert (window.x(), window.y()) == (100, 360)
+
+
+def test_main_window_fits_a_small_screen_and_the_calculator_scrolls(window, qapp):
+    # The offscreen screen (800x800) is shorter than the calculator column needs, like a laptop at 125-150%.
+    window.show()
+    window.fit_to_tables()
+    qapp.processEvents()
+    available = window.screen().availableGeometry()
+    assert available.contains(window.frameGeometry()), (window.frameGeometry(), available)
+    assert window.minimumWidth() <= available.width()
+    assert window.minimumHeight() <= available.height()
+    scroll = window.findChild(QScrollArea, "calcScroll")
+    bar = scroll.verticalScrollBar()
+    assert bar.isVisible() and bar.maximum() > 0
+    # Scrolled to the end, the last line of the calculator is in view.
+    bar.setValue(bar.maximum())
+    qapp.processEvents()
+    status = window.analog_panel.analog_status
+    bottom = status.mapTo(scroll.viewport(), status.rect().bottomLeft())
+    assert 0 <= bottom.y() < scroll.viewport().height()
 
 
 def test_main_tables_fit_their_content_even_with_open_groups(window, qapp):
