@@ -30,7 +30,8 @@ Nomes: todo produto comeca com nmr5-rtu-bitbyte-python (funcao + linguagem); na 
   Debian 13 amd64 a partir do Windows (WSL), um comando:
                      pwsh -NoProfile -File .\build_debian_amd64_wsl.ps1   -> dist\debian\amd64\
                      (clone em ~/src/<repo> no disco do Linux, mesmo commit, build la, copia de volta
-                      conferindo o sha256 de cada arquivo)
+                      conferindo o sha256 de cada arquivo; vale a ultima linha "Source:", do Windows: o
+                      clone Linux so busca o commit, entao o "Source:" do meio do log pode citar uma tag velha)
   Debian 13 arm64    ./build_debian_arm64.sh    -> dist/debian/arm64/
   macOS arm64        ./build_macos_arm64.sh     -> dist/macos/arm64/
   macOS amd64        ./build_macos_amd64.sh     -> dist/macos/amd64/
@@ -68,7 +69,8 @@ Windows - dist\w11\<arch>\
                                 Para liberar espaco: apagar %LOCALAPPDATA%\NMR5_RTU_cache.
   <p>-w11-<arch>-installer.exe  INSTALADOR: instala em C:\Program Files\NMR5 RTU BitByte (Python)\, cria
                                 "NMR5 RTU BitByte (Python)" no menu Iniciar; desinstalar por
-                                Configuracoes > Apps. Se existir a instalacao antiga (nmr5-rtu-pyqt), ela e
+                                Configuracoes > Apps. Uma versao anterior e atualizada no mesmo lugar (feche o
+                                app antes). Se existir a instalacao antiga (nmr5-rtu-pyqt), ela e
                                 desinstalada antes.
   <p>-w11-<arch>.zip            pasta do app; executavel:
                                 nmr5-rtu-bitbyte-python\nmr5-rtu-bitbyte-python.exe

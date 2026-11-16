@@ -10,6 +10,12 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
   1,7). Agora usam cores escuras proprias de cada tema (contraste minimo 4,5 em todos os seis temas, conferido
   por teste).
 
+### Documentacao
+- README reescrito para quem recebe o programa: link da release, qual arquivo escolher, como usar cada tela e
+  menu, versoes testadas e limitacoes conhecidas. Entre elas: o CSV externo da 1.3.0 nao vale para o `.exe`
+  unico (ele roda de uma copia em `%LOCALAPPDATA%`; use o `.zip` ou o instalador) e a janela precisa de cerca de
+  860 pixels de altura.
+
 ## 1.3.0 - 2026-11-15
 
 ### Adicionado
