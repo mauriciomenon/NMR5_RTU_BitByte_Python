@@ -2,7 +2,35 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
-## 1.3.3 - 2026-11-16
+## 1.4.0 - 2026-11-17
+
+A 1.3.3 (so a correcao do SCALE) nao foi publicada: entra inteira nesta versao.
+
+### Adicionado
+- Faixa `Unipolar` (monopolo, do limite inferior ao superior) ou `Bipolar` (dipolo, -sup..+sup, como a planilha
+  original: -20..+20 mA, INT16 -32768..32767). Em Bipolar o limite inferior e o range inferior viram espelho
+  (somente leitura) dos superiores, BIAS = 0 e SCALE = range sup; ao voltar para Unipolar os valores digitados
+  antes voltam.
+- Caminho inverso so onde e unico e exato: `BIAS (banco)` + `SCALE (banco)` + botao `Range pelo BIAS/SCALE`
+  preenche Range inf e Range sup para o transdutor dos limites (4-20 mA: min = (4 x BIAS + SCALE) / 5, max =
+  SCALE; 0-20 mA: min = BIAS, max = SCALE). Sem transdutor o inverso nao e unico (ex.: BIAS 100, SCALE 200 e
+  0-20 mA 100..200 ou 4-20 mA 120..200). Em Bipolar exige BIAS 0. INT16/HEX16 -> engenharia continua pelo campo
+  `Entrada`. BitByte -> PTNO nao mudou: casos sem resposta unica continuam como erro ou aviso.
+- Botao `Grafico`: janela com a reta do SCADA (`eng = BIAS + (SCALE - BIAS) x INT16 / 32767`), os 5 pontos da
+  planilha (min, 25%, 50%, 75%, max; no bipolar -max, -50%, 0, +50%, max) com INT16 e mA no eixo, BIAS e SCALE
+  marcados, o valor atual em destaque e a tabela de 5 pontos (engenharia, mA, INT16, HEX16 e o que o SCADA le).
+  Acompanha a calculadora enquanto aberta.
+- `Ajuda > Sobre` novo: versao, build, Python/PyQt6/Qt, autor e links clicaveis do GitHub e do GitLab.
+
+### Alterado
+- Titulo da janela curto: `NMR5 RTU BitByte 1.4.0 - Python` (o mesmo padrao nos outros apps). O nome do pacote,
+  do instalador e da pasta de instalacao continua `NMR5 RTU BitByte (Python)`.
+- Calculadora recalcula a cada campo editado, como a planilha, e nao apaga o que foi digitado: os botoes `0-20 mA`
+  e `4-20 mA` mudam so os limites de corrente (antes trocavam tambem range, entrada e valor); trocar `Entrada`
+  converte o valor para a nova unidade (mesmo ponto); um numero incompleto mostra o motivo na linha de estado,
+  sem janela de erro (a janela continua no `Calcular` e no Enter).
+- INT16 negativo como na planilha: `ROUNDDOWN(mA / sup x 32768)` (antes x 32767); positivo continua
+  `INT(mA / sup x 32767)`. So muda leituras abaixo de 0 mA.
 
 ### Corrigido
 - ERRO GRAVE na calculadora analogica: o SCALE estava errado sempre que BIAS != 0, ou seja, todo 4-20 mA e todo

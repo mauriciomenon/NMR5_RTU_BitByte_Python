@@ -26,13 +26,30 @@ class AnalogResult:
     out_of_scale: bool
 
 
+@dataclass(frozen=True)
+class TableRow:
+    measured_value: float
+    current_ma: float
+    raw_int16: int
+    raw_hex16: str
+    scada_value: float
+
+
+# Plan1 rows 12-16 of the original spreadsheet: min, 25%, 50%, 75% and max of the engineering range.
+TABLE_STEPS = (0.0, 0.25, 0.5, 0.75, 1.0)
+
+
 def calculate_analog(
-    lim_inf, lim_sup, range_inf, range_sup, value, input_mode="measured"
+    lim_inf, lim_sup, range_inf, range_sup, value, input_mode="measured", bipolar=False
 ):
-    lim_inf_value = parse_finite_float(lim_inf, "Limite inferior")
+    # Bipolar (dipole): current -sup..+sup and range -sup..+sup; the lower fields are not read.
+    lim_inf_value = None if bipolar else parse_finite_float(lim_inf, "Limite inferior")
     lim_sup_value = parse_finite_float(lim_sup, "Limite superior")
-    range_inf_value = parse_finite_float(range_inf, "Range inf")
+    range_inf_value = None if bipolar else parse_finite_float(range_inf, "Range inf")
     range_sup_value = parse_finite_float(range_sup, "Range sup")
+    if lim_inf_value is None or range_inf_value is None:
+        lim_inf_value = -lim_sup_value
+        range_inf_value = -range_sup_value
     input_value = parse_analog_input(value, input_mode)
 
     # Same rule and span messages as the C++ AnalogCalculator (qFuzzyIsNull): a near-zero divisor is an error.
@@ -82,7 +99,7 @@ def calculate_analog(
     slope = lim_sup_value * range_span / current_span
     bias = range_sup_value - slope
     scale = bias + slope
-    raw_float = (current_ma / lim_sup_value) * RAW_MAX
+    raw_float = raw_float_from_current(current_ma, lim_sup_value)
     for name, number in (
         ("Corrente (mA)", current_ma),
         ("Medido", measured_value),
@@ -110,7 +127,7 @@ def calculate_analog(
     current_low = min(lim_inf_value, lim_sup_value) - tolerance
     current_high = max(lim_inf_value, lim_sup_value) + tolerance
     out_of_sensor_range = not current_low <= current_ma <= current_high
-    out_of_raw_range = raw_int16 < 0 or raw_int16 > RAW_MAX
+    out_of_raw_range = raw_int16 < (RAW_MIN if bipolar else 0) or raw_int16 > RAW_MAX
     out_of_scale = out_of_sensor_range or out_of_raw_range
 
     return AnalogResult(
@@ -201,5 +218,58 @@ def measured_from_current(
     return ((current_ma - lim_inf_value) * range_span / current_span) + range_inf_value
 
 
+# Original spreadsheet (Plan1!C12): positive INT(mA/20*32767), else ROUNDDOWN(mA/20*32768); int() does both.
+def raw_float_from_current(current_ma, lim_sup_value):
+    ratio = current_ma / lim_sup_value
+    return ratio * (RAW_MAX if ratio > 0 else -RAW_MIN)
+
+
 def current_from_raw(raw_int16, lim_sup_value):
-    return (raw_int16 * lim_sup_value) / RAW_MAX
+    return (raw_int16 * lim_sup_value) / (RAW_MAX if raw_int16 > 0 else -RAW_MIN)
+
+
+def scada_value(bias, scale, raw_int16):
+    """What the NMR5 SCADA shows for a raw count (SDRM SOANLG: BIAS at 0 counts, SCALE at maximum counts)."""
+    return bias + (scale - bias) * raw_int16 / RAW_MAX
+
+
+def table_points(lim_inf, lim_sup, range_inf, range_sup, bipolar=False):
+    """The five rows of the original spreadsheet: eng -> mA -> INT16 -> HEX16 -> value read by the SCADA."""
+    high = parse_finite_float(range_sup, "Range sup")
+    low = -high if bipolar else parse_finite_float(range_inf, "Range inf")
+    rows = []
+    for step in TABLE_STEPS:
+        measured = high if step == 1.0 else low + (high - low) * step
+        result = calculate_analog(lim_inf, lim_sup, low, high, measured, bipolar=bipolar)
+        reading = scada_value(result.bias, result.scale, result.raw_int16)
+        rows.append(TableRow(measured, result.current_ma, result.raw_int16, result.raw_hex16, reading))
+    return rows
+
+
+def range_from_bias_scale(lim_inf, lim_sup, bias, scale, bipolar=False):
+    """Inverse path, BIAS and SCALE (as in the database) -> (range inf, range sup) for the given transducer.
+
+    Unique and exact only because the current limits are given: the same BIAS/SCALE means another range for
+    another transducer (BIAS 100, SCALE 200 is 0-20 mA 100..200 or 4-20 mA 120..200).
+    """
+    lim_sup_value = parse_finite_float(lim_sup, "Limite superior")
+    lim_inf_value = -lim_sup_value if bipolar else parse_finite_float(lim_inf, "Limite inferior")
+    bias_value = parse_finite_float(bias, "BIAS")
+    scale_value = parse_finite_float(scale, "SCALE")
+    if abs(lim_sup_value) <= NEAR_ZERO:
+        raise ValueError("Limite superior deve ser diferente de zero")
+    if abs(scale_value - bias_value) <= NEAR_ZERO:
+        raise ValueError("SCALE deve ser diferente do BIAS")
+    if bipolar:
+        # INT16 0 is the middle of a dipole range, so the SCADA reads 0 there.
+        if abs(bias_value) > NEAR_ZERO:
+            raise ValueError("Bipolar: BIAS deve ser 0 (o meio da faixa e o INT16 0)")
+        return -scale_value, scale_value
+    if abs(lim_sup_value - lim_inf_value) <= NEAR_ZERO:
+        raise ValueError("Limites de corrente invalidos")
+    # calculate_analog solved for range inf: 4-20 mA gives (4*BIAS + SCALE)/5, 0-20 mA gives BIAS.
+    low = bias_value + (scale_value - bias_value) * lim_inf_value / lim_sup_value
+    for name, number in (("Range inf", low), ("Range sup", scale_value)):
+        if not math.isfinite(number):
+            raise ValueError(f"{name}: resultado fora da faixa numerica.")
+    return low, scale_value

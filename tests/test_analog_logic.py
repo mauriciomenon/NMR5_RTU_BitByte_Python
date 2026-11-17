@@ -5,7 +5,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 
-from analog_logic import RAW_MAX, calculate_analog
+from analog_logic import (
+    RAW_MAX,
+    calculate_analog,
+    range_from_bias_scale,
+    scada_value,
+    table_points,
+)
 
 
 def test_calculate_analog_defaults():
@@ -274,3 +280,98 @@ def test_excel_calculator_table_4_20_ma_0_to_80(eng, current_ma, raw_int16):
     assert (result.bias, result.scale) == pytest.approx((-20, 80))
     # The truncated INT16 reads back within one count of the engineering value.
     assert scada_eng(result.bias, result.scale, raw_int16) == pytest.approx(eng, abs=100 / RAW_MAX)
+
+
+def test_table_matches_the_spreadsheet_unipolar_4_20_ma_0_to_80():
+    rows = table_points(4, 20, 0, 80)
+
+    assert [row.measured_value for row in rows] == [0, 20, 40, 60, 80]
+    assert [row.current_ma for row in rows] == pytest.approx([4, 8, 12, 16, 20])
+    assert [row.raw_int16 for row in rows] == [6553, 13106, 19660, 26213, 32767]
+    assert [row.raw_hex16 for row in rows] == ["0x1999", "0x3332", "0x4ccc", "0x6665", "0x7fff"]
+    # Column I of the spreadsheet: what the SCADA shows for each INT16, within one count.
+    assert [row.scada_value for row in rows] == pytest.approx([0, 20, 40, 60, 80], abs=100 / RAW_MAX)
+    assert rows[-1].scada_value == 80
+
+
+def test_table_unipolar_steps_start_at_range_inf():
+    # The spreadsheet uses span*25% (assumes min 0); the apps keep min + span*25%.
+    rows = table_points(4, 20, 50, 150)
+    assert [row.measured_value for row in rows] == [50, 75, 100, 125, 150]
+    assert [row.raw_int16 for row in rows] == [6553, 13106, 19660, 26213, 32767]
+
+
+def test_table_matches_the_spreadsheet_bipolar_0_20_ma():
+    # Bipolar (dipole): -20..+20 mA, negative INT16 is ROUNDDOWN(mA/20*32768), positive INT(mA/20*32767).
+    rows = table_points(0, 20, 0, 100, bipolar=True)
+
+    assert [row.measured_value for row in rows] == [-100, -50, 0, 50, 100]
+    assert [row.current_ma for row in rows] == pytest.approx([-20, -10, 0, 10, 20])
+    assert [row.raw_int16 for row in rows] == [-32768, -16384, 0, 16383, 32767]
+    assert [row.raw_hex16 for row in rows] == ["0x8000", "0xc000", "0x0000", "0x3fff", "0x7fff"]
+    assert [row.scada_value for row in rows] == pytest.approx([-100, -50, 0, 50, 100], abs=2 * 100 / RAW_MAX)
+
+
+def test_bipolar_uses_the_upper_limits_only_and_has_bias_zero():
+    typed = calculate_analog(4, 20, 30, 100, -50, bipolar=True)
+
+    assert typed == calculate_analog(-20, 20, -100, 100, -50, bipolar=True)
+    # The lower fields are mirrors in bipolar: not read, so a stale or empty text is no error.
+    assert typed == calculate_analog("--", 20, "", 100, -50, bipolar=True)
+    assert (typed.bias, typed.scale) == (0, 100)
+    assert typed.current_ma == -10
+    assert typed.raw_int16 == -16384
+    assert typed.out_of_scale is False
+    assert calculate_analog(0, 20, 0, 100, -100, bipolar=True).out_of_scale is False
+    assert calculate_analog(0, 20, 0, 100, -100.01, bipolar=True).out_of_scale is True
+
+
+def test_unipolar_negative_reading_is_out_of_scale_and_uses_the_negative_rule():
+    result = calculate_analog(0, 20, 0, 100, -50)
+
+    assert result.current_ma == -10
+    assert result.raw_int16 == -16384
+    assert result.out_of_scale is True
+
+
+@pytest.mark.parametrize(("raw", "current_ma", "measured"), [(-32768, -20, -100), (-16384, -10, -50), (32767, 20, 100)])
+def test_bipolar_raw_input_goes_back_to_ma_and_eng(raw, current_ma, measured):
+    result = calculate_analog(0, 20, 0, 100, raw, "raw_int16", bipolar=True)
+
+    assert result.current_ma == current_ma
+    assert result.measured_value == measured
+    assert result.raw_int16 == raw
+
+
+@pytest.mark.parametrize(("limits", "expected"), SCADA_VECTORS[:5])
+def test_range_from_bias_scale_inverts_the_calculator_exactly(limits, expected):
+    lim_inf, lim_sup, range_inf, range_sup = limits
+
+    assert range_from_bias_scale(lim_inf, lim_sup, *expected) == (range_inf, range_sup)
+
+
+def test_range_from_bias_scale_needs_the_transducer_because_it_is_not_unique_without_it():
+    # Same BIAS/SCALE, different transducer, different range (762 points of the DB4 are like this).
+    assert range_from_bias_scale(0, 20, 100, 200) == (100, 200)
+    assert range_from_bias_scale(4, 20, 100, 200) == (120, 200)
+    # The spreadsheet rule for 4-20 mA: min = (4*BIAS + SCALE)/5.
+    assert range_from_bias_scale(4, 20, "-2,5", "10") == (0, 10)
+
+
+def test_range_from_bias_scale_bipolar_and_errors():
+    assert range_from_bias_scale(4, 20, 0, 100, bipolar=True) == (-100, 100)
+    with pytest.raises(ValueError, match="^Bipolar: BIAS deve ser 0"):
+        range_from_bias_scale(0, 20, -25, 100, bipolar=True)
+    with pytest.raises(ValueError, match="^SCALE deve ser diferente do BIAS$"):
+        range_from_bias_scale(4, 20, 5, 5)
+    with pytest.raises(ValueError, match="^Limites de corrente invalidos$"):
+        range_from_bias_scale(20, 20, -25, 100)
+    with pytest.raises(ValueError, match="^Limite superior deve ser diferente de zero$"):
+        range_from_bias_scale(4, 0, -25, 100)
+    with pytest.raises(ValueError, match="^BIAS: valor numerico invalido"):
+        range_from_bias_scale(4, 20, "abc", 100)
+
+
+def test_scada_value_reads_bias_at_zero_and_scale_at_full_scale():
+    assert scada_value(-25, 100, 0) == -25
+    assert scada_value(-25, 100, RAW_MAX) == 100

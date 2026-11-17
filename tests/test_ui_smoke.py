@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QDialog,
+    QLabel,
     QMessageBox,
     QScrollArea,
     QStyle,
@@ -64,7 +65,8 @@ def window(qapp, warnings):
 
 def test_title_and_about_name_the_app_language_and_version(window):
     version = SCADA_NMR5_tool.APP_VERSION
-    assert window.windowTitle() == f"NMR5 RTU BitByte (Python) {version}"
+    # Short title, same pattern in every app; the install name stays "NMR5 RTU BitByte (Python)".
+    assert window.windowTitle() == f"NMR5 RTU BitByte {version} - Python"
     lines = window.about_text().splitlines()
     # Source run: no build file next to the module.
     assert lines[:3] == [
@@ -75,8 +77,24 @@ def test_title_and_about_name_the_app_language_and_version(window):
     assert lines[3].startswith(f"Python {sys.version.split()[0]}, PyQt6 ")
     assert lines[4:] == [
         "Autor: Mauricio Menon",
-        "Codigo: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python",
+        "GitHub: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python",
+        "GitLab: https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_python",
     ]
+
+
+def test_about_dialog_has_clickable_github_and_gitlab_links(window, monkeypatch):
+    shown = []
+    monkeypatch.setattr(QDialog, "exec", lambda dialog: shown.append(dialog) or 0)
+    window.show_about()
+
+    label = shown[0].findChild(QLabel, "aboutText")
+    assert label.openExternalLinks()
+    assert label.textFormat() == Qt.TextFormat.RichText
+    html = label.text()
+    assert 'href="https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"' in html
+    assert 'href="https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_python"' in html
+    assert f"{SCADA_NMR5_tool.APP_VERSION} (build dev)" in html
+    assert shown[0].windowTitle() == "Sobre"
 
 
 def test_build_label_reads_the_file_written_by_the_build(tmp_path):
@@ -217,16 +235,129 @@ def test_value_outside_int16_shows_no_raw(window, warnings):
     assert panel.analog_status.objectName() == "analogStatusWarning"
 
 
-def test_preset_resets_input_mode(window, warnings):
+def type_into(field, text):
+    """What a user typing does: new text plus textEdited (setText alone does not emit it)."""
+    field.setText(text)
+    field.textEdited.emit(text)
+
+
+def test_preset_changes_only_the_transducer(window, warnings):
     panel = window.analog_panel
+    type_into(panel.analog_range_sup, "100")
+    type_into(panel.analog_measured, "50")
     panel.analog_input_mode.setCurrentText("HEX16")
 
     panel.preset_0_20.click()
 
     assert warnings == []
-    assert panel.analog_input_mode.currentText() == "Medido"
-    assert panel.analog_measured_result.text() == "10"
-    assert panel.analog_raw_int.text() == "16383"
+    assert (panel.analog_lim_inf.text(), panel.analog_lim_sup.text()) == ("0", "20")
+    assert (panel.analog_range_inf.text(), panel.analog_range_sup.text()) == ("0", "100")
+    assert panel.analog_input_mode.currentText() == "HEX16"
+    # The HEX16 typed for 4-20 mA is kept and read again with 0-20 mA.
+    assert panel.analog_measured.text() == "0x4ccc"
+    assert panel.analog_bias.text() == "0"
+    assert panel.analog_scale.text() == "100"
+
+
+def test_every_edit_recalculates_without_clearing_fields(window, warnings):
+    panel = window.analog_panel
+    type_into(panel.analog_range_sup, "100")
+    assert (panel.analog_bias.text(), panel.analog_scale.text()) == ("-25", "100")
+    type_into(panel.analog_measured, "50")
+    assert panel.analog_raw_int.text() == "19660"
+
+    # Half-typed number: the reason goes to the status line, no dialog, nothing typed is cleared.
+    type_into(panel.analog_range_sup, "-")
+    assert warnings == []
+    assert panel.analog_status.text() == "Range sup: valor numerico invalido."
+    assert panel.analog_status.objectName() == "analogStatusWarning"
+    assert panel.analog_measured.text() == "50"
+    type_into(panel.analog_range_sup, "80")
+    assert (panel.analog_bias.text(), panel.analog_scale.text()) == ("-20", "80")
+    assert panel.analog_measured.text() == "50"
+
+
+def test_changing_entrada_converts_the_value_to_the_new_unit(window, warnings):
+    panel = window.analog_panel
+    type_into(panel.analog_range_sup, "80")
+    type_into(panel.analog_measured, "40")
+
+    panel.analog_input_mode.setCurrentText("mA")
+    assert panel.analog_measured.text() == "12"
+    panel.analog_input_mode.setCurrentText("INT16")
+    assert panel.analog_measured.text() == "19660"
+    panel.analog_input_mode.setCurrentText("HEX16")
+    assert panel.analog_measured.text() == "0x4ccc"
+    # INT16 19660 is 39.9994 (truncated count), the honest reading of the converted value.
+    assert panel.analog_measured_result.text() == "39.9994"
+    assert warnings == []
+
+
+def test_bipolar_mirrors_the_lower_fields_and_gives_them_back(window, warnings):
+    panel = window.analog_panel
+    type_into(panel.analog_range_sup, "100")
+    type_into(panel.analog_measured, "-50")
+
+    panel.analog_range_mode.setCurrentText("Bipolar")
+    assert (panel.analog_lim_inf.text(), panel.analog_range_inf.text()) == ("-20", "-100")
+    assert panel.analog_lim_inf.isReadOnly() and panel.analog_range_inf.isReadOnly()
+    assert (panel.analog_bias.text(), panel.analog_scale.text()) == ("0", "100")
+    assert (panel.analog_current.text(), panel.analog_raw_int.text()) == ("-10", "-16384")
+    assert panel.analog_raw_hex.text() == "0xc000"
+    assert panel.analog_status.objectName() == "analogStatusOk"
+    type_into(panel.analog_range_sup, "200")
+    assert panel.analog_range_inf.text() == "-200"
+
+    panel.analog_range_mode.setCurrentText("Unipolar")
+    assert (panel.analog_lim_inf.text(), panel.analog_range_inf.text()) == ("4", "0")
+    assert not panel.analog_lim_inf.isReadOnly()
+    assert warnings == []
+
+
+def test_range_from_bias_scale_button_fills_the_range(window, warnings):
+    panel = window.analog_panel
+    panel.analog_db_bias.setText("-25")
+    panel.analog_db_scale.setText("100")
+    panel.inverse_button.click()
+    assert (panel.analog_range_inf.text(), panel.analog_range_sup.text()) == ("0", "100")
+    assert (panel.analog_bias.text(), panel.analog_scale.text()) == ("-25", "100")
+
+    panel.preset_0_20.click()
+    panel.inverse_button.click()
+    assert (panel.analog_range_inf.text(), panel.analog_range_sup.text()) == ("-25", "100")
+    assert warnings == []
+
+    panel.analog_range_mode.setCurrentText("Bipolar")
+    panel.inverse_button.click()
+    assert warnings == [("Erro", "Bipolar: BIAS deve ser 0 (o meio da faixa e o INT16 0)")]
+    # The range is not touched when the inverse is not unique.
+    assert panel.analog_range_sup.text() == "100"
+
+
+def test_chart_shows_the_five_point_table_and_follows_the_calculator(window, qapp, warnings):
+    panel = window.analog_panel
+    type_into(panel.analog_range_sup, "80")
+    panel.chart_button.click()
+    dialog = panel.chart_dialog
+    assert dialog.isVisible()
+    assert dialog.windowTitle() == "Grafico BIAS/SCALE"
+    column = [dialog.table.item(row, 2).text() for row in range(5)]
+    assert column == ["6553", "13106", "19660", "26213", "32767"]
+    assert dialog.summary.text().startswith("BIAS -20  |  SCALE 80  |  Unipolar")
+    assert not dialog.chart.grab().isNull()
+
+    panel.analog_range_mode.setCurrentText("Bipolar")
+    qapp.processEvents()
+    column = [dialog.table.item(row, 2).text() for row in range(5)]
+    assert column == ["-32768", "-16384", "0", "16383", "32767"]
+    assert dialog.chart.marker is not None
+    assert not dialog.chart.grab().isNull()
+
+    type_into(panel.analog_lim_sup, "x")
+    assert dialog.summary.text() == "Sem grafico: Limite superior: valor numerico invalido."
+    assert not dialog.chart.grab().isNull()
+    assert warnings == []
+    dialog.close()
 
 
 def test_pseudo_point_zero_is_shown_as_result(window, warnings):

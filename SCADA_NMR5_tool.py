@@ -1,6 +1,7 @@
 #!/usr/bin/env -S uv run python
 
 import json
+import math
 import sys
 from datetime import date
 from functools import partial
@@ -11,11 +12,21 @@ from PyQt6.QtCore import (
     PYQT_VERSION_STR,
     QT_VERSION_STR,
     QCoreApplication,
+    QPointF,
+    QRectF,
     QSettings,
     QSize,
     Qt,
 )
-from PyQt6.QtGui import QAction, QActionGroup
+from PyQt6.QtGui import (
+    QAction,
+    QActionGroup,
+    QColor,
+    QPainter,
+    QPalette,
+    QPen,
+    QPolygonF,
+)
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -42,7 +53,15 @@ from PyQt6.QtWidgets import (
 )
 
 import table_copy
-from analog_logic import calculate_analog
+from analog_logic import (
+    RAW_MAX,
+    RAW_MIN,
+    calculate_analog,
+    parse_finite_float,
+    range_from_bias_scale,
+    scada_value,
+    table_points,
+)
 from bitbyte_data import (
     CABLE_COLOR_DATA,
     CABLE_GROUP_RINGS,
@@ -67,7 +86,7 @@ COMPACT_SUBTITLE_BUTTON_HEIGHT = 26
 APP_NAME = "NMR5 RTU"
 APP_TITLE = "NMR5 RTU BitByte (Python)"
 APP_SLUG = "nmr5-rtu-bitbyte-python"
-APP_VERSION = "1.3.3"
+APP_VERSION = "1.4.0"
 # First cell of a cable group row (Laranja/Violeta): closed and open marks.
 CABLE_GROUP_CLOSED = "\u25b8 "
 CABLE_GROUP_OPEN = "\u25be "
@@ -78,6 +97,10 @@ CABLE_GROUP_TOOLTIP = "Clique (ou Enter/Espaco) para abrir ou fechar os 9 condut
 CABLE_GROUP_HELP = "Grupos Laranja e Violeta: clique na linha (ou Enter/Espaco) abre e fecha os 9 condutores."
 APP_AUTHOR = "Mauricio Menon"
 APP_URL = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"
+APP_GITLAB_URL = "https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_python"
+# Short window title, same pattern in every NMR5 RTU BitByte app; the details are in Ajuda > Sobre.
+APP_LANGUAGE = "Python"
+APP_WINDOW_TITLE = f"NMR5 RTU BitByte {APP_VERSION} - {APP_LANGUAGE}"
 APP_FUNCTION = "Conversao BitByte/PTNO, calculadora analogica, UTRs e cabos do SCADA NMR5."
 # Written next to this file by the official build (scripts/python); absent in a source run ("build dev").
 BUILD_INFO_PATH = Path(__file__).with_name("build_info.json")
@@ -116,6 +139,220 @@ def make_selectable(label):
     label.setTextInteractionFlags(
         Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard
     )
+
+
+def format_number(value):
+    """Number for an input field: up to 10 significant digits, no float noise, no '-0'."""
+    return f"{value + 0.0:.10g}"
+
+
+# Row names of the five-point table, as in the spreadsheet (Plan1 rows 12-16).
+TABLE_STEPS_TEXT = ("min", "25%", "50%", "75%", "max")
+BIPOLAR_STEPS_TEXT = ("-max", "-50%", "0", "+50%", "max")
+
+
+def nice_step(span, count=5):
+    """Grid step of 1, 2, 2.5 or 5 times a power of ten giving about `count` divisions."""
+    raw = abs(span) / count or 1.0
+    power = 10 ** math.floor(math.log10(raw))
+    return next(m * power for m in (1, 2, 2.5, 5, 10) if m * power >= raw)
+
+
+class AnalogChart(QWidget):
+    """SCADA line eng = BIAS + (SCALE - BIAS) * INT16 / 32767 with the five spreadsheet points and the value."""
+
+    def __init__(self):
+        super().__init__()
+        self.setMinimumSize(620, 340)
+        self.rows = []
+        self.bias = self.scale = 0.0
+        self.bipolar = False
+        self.marker = None
+        self.accents = ("#fe8019", "#fabd2f")
+
+    def set_data(self, rows, bias, scale, bipolar, marker, accents):
+        self.rows, self.bias, self.scale, self.bipolar = rows, bias, scale, bipolar
+        self.marker, self.accents = marker, accents
+        self.update()
+
+    def paintEvent(self, _event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        palette = self.palette()
+        background = palette.color(QPalette.ColorRole.Window)
+        foreground = palette.color(QPalette.ColorRole.WindowText)
+        painter.fillRect(self.rect(), background)
+        if not self.rows:
+            painter.setPen(foreground)
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Sem grafico: confira os campos da calculadora")
+            return
+        accent, second = (QColor(c) for c in self.accents)
+        faint = QColor(foreground)
+        faint.setAlpha(45)
+        muted = QColor(foreground)
+        muted.setAlpha(150)
+
+        x_low = RAW_MIN if self.bipolar else 0
+        y_values = [self.bias, self.scale, scada_value(self.bias, self.scale, x_low)]
+        y_values += [row.measured_value for row in self.rows]
+        marker = self.marker if self.marker and x_low <= self.marker[0] <= RAW_MAX else None
+        if marker:
+            y_values.append(marker[1])
+        step = nice_step(max(y_values) - min(y_values))
+        # 1% slack: -100.003 (INT16 -32768 read with /32767) must not open a whole extra grid step.
+        y_min = math.floor(min(y_values) / step + 0.01) * step
+        y_max = math.ceil(max(y_values) / step - 0.01) * step
+        if y_max == y_min:
+            y_max = y_min + step
+        plot = QRectF(self.rect()).adjusted(78, 40, -34, -62)
+
+        def point(raw, eng):
+            x = plot.left() + (raw - x_low) / (RAW_MAX - x_low) * plot.width()
+            y = plot.bottom() - (eng - y_min) / (y_max - y_min) * plot.height()
+            return QPointF(x, y)
+
+        painter.setFont(self.font())
+        # Horizontal grid with the engineering values.
+        tick = y_min
+        while tick <= y_max + step / 2:
+            y = point(x_low, tick).y()
+            painter.setPen(QPen(muted if abs(tick) < step / 1e6 else faint, 1))
+            painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
+            painter.setPen(foreground)
+            painter.drawText(QRectF(4, y - 9, plot.left() - 10, 18), Qt.AlignmentFlag.AlignRight, f"{tick:.6g}")
+            tick += step
+        # Vertical grid on the INT16 of the table rows (and INT16 0), with the mA below.
+        ticks = {x_low: None, 0: None}
+        ticks.update({row.raw_int16: row.current_ma for row in self.rows})
+        for raw, current in sorted(ticks.items()):
+            x = point(raw, y_min).x()
+            painter.setPen(QPen(faint, 1))
+            painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()))
+            painter.setPen(foreground)
+            label = str(raw) if current is None else f"{raw}\n{current:.4g} mA"
+            painter.drawText(QRectF(x - 45, plot.bottom() + 4, 90, 34), Qt.AlignmentFlag.AlignHCenter, label)
+        painter.setPen(QPen(muted, 1))
+        painter.drawRect(plot)
+        painter.setPen(foreground)
+        painter.drawText(
+            QRectF(plot.left(), 6, plot.width(), 30),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            "SCADA: eng = BIAS + (SCALE - BIAS) x INT16 / 32767",
+        )
+        painter.drawText(
+            QRectF(plot.left(), self.height() - 20, plot.width(), 18), Qt.AlignmentFlag.AlignHCenter, "INT16 (mA)"
+        )
+
+        # Below the transducer range (e.g. 0..4 mA of a 4-20 mA) the same line, dashed: it ends at BIAS on INT16 0.
+        first = self.rows[0].raw_int16
+        if first > x_low:
+            painter.setPen(QPen(muted, 2, Qt.PenStyle.DashLine))
+            painter.drawLine(
+                point(x_low, scada_value(self.bias, self.scale, x_low)),
+                point(first, scada_value(self.bias, self.scale, first)),
+            )
+        painter.setPen(QPen(accent, 3))
+        painter.drawLine(point(first, scada_value(self.bias, self.scale, first)), point(RAW_MAX, self.scale))
+
+        def dot(at, fill, radius=5.0):
+            painter.setPen(QPen(background, 2))
+            painter.setBrush(fill)
+            painter.drawEllipse(at, radius, radius)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        def label(at, text, color, below=False):
+            painter.setPen(color)
+            box = QRectF(at.x() - 110, at.y() + (8 if below else -26), 220, 18)
+            box.moveLeft(min(max(box.left(), plot.left() + 2), plot.right() - box.width() - 2))
+            align = Qt.AlignmentFlag.AlignHCenter
+            if at.x() > plot.right() - 60:
+                align = Qt.AlignmentFlag.AlignRight
+            elif at.x() < plot.left() + 60:
+                align = Qt.AlignmentFlag.AlignLeft
+            painter.drawText(box, align, text)
+
+        if all(row.raw_int16 != 0 for row in self.rows):
+            at = point(0, self.bias)
+            dot(at, foreground, 4.0)
+            label(at, f"BIAS {self.bias:.6g}", foreground, below=self.bias > (y_min + y_max) / 2)
+        for row in self.rows:
+            at = point(row.raw_int16, row.scada_value)
+            dot(at, accent)
+            if row.raw_int16 == RAW_MAX:
+                text = f"SCALE {self.scale:.6g}"
+            elif row.raw_int16 == 0:
+                text = f"BIAS {self.bias:.6g}"
+            else:
+                text = f"{row.measured_value:.6g}"
+            label(at, text, foreground)
+        if marker:
+            at = point(marker[0], marker[1])
+            painter.setPen(QPen(second, 2))
+            painter.setBrush(background)
+            painter.drawPolygon(
+                QPolygonF([at + QPointF(0, -8), at + QPointF(8, 0), at + QPointF(0, 8), at + QPointF(-8, 0)])
+            )
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            label(at, f"valor {marker[2]:.6g} (INT16 {marker[0]})", second, below=True)
+
+
+class AnalogChartDialog(QDialog):
+    TABLE_HEADERS = ("Engenharia", "mA", "INT16", "HEX16", "SCADA le")
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("Grafico BIAS/SCALE")
+        layout = QVBoxLayout(self)
+        self.summary = QLabel()
+        self.summary.setObjectName("chartSummary")
+        make_selectable(self.summary)
+        layout.addWidget(self.summary)
+        self.chart = AnalogChart()
+        layout.addWidget(self.chart, 1)
+        self.table = QTableWidget(len(TABLE_STEPS_TEXT), len(self.TABLE_HEADERS))
+        self.table.setObjectName("chartTable")
+        self.table.setHorizontalHeaderLabels(self.TABLE_HEADERS)
+        self.table.setVerticalHeaderLabels(TABLE_STEPS_TEXT)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        cast(QHeaderView, self.table.horizontalHeader()).setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+
+        layout.addWidget(self.table)
+        self.resize(860, 680)
+
+    def update_data(self, lim_inf, lim_sup, range_inf, range_sup, bipolar, result, accents):
+        try:
+            rows = table_points(lim_inf, lim_sup, range_inf, range_sup, bipolar)
+        except (ValueError, OverflowError) as exc:
+            self.summary.setText(f"Sem grafico: {exc}")
+            self.chart.set_data([], 0.0, 0.0, bipolar, None, accents)
+            self.table.clearContents()
+            return
+        first = calculate_analog(lim_inf, lim_sup, range_inf, range_sup, rows[0].measured_value, bipolar=bipolar)
+        mode = "Bipolar" if bipolar else "Unipolar"
+        currents = f"{rows[0].current_ma:.4g} a {rows[-1].current_ma:.4g} mA"
+        self.summary.setText(f"BIAS {first.bias:.6g}  |  SCALE {first.scale:.6g}  |  {mode}, {currents}")
+        marker = None
+        if result is not None and result.raw_hex16 != "--":
+            reading = scada_value(result.bias, result.scale, result.raw_int16)
+            marker = (result.raw_int16, reading, result.measured_value)
+        self.chart.set_data(rows, first.bias, first.scale, bipolar, marker, accents)
+        for index, row in enumerate(rows):
+            cells = (
+                f"{row.measured_value:.6g}",
+                f"{row.current_ma:.6g}",
+                str(row.raw_int16),
+                row.raw_hex16,
+                f"{row.scada_value:.6g}",
+            )
+            for column, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.table.setItem(index, column, item)
+        self.table.setVerticalHeaderLabels(BIPOLAR_STEPS_TEXT if bipolar else TABLE_STEPS_TEXT)
+        # Exactly the five rows, no empty band below them.
+        header = cast(QHeaderView, self.table.horizontalHeader())
+        rows_height = cast(QHeaderView, self.table.verticalHeader()).length()
+        self.table.setFixedHeight(header.height() + rows_height + 2 * self.table.frameWidth())
 
 
 THEME_STYLE_OVERRIDES = {
@@ -232,6 +469,23 @@ class AnalogPanel(QGroupBox):
         self.analog_input_mode = QComboBox()
         self.analog_input_mode.addItems(["Medido", "mA", "INT16", "HEX16"])
         self.analog_input_mode.setObjectName("analogInputMode")
+        self.analog_input_mode.setAccessibleName("Entrada")
+        self.analog_range_mode = QComboBox()
+        self.analog_range_mode.addItems(["Unipolar", "Bipolar"])
+        self.analog_range_mode.setObjectName("analogInputMode")
+        self.analog_range_mode.setAccessibleName("Faixa")
+        self.analog_range_mode.setToolTip(
+            "Unipolar (monopolo): faixa do limite inferior ao superior.\n"
+            "Bipolar (dipolo): -sup..+sup, INT16 -32768..32767 (como a planilha original)."
+        )
+        self.analog_db_bias = QLineEdit()
+        self.analog_db_bias.setObjectName("analogInputNarrow")
+        self.analog_db_bias.setPlaceholderText("BIAS")
+        self.analog_db_bias.setAccessibleName("BIAS do banco")
+        self.analog_db_scale = QLineEdit()
+        self.analog_db_scale.setObjectName("analogInputNarrow")
+        self.analog_db_scale.setPlaceholderText("SCALE")
+        self.analog_db_scale.setAccessibleName("SCALE do banco")
         self.analog_current = QLabel("--")
         self.analog_current.setObjectName("analogOutputValue")
         self.analog_measured_result = QLabel("--")
@@ -266,11 +520,20 @@ class AnalogPanel(QGroupBox):
 
         self.preset_4_20 = QPushButton("4-20 mA")
         self.preset_4_20.setObjectName("analogPresetButton")
-        self.preset_4_20.setToolTip("Automacao: 4-20mA com escala 0-10")
+        self.preset_4_20.setToolTip("Transdutor 4-20 mA (unipolar); range e valor ficam como estao")
         self.preset_4_20.clicked.connect(self.apply_4_20_preset)
         self.preset_0_20 = QPushButton("0-20 mA")
         self.preset_0_20.setObjectName("analogPresetButton")
+        self.preset_0_20.setToolTip("Transdutor 0-20 mA (unipolar); range e valor ficam como estao")
         self.preset_0_20.clicked.connect(self.apply_0_20_preset)
+        self.inverse_button = self.create_compact_button("Range pelo BIAS/SCALE", 170)
+        self.inverse_button.setToolTip(
+            "Preenche Range inf e Range sup a partir do BIAS e SCALE do banco, para o transdutor dos limites acima"
+        )
+        self.inverse_button.clicked.connect(self.apply_bias_scale)
+        self.chart_button = self.create_compact_button("Grafico", ANALOG_CONTROL_WIDTH)
+        self.chart_button.setToolTip("Reta do SCADA e tabela de 5 pontos, como na planilha original")
+        self.chart_button.clicked.connect(self.show_chart)
         self.preset_0_20.setFixedWidth(ANALOG_CONTROL_WIDTH)
         self.preset_4_20.setFixedWidth(ANALOG_CONTROL_WIDTH)
         self.preset_0_20.setFixedHeight(ANALOG_ROW_HEIGHT)
@@ -285,6 +548,9 @@ class AnalogPanel(QGroupBox):
         self.analog_range_sup.setFixedWidth(ANALOG_CONTROL_WIDTH)
         self.analog_input_mode.setFixedWidth(ANALOG_CONTROL_WIDTH)
         self.analog_measured.setFixedWidth(ANALOG_CONTROL_WIDTH)
+        self.analog_range_mode.setFixedWidth(ANALOG_CONTROL_WIDTH)
+        self.analog_db_bias.setFixedWidth(ANALOG_CONTROL_WIDTH)
+        self.analog_db_scale.setFixedWidth(ANALOG_CONTROL_WIDTH)
         for field in (
             self.analog_lim_inf,
             self.analog_lim_sup,
@@ -292,6 +558,9 @@ class AnalogPanel(QGroupBox):
             self.analog_range_sup,
             self.analog_input_mode,
             self.analog_measured,
+            self.analog_range_mode,
+            self.analog_db_bias,
+            self.analog_db_scale,
         ):
             field.setFixedHeight(ANALOG_ROW_HEIGHT)
 
@@ -311,6 +580,8 @@ class AnalogPanel(QGroupBox):
         )
         current_layout.addWidget(self.preset_0_20, 1, 1)
         current_layout.addWidget(self.preset_4_20, 1, 3)
+        current_layout.addWidget(self.create_inline_label("Faixa", ANALOG_LABEL_WIDTH), 2, 0)
+        current_layout.addWidget(self.analog_range_mode, 2, 1)
         analog_layout.addWidget(current_box)
 
         scale_box = QGroupBox("Escala do equipamento")
@@ -333,9 +604,17 @@ class AnalogPanel(QGroupBox):
             self.create_inline_label("Valor", ANALOG_LABEL_WIDTH), 1, 2
         )
         scale_layout.addWidget(self.analog_measured, 1, 3)
-        scale_layout.addWidget(
-            self.analog_button, 2, 0, 1, 4, Qt.AlignmentFlag.AlignHCenter
-        )
+        scale_layout.addWidget(self.create_inline_label("BIAS (banco)", ANALOG_LABEL_WIDTH), 2, 0)
+        scale_layout.addWidget(self.analog_db_bias, 2, 1)
+        scale_layout.addWidget(self.create_inline_label("SCALE (banco)", ANALOG_LABEL_WIDTH), 2, 2)
+        scale_layout.addWidget(self.analog_db_scale, 2, 3)
+        buttons_layout = QHBoxLayout()
+        buttons_layout.setSpacing(8)
+        buttons_layout.addStretch(1)
+        for button in (self.analog_button, self.inverse_button, self.chart_button):
+            buttons_layout.addWidget(button)
+        buttons_layout.addStretch(1)
+        scale_layout.addLayout(buttons_layout, 3, 0, 1, 4)
         analog_layout.addWidget(scale_box)
 
         result_box = QGroupBox("Resultado")
@@ -365,6 +644,21 @@ class AnalogPanel(QGroupBox):
         analog_layout.addWidget(result_box)
 
         analog_layout.addWidget(self.analog_status)
+        # Lower limits typed in Unipolar, given back when the user leaves Bipolar.
+        self.unipolar_lows = None
+        self.last_result = None
+        self.chart_dialog = None
+        # Like the spreadsheet: every edit recalculates the rest and nothing the user typed is cleared.
+        for field in (
+            self.analog_lim_inf,
+            self.analog_lim_sup,
+            self.analog_range_inf,
+            self.analog_range_sup,
+            self.analog_measured,
+        ):
+            field.textEdited.connect(self.recalculate)
+        self.analog_input_mode.currentTextChanged.connect(self.convert_value_to_mode)
+        self.analog_range_mode.currentTextChanged.connect(self.set_range_mode)
         self.calculate_analog(show_warning=False)
 
     def create_compact_button(self, text, width, height=COMPACT_SUBTITLE_BUTTON_HEIGHT):
@@ -389,7 +683,33 @@ class AnalogPanel(QGroupBox):
         layout.setColumnStretch(4, 1)
         return layout
 
+    def is_bipolar(self):
+        return self.analog_range_mode.currentText() == "Bipolar"
+
+    def chart_inputs(self):
+        return (
+            self.analog_lim_inf.text(),
+            self.analog_lim_sup.text(),
+            self.analog_range_inf.text(),
+            self.analog_range_sup.text(),
+            self.is_bipolar(),
+        )
+
+    def recalculate(self, _text=None):
+        self.calculate_analog(show_warning=False)
+
     def calculate_analog(self, show_warning=True):
+        bipolar = self.is_bipolar()
+        if bipolar:
+            # Read-only mirrors of the upper fields: what the bipolar calculation really uses.
+            for low, high in (
+                (self.analog_lim_inf, self.analog_lim_sup),
+                (self.analog_range_inf, self.analog_range_sup),
+            ):
+                try:
+                    low.setText(format_number(-parse_finite_float(high.text(), "")))
+                except ValueError:
+                    low.setText("--")
         try:
             result = calculate_analog(
                 self.analog_lim_inf.text(),
@@ -398,8 +718,10 @@ class AnalogPanel(QGroupBox):
                 self.analog_range_sup.text(),
                 self.analog_measured.text(),
                 self.current_analog_input_mode(),
+                bipolar,
             )
         except (ValueError, OverflowError) as exc:
+            self.last_result = None
             for label in (
                 self.analog_measured_result,
                 self.analog_current,
@@ -411,15 +733,20 @@ class AnalogPanel(QGroupBox):
                 self.analog_primary_int,
             ):
                 label.setText("--")
-            self.set_analog_status("--", warning=False)
+            if isinstance(exc, OverflowError):
+                message = "Valor fora da faixa numerica suportada."
+            else:
+                message = str(exc)
             if show_warning:
-                if isinstance(exc, OverflowError):
-                    message = "Valor fora da faixa numerica suportada."
-                else:
-                    message = str(exc)
+                self.set_analog_status("--", warning=False)
                 QMessageBox.warning(self, "Erro", message)
+            else:
+                # While typing: the reason goes to the status line, no dialog in the middle of a number.
+                self.set_analog_status(message, warning=True)
+            self.refresh_chart()
             return
 
+        self.last_result = result
         # Outside int16 there is no valid raw count to show.
         raw_text = "--" if result.raw_hex16 == "--" else str(result.raw_int16)
         self.analog_measured_result.setText(f"{result.measured_value:.6g}")
@@ -431,6 +758,68 @@ class AnalogPanel(QGroupBox):
         self.analog_primary_hex.setText(result.raw_hex16)
         self.analog_primary_int.setText(f"INT16 {raw_text}")
         self.set_analog_status(self.format_analog_status(result), result.out_of_scale)
+        self.refresh_chart()
+
+    def set_range_mode(self, mode_text):
+        bipolar = mode_text == "Bipolar"
+        if bipolar and self.unipolar_lows is None:
+            self.unipolar_lows = (self.analog_lim_inf.text(), self.analog_range_inf.text())
+        elif not bipolar and self.unipolar_lows is not None:
+            lim_inf, range_inf = self.unipolar_lows
+            self.unipolar_lows = None
+            self.analog_lim_inf.setText(lim_inf)
+            self.analog_range_inf.setText(range_inf)
+        for field in (self.analog_lim_inf, self.analog_range_inf):
+            field.setReadOnly(bipolar)
+        self.calculate_analog(show_warning=False)
+
+    def convert_value_to_mode(self, mode_text):
+        # The same point in the new unit, so changing Entrada never moves the reading.
+        result = self.last_result
+        if result is not None:
+            valid_raw = result.raw_hex16 != "--"
+            text = {
+                "Medido": format_number(result.measured_value),
+                "mA": format_number(result.current_ma),
+                "INT16": str(result.raw_int16) if valid_raw else None,
+                "HEX16": result.raw_hex16 if valid_raw else None,
+            }[mode_text]
+            if text is not None:
+                self.analog_measured.setText(text)
+        self.calculate_analog(show_warning=False)
+
+    def apply_bias_scale(self):
+        bipolar = self.is_bipolar()
+        try:
+            low, high = range_from_bias_scale(
+                self.analog_lim_inf.text(),
+                self.analog_lim_sup.text(),
+                self.analog_db_bias.text(),
+                self.analog_db_scale.text(),
+                bipolar,
+            )
+        except ValueError as exc:
+            QMessageBox.warning(self, "Erro", str(exc))
+            return
+        self.analog_range_sup.setText(format_number(high))
+        if not bipolar:
+            self.analog_range_inf.setText(format_number(low))
+        self.calculate_analog()
+
+    def show_chart(self):
+        if self.chart_dialog is None:
+            self.chart_dialog = AnalogChartDialog(self.window())
+        self.chart_dialog.show()
+        self.refresh_chart()
+        self.chart_dialog.raise_()
+        self.chart_dialog.activateWindow()
+
+    def refresh_chart(self):
+        dialog = self.chart_dialog
+        if dialog is None or not dialog.isVisible():
+            return
+        theme = getattr(self.window(), "current_theme", "gruvbox")
+        dialog.update_data(*self.chart_inputs(), self.last_result, THEME_ACCENTS.get(theme, THEME_ACCENTS["gruvbox"]))
 
     def set_analog_status(self, text, warning):
         if warning:
@@ -444,21 +833,22 @@ class AnalogPanel(QGroupBox):
             status_style.polish(self.analog_status)
 
     def apply_4_20_preset(self):
-        self.apply_preset("4", "20", "0", "10", "5")
+        self.apply_preset("4", "20")
 
     def apply_0_20_preset(self):
-        self.apply_preset("0", "20", "0", "20", "10")
+        self.apply_preset("0", "20")
 
-    def apply_preset(self, lim_inf, lim_sup, range_inf, range_sup, measured):
+    def apply_preset(self, lim_inf, lim_sup):
+        # Only the transducer changes: range, Entrada and Valor stay as the user typed them.
+        self.analog_range_mode.setCurrentText("Unipolar")
         self.analog_lim_inf.setText(lim_inf)
         self.analog_lim_sup.setText(lim_sup)
-        self.analog_range_inf.setText(range_inf)
-        self.analog_range_sup.setText(range_sup)
-        self.analog_input_mode.setCurrentText("Medido")
-        self.analog_measured.setText(measured)
         self.calculate_analog()
 
     def reset_values(self):
+        self.analog_range_mode.setCurrentText("Unipolar")
+        self.analog_db_bias.clear()
+        self.analog_db_scale.clear()
         self.analog_lim_inf.setText("4")
         self.analog_lim_sup.setText("20")
         self.analog_range_inf.setText("0")
@@ -582,7 +972,7 @@ class SostatPanel(QGroupBox):
 class App(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"{APP_TITLE} {APP_VERSION}")
+        self.setWindowTitle(APP_WINDOW_TITLE)
         self.about_versions = {
             "python": sys.version.split()[0],
             "pyqt6": PYQT_VERSION_STR,
@@ -806,12 +1196,56 @@ QPushButton#themeCycleButton:hover {{
             APP_FUNCTION,
             f"Python {versions['python']}, PyQt6 {versions['pyqt6']} (Qt {versions['qt']})",
             f"Autor: {APP_AUTHOR}",
-            f"Codigo: {APP_URL}",
+            f"GitHub: {APP_URL}",
+            f"GitLab: {APP_GITLAB_URL}",
         ]
         return "\n".join(lines)
 
+    def about_html(self):
+        versions = self.about_versions
+        accent = THEME_ACCENTS[self.current_theme][0]
+        link = f'style="color: {accent}; text-decoration: none;"'
+        rows = (
+            ("Versao", f"{APP_VERSION} ({build_label()})"),
+            ("Linguagem", f"Python {versions['python']}"),
+            ("Interface", f"PyQt6 {versions['pyqt6']}, Qt {versions['qt']}"),
+            ("Autor", APP_AUTHOR),
+            ("GitHub", f'<a {link} href="{APP_URL}">{APP_URL.removeprefix("https://")}</a>'),
+            ("GitLab", f'<a {link} href="{APP_GITLAB_URL}">{APP_GITLAB_URL.removeprefix("https://")}</a>'),
+        )
+        table = "".join(
+            f'<tr><td style="padding: 3px 14px 3px 0;"><b>{name}</b></td><td style="padding: 3px 0;">{value}</td></tr>'
+            for name, value in rows
+        )
+        return (
+            f'<p style="font-size: 17pt; font-weight: 600; margin: 0;">NMR5 RTU BitByte</p>'
+            f'<p style="font-size: 11pt; margin: 2px 0 10px 0; color: {accent};">{APP_TITLE}</p>'
+            f'<p style="margin: 0 0 10px 0;">{APP_FUNCTION}</p>'
+            f"<table>{table}</table>"
+        )
+
     def show_about(self):
-        QMessageBox.about(self, "Sobre", self.about_text())
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Sobre")
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(22, 18, 22, 14)
+        text = QLabel(self.about_html())
+        text.setObjectName("aboutText")
+        text.setTextFormat(Qt.TextFormat.RichText)
+        # Links open in the browser; the rest can be selected and copied.
+        text.setOpenExternalLinks(True)
+        text.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextBrowserInteraction | Qt.TextInteractionFlag.TextSelectableByKeyboard
+        )
+        layout.addWidget(text)
+        close = QPushButton("Fechar")
+        close.clicked.connect(dialog.accept)
+        close_row = QHBoxLayout()
+        close_row.addStretch(1)
+        close_row.addWidget(close)
+        layout.addLayout(close_row)
+        self.about_dialog = dialog
+        dialog.exec()
 
     def reset_all(self):
         self.sostat_panel.limpar_valores()
@@ -1147,7 +1581,7 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     # Qt appends the display name to a window title that does not end with it, so it carries the version too.
-    app.setApplicationDisplayName(f"{APP_TITLE} {APP_VERSION}")
+    app.setApplicationDisplayName(APP_WINDOW_TITLE)
     window = App()
     window.show()
     window.fit_to_tables()

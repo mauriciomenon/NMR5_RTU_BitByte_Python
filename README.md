@@ -53,18 +53,29 @@ de volta nao e o inverso exato (SOSTAT 0-2047).
 
 ### Conversao Raw Counts - Bias/Scale (calculadora analogica)
 
-1. `Limite inferior` e `Limite superior`: corrente do transdutor em mA (botoes `0-20 mA` e `4-20 mA` preenchem
-   valores tipicos e calculam).
-2. `Range inf` e `Range sup`: escala do equipamento (unidade de engenharia).
-3. `Entrada`: o que o campo `Valor` contem - `Medido` (unidade de engenharia), `mA`, `INT16` (-32768 a 32767) ou
-   `HEX16` (0x0000 a 0xffff, com ou sem `0x`).
-4. `Calcular` (ou Enter no campo `Valor`).
+1. `Limite inferior` e `Limite superior`: corrente do transdutor em mA. Os botoes `0-20 mA` e `4-20 mA` trocam so
+   esses dois limites (range, entrada e valor ficam como estao).
+2. `Faixa`: `Unipolar` (monopolo, do limite inferior ao superior) ou `Bipolar` (dipolo, -sup..+sup, como a
+   planilha original: -20..+20 mA e INT16 -32768..32767). Em Bipolar o limite inferior e o range inferior mostram
+   o negativo dos superiores e nao sao editaveis; voltando para Unipolar os valores de antes voltam.
+3. `Range inf` e `Range sup`: escala do equipamento (unidade de engenharia).
+4. `Entrada`: o que o campo `Valor` contem - `Medido` (unidade de engenharia), `mA`, `INT16` (-32768 a 32767) ou
+   `HEX16` (0x0000 a 0xffff, com ou sem `0x`). Trocar a entrada converte o valor para a nova unidade (mesmo ponto).
+5. Cada campo editado recalcula o resto na hora, como a planilha, sem apagar o que foi digitado. Numero incompleto
+   mostra o motivo na linha de estado. `Calcular` (ou Enter no campo `Valor`) abre uma mensagem se houver erro.
+6. Caminho inverso: `BIAS (banco)` e `SCALE (banco)` + `Range pelo BIAS/SCALE` preenchem Range inf e Range sup
+   para o transdutor dos limites (4-20 mA: min = (4 x BIAS + SCALE) / 5, max = SCALE; 0-20 mA: min = BIAS,
+   max = SCALE; Bipolar: BIAS tem que ser 0). So existe com o transdutor definido: o mesmo BIAS/SCALE da outra
+   faixa com outro transdutor.
+7. `Grafico`: janela com a reta do SCADA, os 5 pontos da planilha (min, 25%, 50%, 75%, max; no bipolar -max,
+   -50%, 0, +50%, max) com INT16 e mA no eixo, BIAS e SCALE marcados, o valor atual em destaque e a tabela
+   engenharia / mA / INT16 / HEX16 / o que o SCADA le. Acompanha a calculadora enquanto aberta.
 
-O quadro `Resultado` mostra HEX16 e INT16 em destaque e, abaixo, Medido, mA, BIAS, SCALE, INT16 e HEX16. INT16 =
-parte inteira de (corrente / limite superior) x 32767 (sem arredondar, igual as versoes Java e C++). A linha de
-baixo mostra corrente, % do range e % do raw; `FORA ESCALA` aparece quando a corrente sai dos limites ou o INT16
-fica negativo ou acima de 32767 (fora de 16 bits, INT16 e HEX16 mostram `--`). Aceita virgula ou ponto decimal.
-Valor invalido, range com inicio igual ao fim ou limite superior zero abrem uma mensagem de erro.
+O quadro `Resultado` mostra HEX16 e INT16 em destaque e, abaixo, Medido, mA, BIAS, SCALE, INT16 e HEX16. INT16
+como na planilha: positivo = parte inteira de (corrente / limite superior) x 32767; negativo = (corrente / limite
+superior) x 32768 arredondado para zero. A linha de baixo mostra corrente, % do range e % do raw; `FORA ESCALA`
+aparece quando a corrente sai dos limites ou o INT16 sai da faixa (negativo em Unipolar; fora de 16 bits, INT16 e
+HEX16 mostram `--`). Aceita virgula ou ponto decimal.
 
 BIAS e SCALE sao os valores do SCADA NMR5 (tabela RANGER_SOANLG): `eng = BIAS + (SCALE - BIAS) x INT16 / 32767`.
 BIAS e o valor de engenharia em INT16 = 0 e SCALE o valor em INT16 = 32767 (fundo de escala, nao a inclinacao).
@@ -98,8 +109,9 @@ Exemplo: 4-20 mA, 0..100 -> BIAS -25, SCALE 100. Ate a 1.3.2 o SCALE saia errado
   C++). O tema fica gravado em `%APPDATA%\NMR5\nmr5-rtu-bitbyte-python.ini` (Windows) ou
   `~/.config/NMR5/nmr5-rtu-bitbyte-python.ini` (Linux) e volta na proxima vez. A bolinha colorida no alto da
   tabela de UTRs tambem troca o tema.
-- `Ajuda > Sobre`: nome, versao, numero e data do build, funcao, versoes de Python/PyQt6/Qt, autor e link do
-  codigo.
+- `Ajuda > Sobre`: nome, versao, numero e data do build, funcao, versoes de Python/PyQt6/Qt, autor e links
+  clicaveis do codigo no GitHub e no GitLab. O titulo da janela e curto (`NMR5 RTU BitByte 1.4.0 - Python`); o
+  nome do pacote e da pasta de instalacao continua `NMR5 RTU BitByte (Python)`.
 
 ### CSV externo (opcional)
 
@@ -272,7 +284,7 @@ pesquisa). Os mesmos comandos rodam no GitHub Actions (`.github/workflows/ci.yml
 
 ## Versao
 
-Versao atual do pacote: `1.3.3`
+Versao atual do pacote: `1.4.0`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 `SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;
