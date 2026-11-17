@@ -75,7 +75,14 @@ from bitbyte_data import (
     check_cable_rows,
     load_rows,
 )
-from bitbyte_logic import bitbyte_from_ptno_result, ptno_from_bitbyte_result
+from bitbyte_logic import (
+    BITBYTE_LABEL,
+    PTNO_LABEL,
+    SCOPE_NOTE,
+    TIMESTAMP_NOTE,
+    bitbyte_from_ptno_result,
+    ptno_from_bitbyte_result,
+)
 
 ANALOG_LABEL_WIDTH = 108
 ANALOG_CONTROL_WIDTH = 96
@@ -87,7 +94,7 @@ COMPACT_SUBTITLE_BUTTON_HEIGHT = 26
 APP_NAME = "NMR5 RTU"
 APP_TITLE = "NMR5 RTU BitByte (Python)"
 APP_SLUG = "nmr5-rtu-bitbyte-python"
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 # First cell of a cable group row (Laranja/Violeta): closed and open marks.
 CABLE_GROUP_CLOSED = "\u25b8 "
 CABLE_GROUP_OPEN = "\u25be "
@@ -892,14 +899,15 @@ class SostatPanel(QGroupBox):
     def __init__(self):
         super().__init__("Conversão de Pontos SCADA")
         self.setObjectName("sostatPanel")
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.setMaximumHeight(166)
+        # Maximum, not Fixed: the height follows the wrapped note at the real width.
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         bitbyte_layout = QVBoxLayout(self)
         bitbyte_layout.setContentsMargins(8, 30, 8, 8)
         bitbyte_layout.setSpacing(1)
 
         self.entry_input = QLineEdit()
         self.entry_input.setPlaceholderText("Digite PTNO ou BitByte")
+        self.entry_input.setToolTip(f"{PTNO_LABEL} ou {BITBYTE_LABEL}")
         self.entry_input.setObjectName("ptnoInput")
         self.entry_input.setFixedHeight(SEARCH_ROW_HEIGHT)
         entry_row = QHBoxLayout()
@@ -934,12 +942,22 @@ class SostatPanel(QGroupBox):
         bitbyte_button = self.createButton(
             "BitByte", self.calcula_1, buttons_layout, compact=True
         )
+        ptno_button.setToolTip(f"Calcula o {PTNO_LABEL}; o numero digitado e o {BITBYTE_LABEL}")
+        bitbyte_button.setToolTip(f"Calcula o {BITBYTE_LABEL}; o numero digitado e o {PTNO_LABEL}")
         ptno_button.setFixedWidth(84)
         bitbyte_button.setFixedWidth(84)
         ptno_button.setFixedHeight(COMPACT_SUBTITLE_BUTTON_HEIGHT)
         bitbyte_button.setFixedHeight(COMPACT_SUBTITLE_BUTTON_HEIGHT)
         buttons_layout.addStretch(1)
         bitbyte_layout.addLayout(buttons_layout)
+        bitbyte_layout.addSpacing(10)
+
+        # Field legend, fixed scope note of the rule and timestamp remark (same texts in the five apps).
+        self.scope_note = QLabel(f"{PTNO_LABEL}. {BITBYTE_LABEL}.\n{SCOPE_NOTE}\n{TIMESTAMP_NOTE}")
+        self.scope_note.setObjectName("rtuTableNote")
+        self.scope_note.setWordWrap(True)
+        make_selectable(self.scope_note)
+        bitbyte_layout.addWidget(self.scope_note)
 
     def createButton(self, text, function, layout, compact=False):
         button = QPushButton(text)

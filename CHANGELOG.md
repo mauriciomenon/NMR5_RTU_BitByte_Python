@@ -2,6 +2,41 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
+## 1.5.0 - 2026-11-17
+
+Correcao do conversor digital (SOSTAT). A mesma regra, os mesmos textos e os mesmos vetores de teste valem nos 5
+apps (Web, Python, Java, C++ e Rust).
+
+### Corrigido
+- O conversor respondia "erro" para enderecos validos. Ele so conhecia parte dos blocos de 2 bits (4WAY e LATCH)
+  da Secao 21.4 do SDRM: 25000-25063, 36000-36063 e 36088-36095. Enderecos que existem no banco davam "Entrada
+  fora dos intervalos validos" nos dois sentidos: 36086/5798 e 36087/5799 (UTR509A e UTR618A), 25133/4869 e
+  25143/4887 (ECCANDE). Agora valem os quatro blocos inteiros, nos dois sentidos:
+  20000-20255 <-> 4096-4599 (4WAY sem timestamp), 25000-25255 <-> 4608-5111 (4WAY com timestamp),
+  33000-33255 <-> 5120-5623 (LATCH sem timestamp) e 36000-36255 <-> 5632-6135 (LATCH com timestamp), com
+  d = PTNO - inicio do bloco e BitByte = int(d / 8) x 16 + d mod 8 + base. Na volta, a metade vazia de cada grupo
+  de 16 BitBytes (restos 8 a 15) continua erro. O caso especial 36088-36095 saiu: a formula do bloco da o mesmo
+  numero.
+- Nenhuma resposta que ja era numero mudou: conferido de -5 a 70000 nos dois sentidos contra a regra da 1.4.0
+  (888 entradas em cada sentido passaram de "erro" para numero).
+
+### Alterado
+- BitByte 7000-8192 continua dando 0, com o aviso novo: "Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha
+  endereco IEC (BITBYT = 0). SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco." (antes:
+  "PseudoPoint retorna PTNO 0").
+- BitByte 0-2047: aviso "2WAY sem timestamp (Secao 21)" (antes: "2WAY sem timestamp, verificar se e analogico"; um
+  ponto de SOSTAT nunca e analogico).
+- Nota fixa no conversor e no README dizendo onde a regra vale: "Regra da Secao 21 do SDRM (IEC-870-5 nao
+  balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria:
+  consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR:
+  BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT
+  - 25000)."
+- Os nomes dos campos sao o contrario das colunas do banco; a tela agora diz: "PTNO (endereco IEC = BITBYT no
+  banco)" e "BitByte (ponto NM = PNTNO no banco)", na legenda abaixo dos botoes e nas dicas do campo e dos botoes.
+  Os campos e os numeros nao mudaram.
+- "Com/sem timestamp (pelo bloco do endereco; o tipo de SOE real esta no banco, SOETYP)." na mesma nota.
+- O painel do conversor ficou mais alto para caber a nota; em tela pequena a coluna da esquerda rola, como antes.
+
 ## 1.4.0 - 2026-11-17
 
 A 1.3.3 (so a correcao do SCALE) nao foi publicada: entra inteira nesta versao.

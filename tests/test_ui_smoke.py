@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
     QStyle,
 )
 
+import bitbyte_logic
 import SCADA_NMR5_tool
 import table_copy
 
@@ -429,8 +430,29 @@ def test_pseudo_point_zero_is_shown_as_result(window, warnings):
     panel.entry_input.setText("7000")
     panel.calcula_2()
 
-    assert warnings == [("Atencao", "PseudoPoint retorna PTNO 0")]
+    assert warnings == [("Atencao", bitbyte_logic.PSEUDO_POINT)]
+    assert bitbyte_logic.PSEUDO_POINT.startswith("Faixa de pseudo ponto (7000-8192): nas UTRs padrao")
     assert panel.entry_ptno_bitbyte_resultbox.text() == "0"
+
+
+def test_converter_shows_the_scope_note_and_the_database_column_names(window, warnings):
+    panel = window.sostat_panel
+    note = panel.scope_note.text()
+    assert "PTNO (endereco IEC = BITBYT no banco). BitByte (ponto NM = PNTNO no banco)." in note
+    assert bitbyte_logic.SCOPE_NOTE in note
+    assert bitbyte_logic.SCOPE_NOTE.startswith("Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as")
+    assert bitbyte_logic.SCOPE_NOTE.endswith("os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).")
+    assert "(pelo bloco do endereco; o tipo de SOE real esta no banco, SOETYP)" in note
+    assert "BITBYT" in panel.entry_input.toolTip() and "PNTNO" in panel.entry_input.toolTip()
+    # The scope note is in the README too, word for word.
+    readme = " ".join((Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8").split())
+    assert bitbyte_logic.SCOPE_NOTE in readme
+
+    # A point of the database that the old rule refused (UTR509A, UTR618A).
+    panel.entry_input.setText("36086")
+    panel.calcula_1()
+    assert warnings == []
+    assert panel.entry_ptno_bitbyte_resultbox.text() == "5798"
 
 
 def test_rtu_table_note_names_the_full_protocols(window):

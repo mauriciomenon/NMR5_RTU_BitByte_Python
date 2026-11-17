@@ -36,20 +36,37 @@ cabos com o campo de pesquisa.
 Digite o numero no campo e clique no botao do valor que quer obter: `BitByte` (o numero digitado e um PTNO) ou
 `PTNO` (o numero digitado e um BitByte). `x` limpa. O resultado pode ser selecionado e copiado.
 
-| Entrada | Faixas aceitas | Resultado |
-| --- | --- | --- |
-| PTNO (botao `BitByte`) | 0-2047 | o mesmo numero, com o aviso "Calculadora para SOSTAT, verifique a SOANLG para pontos analogicos" |
-| | 10000-11023 | (PTNO - 10000) x 2 |
-| | 15000-16023 | (PTNO - 15000) x 2 + 2048 |
-| | 25000-25063, 36000-36063, 36088-36095 | blocos de 8 PTNO por 16 BitByte (4608-4727, 5632-5751, 5808-5815) |
-| BitByte (botao `PTNO`) | 0-2047 (par) | 10000 + BitByte / 2, com o aviso "2WAY sem timestamp, verificar se e analogico" |
-| | 2048-4095 (par) | 15000 + (BitByte - 2048) / 2 |
-| | 4608-4727, 5632-5751 (8 primeiros de cada bloco de 16), 5808-5815 | 25000-25063, 36000-36063, 36088-36095 |
-| | 7000-8192 | 0 (PseudoPoint), com aviso |
+Os nomes dos campos sao os do app, nao os do banco: **PTNO (endereco IEC = BITBYT no banco)** e **BitByte (ponto
+NM = PNTNO no banco)**. Quem copia do banco digita a coluna `BITBYT` como PTNO e a coluna `PNTNO` como BitByte. A
+mesma legenda fica na tela, abaixo dos botoes, e nas dicas (tooltip) do campo e dos botoes.
 
-Texto ou numero negativo: "Entrada invalida". Numero fora das faixas (ou BitByte impar onde so vale par):
-"Entrada fora dos intervalos validos". As regras sao as da versao Java original, inclusive a parte em que a conta
-de volta nao e o inverso exato (SOSTAT 0-2047).
+Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4,
+CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD,
+UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os
+pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).
+
+| Tipo | PTNO (endereco IEC, `BITBYT`) | BitByte (ponto NM, `PNTNO`) | Regra (d = PTNO - inicio do bloco) |
+| --- | --- | --- | --- |
+| SOSTAT | 0-2047 | 0-2047 | PTNO -> BitByte: o mesmo numero, com o aviso "Calculadora para SOSTAT, verifique a SOANLG para pontos analogicos" |
+| 2WAY sem timestamp | 10000-11023 | 0-2046, so par | BitByte = d x 2. Na volta, aviso "2WAY sem timestamp (Secao 21)" |
+| 2WAY com timestamp | 15000-16023 | 2048-4094, so par | BitByte = d x 2 + 2048 |
+| 4WAY sem timestamp | 20000-20255 | 4096-4599 | BitByte = int(d / 8) x 16 + d mod 8 + 4096 |
+| 4WAY com timestamp | 25000-25255 | 4608-5111 | BitByte = int(d / 8) x 16 + d mod 8 + 4608 |
+| LATCH sem timestamp | 33000-33255 | 5120-5623 | BitByte = int(d / 8) x 16 + d mod 8 + 5120 |
+| LATCH com timestamp | 36000-36255 | 5632-6135 | BitByte = int(d / 8) x 16 + d mod 8 + 5632 |
+| PseudoPoint | - | 7000-8192 | BitByte -> PTNO retorna 0, com o aviso "Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha endereco IEC (BITBYT = 0). SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco." |
+
+Nos blocos de 4WAY e LATCH, de cada 16 BitBytes so os 8 primeiros existem (restos 0 a 7); os outros 8 dao erro.
+Com/sem timestamp (pelo bloco do endereco; o tipo de SOE real esta no banco, SOETYP).
+
+Texto ou numero negativo: "Entrada invalida". Numero fora das faixas (BitByte impar onde so vale par, metade vazia
+de um bloco de 16, 6144-6999, acima de 8192): "Entrada fora dos intervalos validos". A conta de volta nao e o
+inverso exato na faixa 0-2047: PTNO 0-2047 devolve o mesmo numero, e BitByte 0-2047 e sempre lido como 2WAY sem
+timestamp.
+
+Ate a 1.4.0 o app so conhecia parte dos blocos de 4WAY e LATCH (25000-25063, 36000-36063 e 36088-36095) e
+respondia "erro" para enderecos validos que existem no banco, como 36086/5798 e 25133/4869. Nenhum resultado que
+ja era numero mudou.
 
 ### Conversao Raw Counts - Bias/Scale (calculadora analogica)
 
@@ -110,7 +127,7 @@ Exemplo: 4-20 mA, 0..100 -> BIAS -25, SCALE 100. Ate a 1.3.2 o SCALE saia errado
   `~/.config/NMR5/nmr5-rtu-bitbyte-python.ini` (Linux) e volta na proxima vez. A bolinha colorida no alto da
   tabela de UTRs tambem troca o tema.
 - `Ajuda > Sobre`: nome, versao, numero e data do build, funcao, versoes de Python/PyQt6/Qt, autor e links
-  clicaveis do codigo no GitHub e no GitLab. O titulo da janela e curto (`NMR5 RTU BitByte 1.4.0 - Python`); o
+  clicaveis do codigo no GitHub e no GitLab. O titulo da janela e curto (`NMR5 RTU BitByte 1.5.0 - Python`); o
   nome do pacote e da pasta de instalacao continua `NMR5 RTU BitByte (Python)`.
 
 ### CSV externo (opcional)
@@ -284,7 +301,7 @@ pesquisa). Os mesmos comandos rodam no GitHub Actions (`.github/workflows/ci.yml
 
 ## Versao
 
-Versao atual do pacote: `1.4.0`
+Versao atual do pacote: `1.5.0`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 `SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;

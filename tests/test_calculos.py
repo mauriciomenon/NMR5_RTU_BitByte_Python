@@ -15,8 +15,11 @@ from bitbyte_logic import (
 INVALID = "Entrada invalida"
 OUT_OF_RANGE = "Entrada fora dos intervalos validos"
 SOSTAT = "Calculadora para SOSTAT, verifique a SOANLG para pontos analogicos"
-TWO_WAY = "2WAY sem timestamp, verificar se e analogico"
-PSEUDO = "PseudoPoint retorna PTNO 0"
+TWO_WAY = "2WAY sem timestamp (Secao 21)"
+PSEUDO = (
+    "Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha endereco IEC (BITBYT = 0). "
+    "SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco."
+)
 
 
 @pytest.mark.parametrize(
@@ -34,14 +37,18 @@ PSEUDO = "PseudoPoint retorna PTNO 0"
         (16024, -1),
         (25000, 4608),
         (25063, 4727),
-        (25064, -1),
+        (25064, 4736),
+        (25255, 5111),
+        (25256, -1),
         (36000, 5632),
         (36063, 5751),
-        (36064, -1),
-        (36087, -1),
+        (36064, 5760),
+        (36087, 5799),
         (36088, 5808),
         (36095, 5815),
-        (36096, -1),
+        (36096, 5824),
+        (36255, 6135),
+        (36256, -1),
     ],
 )
 def test_ptno_range_boundaries(ptno, expected):
@@ -56,8 +63,9 @@ def test_ptno_range_boundaries(ptno, expected):
         (2048, 15000),
         (4094, 16023),
         (4095, -1),
-        (4096, -1),
+        (4096, 20000),
         (4607, -1),
+        (4104, -1),
         (4608, 25000),
         (4727, 25063),
         (4728, -1),
@@ -83,7 +91,7 @@ def test_bitbyte_from_ptno_result_messages():
     # Text and negative numbers are invalid input; a number outside every range is out of range (as in C++).
     for value in ("-1", "abc", "1.5", "", None):
         assert bitbyte_from_ptno_result(value) == (-1, INVALID, "Erro")
-    for value in ("2048", "36087", " 99999 "):
+    for value in ("2048", "36256", " 99999 "):
         assert bitbyte_from_ptno_result(value) == (-1, OUT_OF_RANGE, "Erro")
 
 
@@ -117,7 +125,7 @@ def test_calculo_1_valid_ranges():
 
 
 def test_calculo_1_invalid_ranges():
-    for value in ("invalid", "-1", "2050", "12000", "20000", "36070", "40000"):
+    for value in ("invalid", "-1", "2050", "12000", "20256", "36256", "40000"):
         assert bitbyte_from_ptno(value) == -1
 
 
@@ -145,8 +153,8 @@ def test_calculo_2_invalid_ranges():
         "2047",
         "2049",
         "4616",
-        "4736",
-        "5760",
+        "4744",
+        "5768",
         "5816",
         "9000",
     ):
@@ -168,7 +176,7 @@ def test_java_compatible_collision_is_intentional():
 
 def test_ptno_to_bitbyte_and_back_is_exact_for_every_ptno_from_10000():
     # Parity with the Web calculator: the inverse is only used where it is unique.
-    for ptno in range(10000, 36096):
+    for ptno in range(10000, 36257):
         bitbyte = bitbyte_from_ptno(str(ptno))
         if bitbyte >= 0:
             assert ptno_from_bitbyte(str(bitbyte)) == ptno, ptno
