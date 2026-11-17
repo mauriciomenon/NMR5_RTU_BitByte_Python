@@ -43,6 +43,8 @@ apps (Web, Python, Java, C++ e Rust).
 ### Adicionado
 - `Ajuda > Guia NMR5`: o guia de pontos analogicos e digitais (mesmo conteudo nos 5 apps) numa janela propria, nao
   modal, com figuras (2x em tela HiDPI) e indice com links. Vai em todos os produtos (pasta `guia/`).
+- O "?" das excecoes do conversor ficou do tamanho da linha de texto (era um botao redondo grande). Escala de tela
+  exata (125%, 150%) sem arredondar nem esticar bitmap: texto nitido em HiDPI.
 
 ### Corrigido (auditoria externa, item 14)
 - CSV externo de cabos com faixas de grupo que nao sao 4 pares e 9 fios (ex.: pares `17-18`, fios `51-52`)

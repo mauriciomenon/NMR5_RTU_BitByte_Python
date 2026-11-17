@@ -1665,6 +1665,8 @@ class CableTable(QTableWidget):
 
 
 def main():
+    # Exact scale factors (125%, 150%): Qt draws text and widgets at the real DPI, no rounding nor bitmap stretch.
+    QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     # Qt appends the display name to a window title that does not end with it, so it carries the version too.

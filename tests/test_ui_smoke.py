@@ -509,6 +509,9 @@ def test_converter_texts_are_the_canonical_ones(window, warnings):
         "UTRIDB, UTRIBCAL, AGC*, STAUTR). CD01, ECCANDE, 765kV-P e 765kV-A: 4WAY com PNTNO = 4096 + 2 x (BITBYT - 25000)."
     )
     assert (panel.scope_hint.text(), panel.scope_hint.accessibleName()) == ("?", "Excecoes")
+    # A small "?" about one line of the note high, not a big round button.
+    window.show()
+    assert panel.scope_hint.height() <= panel.scope_note.fontMetrics().height() + 2  # 1 px border on each side
     assert panel.scope_hint.toolTip() == f"<p>{exceptions}</p>"
     assert panel.scope_hint.accessibleDescription() == exceptions
     assert panel.field_label.text() == "BITBYT (endereco IEC) ou PNTNO (ponto NM)"
