@@ -407,8 +407,13 @@ class GuideWindow(QMainWindow):
         self.browser = GuideBrowser()
         self.browser.setObjectName("guideBrowser")
         self.browser.setSearchPaths([str(GUIDE_DIR)])
-        # The guide is a fixed light page, also under a dark app theme.
-        self.browser.setStyleSheet("QTextBrowser { background: #ffffff; color: #1d232b; border: 0; }")
+        # The guide is a fixed light page (scroll bars included), also under a dark app or Windows theme.
+        self.setStyleSheet(
+            "QMainWindow, QTextBrowser { background: #ffffff; color: #1d232b; border: 0; }"
+            "QScrollBar:vertical, QScrollBar:horizontal { background: #eef1f5; width: 12px; height: 12px; }"
+            "QScrollBar::handle { background: #b4bcc6; border-radius: 4px; min-height: 24px; min-width: 24px; }"
+            "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
+        )
         self.browser.setSource(QUrl.fromLocalFile(str(GUIDE_DIR / "guia.html")))
         self.setCentralWidget(self.browser)
         self.resize(900, 760)
@@ -1351,6 +1356,8 @@ QPushButton#themeCycleButton:hover {{
 
         self.analog_panel = AnalogPanel()
         layout.addWidget(self.analog_panel)
+        # Maximized: the extra height goes below the calculator, not into gaps between the panels.
+        layout.addStretch(1)
 
     def setupMainTable(self, layout):
         panel = QWidget()
