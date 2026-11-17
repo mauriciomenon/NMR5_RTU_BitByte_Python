@@ -2,6 +2,18 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
+## 1.3.3 - 2026-11-16
+
+### Corrigido
+- ERRO GRAVE na calculadora analogica: o SCALE estava errado sempre que BIAS != 0, ou seja, todo 4-20 mA e todo
+  0-20 mA com range inferior diferente de zero. O app mostrava a inclinacao (variacao de engenharia de INT16 0 a
+  32767) no lugar do SCALE. No SCADA NMR5 (planilha original e tabela RANGER_SOANLG do banco) vale
+  `eng = BIAS + (SCALE - BIAS) * INT16 / 32767`: SCALE e o valor de engenharia em INT16 = 32767. Exemplos: 4-20 mA,
+  0..100 dava BIAS -25 e SCALE 125 (certo: SCALE 100); 4-20 mA, 0..80 dava SCALE 100 (certo: 80); 0-20 mA, -36..36
+  dava SCALE 72 (certo: 36). Errado desde a 0.2.1 ate a 1.3.2. O BIAS e as conversoes medido, mA, INT16 e HEX16
+  sempre estiveram certos e nao mudaram. Quem copiou o SCALE do app para o banco com BIAS != 0 deve conferir.
+  Casos com BIAS = 0 (0-20 mA com range a partir de 0, bipolar simetrico) ja davam o SCALE certo.
+
 ## 1.3.2 - 2026-11-16
 
 ### Corrigido

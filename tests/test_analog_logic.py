@@ -5,16 +5,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 
-from analog_logic import calculate_analog
+from analog_logic import RAW_MAX, calculate_analog
 
 
-def test_calculate_analog_defaults_match_rawcounts_v12():
+def test_calculate_analog_defaults():
     result = calculate_analog(4, 20, 0, 10, 5)
 
     assert result.current_ma == 12.0
     assert result.measured_value == 5.0
     assert result.bias == -2.5
-    assert result.scale == 12.5
+    assert result.scale == 10
     assert result.raw_int16 == 19660
     assert result.raw_hex16 == "0x4ccc"
     assert result.range_percent == 50.0
@@ -22,13 +22,13 @@ def test_calculate_analog_defaults_match_rawcounts_v12():
     assert result.out_of_scale is False
 
 
-def test_calculate_analog_scaled_range_keeps_v12_formula():
+def test_calculate_analog_scaled_range():
     result = calculate_analog(4, 20, 0, 100, 50)
 
     assert result.current_ma == 12.0
     assert result.measured_value == 50.0
     assert result.bias == -25.0
-    assert result.scale == 125.0
+    assert result.scale == 100
     assert result.raw_int16 == 19660
     assert result.raw_hex16 == "0x4ccc"
     assert result.range_percent == 50.0
@@ -224,3 +224,53 @@ def test_decimal_comma_and_whitespace_are_accepted():
     assert result == calculate_analog(4, 20, 0, 10, 4.5)
     with pytest.raises(ValueError, match="^Valor: valor numerico invalido"):
         calculate_analog(4, 20, 0, 10, "1.234,5")
+
+
+def scada_eng(bias, scale, raw_int16):
+    # NMR5 SCADA (RANGER_SOANLG and the original Excel calculator): SCALE is the value at INT16 32767.
+    return bias + (scale - bias) * raw_int16 / RAW_MAX
+
+
+# (lim_inf mA, lim_sup mA, range_inf, range_sup) -> (BIAS, SCALE)
+SCADA_VECTORS = [
+    ((4, 20, 0, 100), (-25, 100)),  # DB4: GENERADOR DEVANADO ESTATOR TEMP
+    ((4, 20, 0, 80), (-20, 80)),  # Excel calculator, Plan1
+    ((4, 20, -10, 10), (-15, 10)),
+    ((0, 20, -36, 36), (-36, 36)),
+    ((0, 20, 0, 100), (0, 100)),
+    ((-20, 20, -100, 100), (0, 100)),  # bipolar
+]
+
+
+@pytest.mark.parametrize(("limits", "expected"), SCADA_VECTORS)
+def test_bias_scale_match_nmr5_scada(limits, expected):
+    result = calculate_analog(*limits, limits[3])
+
+    assert (result.bias, result.scale) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(("limits", "expected"), SCADA_VECTORS)
+def test_bias_scale_round_trip_through_scada_formula(limits, expected):
+    lim_inf, lim_sup, range_inf, range_sup = limits
+    result = calculate_analog(*limits, range_sup)
+
+    assert scada_eng(result.bias, result.scale, RAW_MAX) == pytest.approx(range_sup)
+    if lim_inf == -lim_sup:
+        assert scada_eng(result.bias, result.scale, -RAW_MAX) == pytest.approx(range_inf)
+    else:
+        raw_at_lim_inf = lim_inf / lim_sup * RAW_MAX
+        assert scada_eng(result.bias, result.scale, raw_at_lim_inf) == pytest.approx(range_inf)
+
+
+@pytest.mark.parametrize(
+    ("eng", "current_ma", "raw_int16"),
+    [(0, 4, 6553), (20, 8, 13106), (40, 12, 19660), (60, 16, 26213), (80, 20, 32767)],
+)
+def test_excel_calculator_table_4_20_ma_0_to_80(eng, current_ma, raw_int16):
+    result = calculate_analog(4, 20, 0, 80, eng)
+
+    assert result.current_ma == pytest.approx(current_ma)
+    assert result.raw_int16 == raw_int16
+    assert (result.bias, result.scale) == pytest.approx((-20, 80))
+    # The truncated INT16 reads back within one count of the engineering value.
+    assert scada_eng(result.bias, result.scale, raw_int16) == pytest.approx(eng, abs=100 / RAW_MAX)

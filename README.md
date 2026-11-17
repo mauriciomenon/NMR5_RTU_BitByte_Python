@@ -66,6 +66,11 @@ baixo mostra corrente, % do range e % do raw; `FORA ESCALA` aparece quando a cor
 fica negativo ou acima de 32767 (fora de 16 bits, INT16 e HEX16 mostram `--`). Aceita virgula ou ponto decimal.
 Valor invalido, range com inicio igual ao fim ou limite superior zero abrem uma mensagem de erro.
 
+BIAS e SCALE sao os valores do SCADA NMR5 (tabela RANGER_SOANLG): `eng = BIAS + (SCALE - BIAS) x INT16 / 32767`.
+BIAS e o valor de engenharia em INT16 = 0 e SCALE o valor em INT16 = 32767 (fundo de escala, nao a inclinacao).
+Exemplo: 4-20 mA, 0..100 -> BIAS -25, SCALE 100. Ate a 1.3.2 o SCALE saia errado sempre que BIAS != 0 (ex.: todo
+4-20 mA); veja `CHANGELOG.md`.
+
 ### Tabelas e pesquisa
 
 - `Localizacao das UTRs` (66 linhas: 64 UTRs, `SEMD1` e `SEMD3`): UTR, SOM, Logic, Link, localizacao, unidade,
@@ -265,7 +270,7 @@ pesquisa). Os mesmos comandos rodam no GitHub Actions (`.github/workflows/ci.yml
 
 ## Versao
 
-Versao atual do pacote: `1.3.2`
+Versao atual do pacote: `1.3.3`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 `SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;
