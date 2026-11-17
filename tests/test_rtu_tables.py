@@ -140,3 +140,16 @@ def test_external_cable_csv_with_a_broken_group_range_is_refused(tmp_path: Path)
     assert load_rows("cable_rows.csv", [tmp_path], CABLE_COLOR_DATA, check_cable_rows) == [
         ["-", "-", "17-20", "51-59", "I", "Laranja"]
     ]
+
+
+# A group is always 4 pairs and 9 wires: other ranges expanded to rows outside what the file declares (audit 14).
+@pytest.mark.parametrize(
+    ("pairs", "wires"),
+    [("17-18", "51-59"), ("17-20", "51-52"), ("17-18", "51-52"), ("17", "51-59"), ("17-20", "51-59-60")],
+)
+def test_external_cable_csv_with_group_ranges_that_are_not_4_pairs_and_9_wires_is_refused(
+    tmp_path: Path, capsys, pairs: str, wires: str
+) -> None:
+    write(tmp_path / "cable_rows.csv", f"cor,pb,par,fio,anilha,corAnilha\n-,-,{pairs},{wires},I,Laranja\n")
+    assert load_rows("cable_rows.csv", [tmp_path], CABLE_COLOR_DATA, check_cable_rows) is CABLE_COLOR_DATA
+    assert "cable_rows.csv" in capsys.readouterr().err

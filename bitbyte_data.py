@@ -240,10 +240,13 @@ CSV_HEADERS = {
 
 
 def check_cable_rows(rows):
-    """A Laranja/Violeta row must expand to its 9 conductors (pair and wire ranges like "17-20")."""
+    """A Laranja/Violeta row must declare exactly the 9 conductors it expands to: 4 pairs and 9 wires ("17-20", "51-59")."""
     for row in rows:
         if row[5] in CABLE_GROUP_RINGS:
-            cable_group_rows(row)
+            # Two-value unpacking raises ValueError for "17" or "51-59-60", like int() for "dezessete".
+            (pair_low, pair_high), (wire_low, wire_high) = (map(int, text.split("-")) for text in row[2:4])
+            if (pair_high - pair_low, wire_high - wire_low) != (3, 8):
+                raise ValueError(f"Faixa de grupo invalida: par {row[2]}, fio {row[3]}")
 
 
 def read_csv_rows(path, header):
