@@ -20,8 +20,9 @@ apps (Web, Python, Java, C++ e Rust).
 - Nomes alinhados ao banco e ao SDRM: o antigo campo PTNO e o BITBYT; o antigo BitByte e o PNTNO.
 - Conversor com um campo "BITBYT (endereco IEC) ou PNTNO (ponto NM)", botoes "BITBYT → PNTNO" (Enter),
   "PNTNO → BITBYT" e "Limpar" (era o "x"), e resultado com rotulo ("PNTNO do BITBYT 36086" e o numero).
-- Uma linha de alcance: "Regra do SDRM Secao 21, valida para as UTRs padrao."; o "?" ao lado mostra as excecoes. O
-  texto completo esta no README, com a tabela de faixas.
+- Uma linha de alcance: "Regra do SDRM Secao 21, valida para as UTRs padrao."; o "?" ao lado mostra "Excecoes: SEMD1, SEMD3,
+  SEMD4, CAG60, UTRCLP e UTRs pseudo. 4WAY de CD01, ECCANDE e 765kV: numeracao propria.". O texto completo esta no
+  README, com a tabela de faixas.
 - Mensagens mais curtas: "Entrada invalida ou fora das faixas do SDRM." (todos os erros); "Faixa 0-2047: mesmo
   numero (analogico, SOANLG)."; "Bloco 2WAY sem timestamp (Secao 21)."; PNTNO 7000-8192 continua dando 0, com o
   aviso "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui.". Sairam

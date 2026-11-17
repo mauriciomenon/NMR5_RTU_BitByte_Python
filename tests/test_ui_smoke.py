@@ -506,8 +506,7 @@ def test_converter_texts_are_the_canonical_ones(window, warnings):
     assert panel.title() == "Conversao de Pontos SCADA"
     assert panel.scope_note.text() == "Regra do SDRM Secao 21, valida para as UTRs padrao."
     exceptions = (
-        "Nao vale para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, "
-        "UTRIDB, UTRIBCAL, AGC*, STAUTR). CD01, ECCANDE, 765kV-P e 765kV-A: 4WAY com PNTNO = 4096 + 2 x (BITBYT - 25000)."
+        "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo. 4WAY de CD01, ECCANDE e 765kV: numeracao propria."
     )
     assert (panel.scope_hint.text(), panel.scope_hint.accessibleName()) == ("?", "Excecoes")
     # A small "?" about one line of the note high, not a big round button.

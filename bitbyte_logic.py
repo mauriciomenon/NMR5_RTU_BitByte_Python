@@ -100,8 +100,7 @@ TWO_WAY_MESSAGE = "Bloco 2WAY sem timestamp (Secao 21)."
 PSEUDO_MESSAGE = "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui."
 SCOPE_NOTE = "Regra do SDRM Secao 21, valida para as UTRs padrao."
 SCOPE_EXCEPTIONS = (
-    "Nao vale para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, "
-    "UTRIDB, UTRIBCAL, AGC*, STAUTR). CD01, ECCANDE, 765kV-P e 765kV-A: 4WAY com PNTNO = 4096 + 2 x (BITBYT - 25000)."
+    "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo. 4WAY de CD01, ECCANDE e 765kV: numeracao propria."
 )
 FIELD_LABEL = "BITBYT (endereco IEC) ou PNTNO (ponto NM)"
 TO_PNTNO_BUTTON = "BITBYT → PNTNO"
