@@ -18,15 +18,18 @@ from PyQt6.QtCore import (
     QSettings,
     QSize,
     Qt,
+    QUrl,
 )
 from PyQt6.QtGui import (
     QAction,
     QActionGroup,
     QColor,
+    QImage,
     QPainter,
     QPalette,
     QPen,
     QPolygonF,
+    QTextDocument,
 )
 from PyQt6.QtWidgets import (
     QAbstractItemView,
@@ -51,6 +54,7 @@ from PyQt6.QtWidgets import (
     QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
+    QTextBrowser,
     QToolTip,
     QVBoxLayout,
     QWidget,
@@ -89,7 +93,7 @@ from bitbyte_logic import (
     ptno_from_bitbyte_result,
 )
 
-ANALOG_LABEL_WIDTH = 108
+ANALOG_LABEL_WIDTH = 112
 ANALOG_CONTROL_WIDTH = 96
 ANALOG_ROW_HEIGHT = 30
 SEARCH_ROW_HEIGHT = 34
@@ -106,8 +110,6 @@ CABLE_GROUP_OPEN = "\u25be "
 # The expand arrow is shown on the number: the Par cell of the group row (e.g. "37-40").
 CABLE_PAIR_COLUMN = 2
 CABLE_GROUP_TOOLTIP = "Clique (ou Enter/Espaco) para abrir ou fechar os 9 condutores do grupo"
-# Help line below the cable table (same text as the Java version).
-CABLE_GROUP_HELP = "Grupos Laranja e Violeta: clique na linha (ou Enter/Espaco) abre e fecha os 9 condutores."
 APP_AUTHOR = "Mauricio Menon"
 # SPDX GPL-2.0-or-later, as in pyproject.toml; full text in LICENSE (shipped in every product).
 APP_LICENSE = "GPL v2 ou posterior"
@@ -119,6 +121,9 @@ APP_WINDOW_TITLE = f"NMR5 RTU BitByte {APP_VERSION} - {APP_LANGUAGE}"
 APP_FUNCTION = "Conversao BITBYT/PNTNO, calculadora analogica, UTRs e cabos do SCADA NMR5."
 # Written next to this file by the official build (scripts/python); absent in a source run ("build dev").
 BUILD_INFO_PATH = Path(__file__).with_name("build_info.json")
+# Guia NMR5 (same generated content in the 5 apps), next to this file in the source tree and in every build.
+GUIDE_DIR = Path(__file__).with_name("guia")
+GUIDE_TITLE = "Guia NMR5"
 SETTINGS_ORG = "NMR5"
 # Menu order and names: the same six themes, with the same names, in the Java and C++ versions.
 THEME_NAMES = {
@@ -188,6 +193,8 @@ class AnalogChart(QWidget):
     def __init__(self):
         super().__init__()
         self.setMinimumSize(620, 340)
+        # ENG in the chart title.
+        self.setToolTip("Unidades de Engenharia")
         self.rows = []
         self.bias = self.scale = 0.0
         self.bipolar = False
@@ -208,7 +215,7 @@ class AnalogChart(QWidget):
         painter.fillRect(self.rect(), background)
         if not self.rows:
             painter.setPen(foreground)
-            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Sem grafico: confira os campos da calculadora")
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "Sem grafico")
             return
         accent, second = (QColor(c) for c in self.accents)
         faint = QColor(foreground)
@@ -261,7 +268,7 @@ class AnalogChart(QWidget):
         painter.drawText(
             QRectF(plot.left(), 6, plot.width(), 30),
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            "SCADA: eng = BIAS + (SCALE - BIAS) x INT16 / 32767",
+            "SCADA: ENG = BIAS + (SCALE - BIAS) x INT16 / 32767",
         )
         painter.drawText(
             QRectF(plot.left(), self.height() - 20, plot.width(), 18), Qt.AlignmentFlag.AlignHCenter, "INT16 (mA)"
@@ -379,6 +386,34 @@ class AnalogChartDialog(QDialog):
         self.table.setFixedHeight(header.height() + rows_height + 2 * self.table.frameWidth())
 
 
+class GuideBrowser(QTextBrowser):
+    def loadResource(self, kind, url):
+        # Sharp figures on HiDPI screens: the <img> tags give the logical size, the @2x file has twice the pixels.
+        if kind == QTextDocument.ResourceType.ImageResource.value and self.devicePixelRatioF() > 1:
+            hidpi = GUIDE_DIR / "img" / url.fileName().replace(".png", "@2x.png")
+            if hidpi.is_file():
+                return QImage(str(hidpi))
+        return super().loadResource(kind, url)
+
+
+class GuideWindow(QMainWindow):
+    """Guia NMR5 in its own non-modal window (minimize, maximize, close); the main window stays usable."""
+
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle(GUIDE_TITLE)
+        # Closing the main window still ends the app while the guide is open.
+        self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
+        self.browser = GuideBrowser()
+        self.browser.setObjectName("guideBrowser")
+        self.browser.setSearchPaths([str(GUIDE_DIR)])
+        # The guide is a fixed light page, also under a dark app theme.
+        self.browser.setStyleSheet("QTextBrowser { background: #ffffff; color: #1d232b; border: 0; }")
+        self.browser.setSource(QUrl.fromLocalFile(str(GUIDE_DIR / "guia.html")))
+        self.setCentralWidget(self.browser)
+        self.resize(900, 760)
+
+
 THEME_STYLE_OVERRIDES = {
     "dark": "",
     "light": """
@@ -399,6 +434,7 @@ QPushButton { background: #edf2f7; border-color: #9ca6b2; }
 QPushButton:hover { background: #e3e9f0; }
 QTableWidget { background: #f7f8fa; alternate-background-color: #eceff4; selection-background-color: #a0b7d6; }
 QHeaderView::section { background: #e5eaf2; color: #1f2a32; border-color: #c9d1db; }
+QScrollBar:vertical, QScrollBar:horizontal { background: #e5eaf2; }
 """,
     "gray": """
 QMainWindow, QWidget { background: #d8dce0; color: #242c33; }
@@ -416,6 +452,7 @@ QPushButton { background: #f0f2f5; border-color: #8f969f; }
 QPushButton:hover { background: #dfe3e8; }
 QTableWidget { background: #f5f6f8; alternate-background-color: #edf0f3; selection-background-color: #8d99aa; }
 QHeaderView::section { background: #d2d8de; color: #20252b; border-color: #a0a7b0; }
+QScrollBar:vertical, QScrollBar:horizontal { background: #d2d8de; }
 """,
     "blue": """
 QMainWindow, QWidget { background: #12324f; color: #ecf4ff; }
@@ -474,7 +511,7 @@ QHeaderView::section { background: #343746; color: #f8f8f2; border-color: #6272a
 
 class AnalogPanel(QGroupBox):
     def __init__(self):
-        super().__init__("Conversão Raw Counts - Bias/Scale")
+        super().__init__("Conversao Raw Counts - Bias/Scale")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         analog_layout = QVBoxLayout(self)
@@ -601,7 +638,7 @@ class AnalogPanel(QGroupBox):
         )
         current_layout.addWidget(self.analog_lim_sup, 0, 3)
         current_layout.addWidget(
-            self.create_inline_label("Valores tipicos:", ANALOG_LABEL_WIDTH), 1, 0
+            self.create_inline_label("Valores tipicos", ANALOG_LABEL_WIDTH), 1, 0
         )
         current_layout.addWidget(self.preset_0_20, 1, 1)
         current_layout.addWidget(self.preset_4_20, 1, 3)
@@ -1041,6 +1078,7 @@ class App(QMainWindow):
         self.theme_actions = {}
         # Built on first use: the channel table is never part of the main layout.
         self.channel_dialog = None
+        self.guide_window = None
         self._setup_menus()
         self.apply_theme(self.current_theme)
 
@@ -1074,10 +1112,6 @@ class App(QMainWindow):
         tables_panel = QWidget()
         tables_layout = QVBoxLayout(tables_panel)
         tables_layout.setContentsMargins(0, 0, 0, 0)
-        header_layout = QHBoxLayout()
-        header_layout.setContentsMargins(0, 0, 0, 0)
-        header_layout.addWidget(QLabel("Localizacao das UTRs"))
-        header_layout.addStretch(1)
         theme_button = QPushButton("")
         theme_button.setObjectName("themeCycleButton")
         theme_button.setToolTip("tema")
@@ -1085,8 +1119,6 @@ class App(QMainWindow):
         theme_button.clicked.connect(self.cycle_theme)
         self.theme_button = theme_button
         self.apply_theme(self.current_theme)
-        header_layout.addWidget(theme_button)
-        tables_layout.addLayout(header_layout)
 
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Buscar nas tabelas")
@@ -1108,6 +1140,7 @@ class App(QMainWindow):
         )
         search_button.setFixedWidth(42)
         search_button.setFixedHeight(SEARCH_ROW_HEIGHT)
+        search_layout.addWidget(theme_button)
         tables_layout.addLayout(search_layout)
 
         tables_body_layout = QHBoxLayout()
@@ -1147,6 +1180,7 @@ class App(QMainWindow):
             self.theme_actions[name] = action
 
         help_menu = cast(QMenu, menu_bar.addMenu("Ajuda"))
+        help_menu.addAction(GUIDE_TITLE, self.show_guide)
         help_menu.addAction("Sobre", self.show_about)
 
     def copy_table(self):
@@ -1266,6 +1300,19 @@ QPushButton#themeCycleButton:hover {{
             f"<table>{table}</table>"
         )
 
+    def show_guide(self):
+        """One guide window: opening it again brings it back (also from minimized) to the front."""
+        guide = self.guide_window
+        if guide is None:
+            guide = self.guide_window = GuideWindow()
+            guide.move(self.frameGeometry().center() - guide.rect().center())
+            # Inside the screen (moved left or up when the main window is near an edge).
+            widen_window(guide, 0)
+        guide.setWindowState(guide.windowState() & ~Qt.WindowState.WindowMinimized)
+        guide.show()
+        guide.raise_()
+        guide.activateWindow()
+
     def show_about(self):
         dialog = QDialog(self)
         dialog.setWindowTitle("Sobre")
@@ -1360,10 +1407,6 @@ QPushButton#themeCycleButton:hover {{
             ]
         )
         panel_layout.addWidget(self.second_table)
-        self.cable_note = QLabel(CABLE_GROUP_HELP)
-        self.cable_note.setObjectName("rtuTableNote")
-        self.cable_note.setWordWrap(True)
-        panel_layout.addWidget(self.cable_note)
         self.configure_table(self.second_table)
         self.second_table.itemSelectionChanged.connect(partial(setattr, self, "last_table", self.second_table))
         self.populate_second_table()

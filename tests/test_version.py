@@ -46,6 +46,18 @@ def test_license_is_gpl_2_or_later_everywhere():
         assert "Copyright" not in (ROOT / path).read_text(encoding="utf-8"), path
 
 
+def test_every_build_ships_the_guide():
+    # guia/ (guia.html + img) goes beside the app in the PyInstaller and Nuitka builds of every OS.
+    scripts = ROOT / "scripts/python"
+    assert """--add-data "$(Join-Path $RootDir 'guia');guia\"""" in (scripts / "build_python_w11.ps1").read_text(encoding="utf-8")
+    assert "--include-data-dir=\"$(Join-Path $RootDir 'guia')=guia\"" in (scripts / "build_python_nuitka_w11.ps1").read_text(
+        encoding="utf-8"
+    )
+    common = (scripts / "lib/build_common.sh").read_text(encoding="utf-8")
+    assert '--add-data "$root_dir/guia:guia"' in common and '--include-data-dir="$root_dir/guia=guia"' in common
+    assert len(list((ROOT / "guia/img").glob("fig*.png"))) == 22
+
+
 def test_names_match_everywhere():
     # One slug (files, packages, commands) and one display name (what the user reads) in every file.
     slug = "nmr5-rtu-bitbyte-python"

@@ -69,6 +69,7 @@ try {
         --output-dir=$StageBuildDir `
         --output-filename=$ProductName `
         --include-data-files="$(Join-Path $RootDir 'style.qss')=style.qss" `
+        --include-data-dir="$(Join-Path $RootDir 'guia')=guia" `
         --include-data-files="$BuildInfo=build_info.json" `
         (Join-Path $RootDir "SCADA_NMR5_tool.py")
     if ($LASTEXITCODE) { throw "nuitka failed ($LASTEXITCODE)" }

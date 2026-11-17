@@ -110,7 +110,7 @@ Exemplo: 4-20 mA, 0..100 -> BIAS -25, SCALE 100. Ate a 1.3.2 o SCALE saia errado
 - `Localizacao das UTRs` (66 linhas: 64 UTRs, `SEMD1` e `SEMD3`): UTR, SOM, Logic, Link, localizacao, unidade,
   cota e eixo. A observacao abaixo da tabela explica o Link das UTR506 e UTR506-1 (IEC 60870-5-104).
 - `Codigo e Cores dos Cabos de UTRs (6006-DC-7199-E R1)`: as linhas Laranja e Violeta sao grupos; clique na linha
-  (ou Enter/Espaco nela) para abrir ou fechar os 9 condutores.
+  (ou Enter/Espaco nela) abre e fecha os 9 condutores.
 - `Tabelas > Canais e protocolos`: janela propria com canal, canal alternativo, endereco, protocolo, tipo do canal,
   baud, IP e porta de cada UTR, com campo `Pesquisar` proprio.
 - Clique no titulo de uma coluna para ordenar (numeros em ordem numerica). Nenhuma coluna fica cortada.
@@ -130,8 +130,11 @@ Exemplo: 4-20 mA, 0..100 -> BIAS -25, SCALE 100. Ate a 1.3.2 o SCALE saia errado
 - `Tabelas > Canais e protocolos`.
 - `Configuracoes > Tema`: Gruvbox (padrao), Escuro, Claro, Cinza, Azul e Dracula (mesmos nomes nas versoes Java e
   C++). O tema fica gravado em `%APPDATA%\NMR5\nmr5-rtu-bitbyte-python.ini` (Windows) ou
-  `~/.config/NMR5/nmr5-rtu-bitbyte-python.ini` (Linux) e volta na proxima vez. A bolinha colorida no alto da
-  tabela de UTRs tambem troca o tema.
+  `~/.config/NMR5/nmr5-rtu-bitbyte-python.ini` (Linux) e volta na proxima vez. A bolinha colorida ao lado do
+  `Ir` tambem troca o tema.
+- `Ajuda > Guia NMR5`: janela propria, nao modal (minimizar, maximizar, fechar), com o guia de pontos analogicos e
+  digitais do SCADA NMR5 (mesmo texto nos 5 apps, pasta `guia/`). A janela principal continua usavel; abrir de novo
+  traz a mesma janela para frente.
 - `Ajuda > Sobre`: nome, versao, numero e data do build, funcao, versoes de Python/PyQt6/Qt, autor, licenca e links
   clicaveis do codigo no GitHub e no GitLab. O titulo da janela e curto (`NMR5 RTU BitByte 1.5.0 - Python`); o
   nome do pacote e da pasta de instalacao continua `NMR5 RTU BitByte (Python)`.

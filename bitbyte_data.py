@@ -75,8 +75,8 @@ RTU_DATA = [
 
 # Shown below the RTU table: the two IEC 104 units keep their historic Link values (owner decision 2026-11-13).
 RTU_TABLE_NOTE = (
-    "Obs.: UTR506 e UTR506-1 agora usam o protocolo IEC 60870-5-104 (TCP); os valores de Link "
-    "mantidos sao os do enlace anterior. As demais UTRs usam IEC 60870-5-101."
+    "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de Link "
+    "mantidos sao os do enlace anterior."
 )
 
 CABLE_COLOR_DATA = [
@@ -157,8 +157,7 @@ RTU_CHANNEL_HEADERS = [
     "Porta",
 ]
 RTU_CHANNEL_NOTE = (
-    "Fonte: base SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP). Tipo do canal como na base: "
-    "PCI = canal serial, TCP = canal de rede. Baud so em canal serial; IP e porta so em canal TCP."
+    "Fonte: base SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP). PCI = canal serial, TCP = canal de rede."
 )
 RTU_CHANNEL_DATA = [
     ["UTR501", "1", "1", "129", "1", "IEC 60870-5-101", "PCI", "19200", "", ""],

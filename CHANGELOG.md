@@ -29,7 +29,24 @@ apps (Web, Python, Java, C++ e Rust).
   analogico", "PseudoPoint retorna PTNO 0" e "Entrada invalida" / "Entrada fora dos intervalos validos".
 - Licenca: GPL v2 ou posterior (antes: BSD 2-Clause). `LICENSE` com o texto da GPL v2, `pyproject.toml` com
   `GPL-2.0-or-later`, linha "Licenca" no `Sobre`; o zip, o `.exe` unico, o instalador, o `.run` e o `.deb` levam o
-  `LICENSE` (o `.deb` tambem `/usr/share/doc/nmr5-rtu-bitbyte-python/copyright`).
+  `LICENSE` (o `.deb` tambem `/usr/share/doc/nmr5-rtu-bitbyte-python/copyright`, texto simples so com a linha da
+  licenca). Sem linha de copyright no README, no instalador nem no `.deb`.
+- Uma fonte so (13 px) em toda a janela principal: rotulos e campos da calculadora, Unipolar/Bipolar, botoes,
+  titulos de secao, pesquisa e cabecalhos das tabelas (antes 10, 11 e 13 px misturados). Titulo "Conversao Raw
+  Counts - Bias/Scale" sem acento, como o outro painel.
+- Sem frases de instrucao na tela: sairam a linha de ajuda abaixo da tabela de cabos (fica o tooltip do grupo), o
+  "confira os campos" do grafico e a explicacao de Baud/IP na janela de canais. Saiu o rotulo "Localizacao das
+  UTRs" repetido acima da pesquisa; a bolinha de tema fica ao lado do `Ir`.
+- Observacao da tabela de UTRs: "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de
+  Link mantidos sao os do enlace anterior.". Grafico: "ENG" (tooltip "Unidades de Engenharia").
+
+### Adicionado
+- `Ajuda > Guia NMR5`: o guia de pontos analogicos e digitais (mesmo conteudo nos 5 apps) numa janela propria, nao
+  modal, com figuras (2x em tela HiDPI) e indice com links. Vai em todos os produtos (pasta `guia/`).
+
+### Corrigido (auditoria externa, item 14)
+- CSV externo de cabos com faixas de grupo que nao sao 4 pares e 9 fios (ex.: pares `17-18`, fios `51-52`)
+  gerava condutores fora das faixas declaradas. Agora o arquivo e recusado ao carregar e vale a tabela embutida.
 
 ## 1.4.0 - 2026-11-17
 

@@ -239,6 +239,7 @@ run_pyinstaller() {
             --workpath "$stage_build_dir/work-$product_name" \
             --specpath "$stage_build_dir/spec-$product_name" \
             --add-data "$root_dir/style.qss:." \
+            --add-data "$root_dir/guia:guia" \
             --add-data "$stage_build_dir/build_info.json:." \
             "$@" \
             "$root_dir/SCADA_NMR5_tool.py"
@@ -273,6 +274,7 @@ run_nuitka() {
             --output-dir="$output_dir" \
             --output-filename="$output_filename" \
             --include-data-files="$root_dir/style.qss=style.qss" \
+            --include-data-dir="$root_dir/guia=guia" \
             --include-data-files="$stage_build_dir/build_info.json=build_info.json" \
             "$@" \
             "$root_dir/SCADA_NMR5_tool.py"

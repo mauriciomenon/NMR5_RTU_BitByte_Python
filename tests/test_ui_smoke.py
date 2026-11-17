@@ -7,21 +7,28 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
-from PyQt6.QtCore import QEvent, QPointF, QRect, QSettings, Qt
+from PyQt6.QtCore import QEvent, QPointF, QRect, QSettings, Qt, QUrl
 from PyQt6.QtGui import (
     QAction,
     QColor,
     QFontMetrics,
+    QImage,
     QKeyEvent,
     QMouseEvent,
     QPalette,
     QShortcut,
+    QTextDocument,
 )
 from PyQt6.QtWidgets import (
+    QAbstractButton,
     QAbstractItemView,
     QApplication,
+    QComboBox,
     QDialog,
+    QGroupBox,
+    QHeaderView,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QPushButton,
     QScrollArea,
@@ -129,11 +136,57 @@ def test_menus_theme_in_settings_and_about_in_help(window):
     menus = menus_of(window)
     assert list(menus) == ["NMR5 RTU", "Editar", "Tabelas", "Configuracoes", "Ajuda"]
     assert [action.text() for action in menus["NMR5 RTU"].actions()] == ["Limpar filtros/calculos"]
-    assert [action.text() for action in menus["Ajuda"].actions()] == ["Sobre"]
+    assert [action.text() for action in menus["Ajuda"].actions()] == ["Guia NMR5", "Sobre"]
+    # Nothing duplicated: one "Guia NMR5" action in the whole window.
+    assert [action.text() for action in window.findChildren(QAction)].count("Guia NMR5") == 1
     theme_menu = {action.text(): action.menu() for action in menus["Configuracoes"].actions()}["Tema"]
     themes = theme_menu.actions()
     assert [action.text() for action in themes] == ["Gruvbox", "Escuro", "Claro", "Cinza", "Azul", "Dracula"]
     assert [action.isChecked() for action in themes] == [True, False, False, False, False, False]
+
+
+def test_guide_is_one_non_modal_window_and_the_main_window_stays_usable(window, qapp, warnings):
+    window.show()
+    guide_action = {action.text(): action for action in menus_of(window)["Ajuda"].actions()}["Guia NMR5"]
+    guide_action.trigger()
+    guide = window.guide_window
+    assert guide.isVisible() and guide.isWindow() and guide.parent() is None
+    assert guide.windowModality() == Qt.WindowModality.NonModal and QApplication.activeModalWidget() is None
+    assert guide.windowTitle() == "Guia NMR5"
+    assert guide.browser.isReadOnly()
+    # The main window still works with the guide open.
+    window.analog_panel.analog_measured.setText("12")
+    window.analog_panel.analog_button.click()
+    assert window.analog_panel.analog_measured_result.text() == "12"
+    # Opening it again (also from minimized) brings back the same window.
+    guide.showMinimized()
+    guide_action.trigger()
+    assert window.guide_window is guide and guide.isVisible() and not guide.isMinimized()
+    guide.close()
+
+
+def test_guide_html_loads_with_all_figures_and_internal_links(window, qapp, monkeypatch):
+    window.show_guide()
+    browser = window.guide_window.browser
+    html = (SCADA_NMR5_tool.GUIDE_DIR / "guia.html").read_text(encoding="ascii")
+    assert "Guia NMR5" in browser.toPlainText() and "Mauricio" not in html
+    figures = re.findall(r'<img src="([^"]+)"', html)
+    assert len(figures) == 11
+    for name in figures:
+        image = QImage.fromData(browser.loadResource(QTextDocument.ResourceType.ImageResource.value, QUrl(name)))
+        assert not image.isNull(), name
+    # HiDPI: the @2x file, twice as wide.
+    monkeypatch.setattr(browser, "devicePixelRatioF", lambda: 2.0)
+    sharp = browser.loadResource(QTextDocument.ResourceType.ImageResource.value, QUrl(figures[0]))
+    assert sharp.width() == 2 * QImage(str(SCADA_NMR5_tool.GUIDE_DIR / figures[0])).width()
+    monkeypatch.undo()
+    # A contents link (#digitais) scrolls the same page.
+    bar = browser.verticalScrollBar()
+    bar.setValue(0)
+    browser.setSource(browser.source().resolved(QUrl("#digitais")))
+    qapp.processEvents()
+    assert bar.value() > 0 and browser.source().fileName() == "guia.html"
+    window.guide_window.close()
 
 
 def test_chosen_theme_comes_back_on_the_next_run(qapp, warnings):
@@ -524,11 +577,11 @@ def test_converter_texts_are_readable_in_every_theme(window, qapp):
             assert ratio >= 4.5, (theme, label.text(), text.name(), background.name(), round(ratio, 2))
 
 
-def test_rtu_table_note_names_the_full_protocols(window):
-    text = window.rtu_note.text()
-    assert "UTR506 e UTR506-1" in text
-    assert "IEC 60870-5-104" in text
-    assert "IEC 60870-5-101" in text
+def test_rtu_table_note_is_the_owner_text(window):
+    assert window.rtu_note.text() == (
+        "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de Link "
+        "mantidos sao os do enlace anterior."
+    )
 
 
 def test_tables_are_read_only_and_sort_numerically(window):
@@ -777,9 +830,10 @@ def test_channel_window_has_an_edit_menu_with_select_all(window, qapp):
     window.channel_dialog.close()
 
 
-def test_cable_group_rows_show_a_hand_pointer_and_a_help_line(window):
+def test_cable_group_rows_show_a_hand_pointer_and_a_tooltip(window):
     table = window.second_table
-    assert window.cable_note.text() == SCADA_NMR5_tool.CABLE_GROUP_HELP
+    group_row = table.findItems("Laranja", Qt.MatchFlag.MatchExactly)[0].row()
+    assert table.item(group_row, 1).toolTip() == SCADA_NMR5_tool.CABLE_GROUP_TOOLTIP
 
     def move_to(row):
         pos = QPointF(table.visualItemRect(table.item(row, 1)).center())
@@ -1001,3 +1055,23 @@ def test_channel_window_has_its_own_search_field(window):
     search.clear()
     assert len(shown(table)) == 66
     window.channel_dialog.close()
+
+
+def test_one_font_size_in_every_theme(window, qapp):
+    # Converter, calculator (labels, radios, fields, buttons, section titles) and tables: the 13 px of style.qss.
+    # (Whether a label fits depends on the system font: checked on the Windows captures, not offscreen.)
+    window.show()
+    kinds = (QLabel, QAbstractButton, QLineEdit, QComboBox, QGroupBox, QHeaderView)
+    for theme in SCADA_NMR5_tool.AVAILABLE_THEMES:
+        window.apply_theme(theme)
+        qapp.processEvents()
+        assert {w.font().pixelSize() for w in window.findChildren(kinds) if w.isVisible()} == {13}, theme
+
+
+def test_no_instruction_sentence_on_the_main_window(window):
+    # Labels and data only; how-to text lives in the Guia NMR5 and in tooltips.
+    texts = [label.text() for label in window.findChildren(QLabel)]
+    for word in ("clique", "confira", "verifique", "lembre", "atencao", "qualquer campo", "Enter/Espaco"):
+        assert not [text for text in texts if word.lower() in text.lower()], word
+    assert "Conversao Raw Counts - Bias/Scale" in [box.title() for box in window.findChildren(QGroupBox)]
+    assert [label.text() for label in window.findChildren(QLabel)].count("Localizacao das UTRs") == 0
