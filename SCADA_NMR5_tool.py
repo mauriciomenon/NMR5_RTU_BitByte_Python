@@ -30,6 +30,7 @@ from PyQt6.QtGui import (
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
+    QButtonGroup,
     QComboBox,
     QDialog,
     QFrame,
@@ -44,6 +45,7 @@ from PyQt6.QtWidgets import (
     QMenuBar,
     QMessageBox,
     QPushButton,
+    QRadioButton,
     QScrollArea,
     QSizePolicy,
     QTableWidget,
@@ -470,14 +472,17 @@ class AnalogPanel(QGroupBox):
         self.analog_input_mode.addItems(["Medido", "mA", "INT16", "HEX16"])
         self.analog_input_mode.setObjectName("analogInputMode")
         self.analog_input_mode.setAccessibleName("Entrada")
-        self.analog_range_mode = QComboBox()
-        self.analog_range_mode.addItems(["Unipolar", "Bipolar"])
-        self.analog_range_mode.setObjectName("analogInputMode")
-        self.analog_range_mode.setAccessibleName("Faixa")
-        self.analog_range_mode.setToolTip(
-            "Unipolar (monopolo): faixa do limite inferior ao superior.\n"
-            "Bipolar (dipolo): -sup..+sup, INT16 -32768..32767 (como a planilha original)."
+        # Two visible choices, like the spreadsheet list: one click, and plain buttons for automation.
+        self.range_unipolar = QRadioButton("Unipolar")
+        self.range_unipolar.setToolTip("Unipolar (monopolo): faixa do limite inferior ao superior")
+        self.range_bipolar = QRadioButton("Bipolar")
+        self.range_bipolar.setToolTip(
+            "Bipolar (dipolo): -sup..+sup, INT16 -32768..32767 (como a planilha original)"
         )
+        self.range_unipolar.setChecked(True)
+        self.range_group = QButtonGroup(self)
+        self.range_group.addButton(self.range_unipolar)
+        self.range_group.addButton(self.range_bipolar)
         self.analog_db_bias = QLineEdit()
         self.analog_db_bias.setObjectName("analogInputNarrow")
         self.analog_db_bias.setPlaceholderText("BIAS")
@@ -548,7 +553,6 @@ class AnalogPanel(QGroupBox):
         self.analog_range_sup.setFixedWidth(ANALOG_CONTROL_WIDTH)
         self.analog_input_mode.setFixedWidth(ANALOG_CONTROL_WIDTH)
         self.analog_measured.setFixedWidth(ANALOG_CONTROL_WIDTH)
-        self.analog_range_mode.setFixedWidth(ANALOG_CONTROL_WIDTH)
         self.analog_db_bias.setFixedWidth(ANALOG_CONTROL_WIDTH)
         self.analog_db_scale.setFixedWidth(ANALOG_CONTROL_WIDTH)
         for field in (
@@ -558,7 +562,6 @@ class AnalogPanel(QGroupBox):
             self.analog_range_sup,
             self.analog_input_mode,
             self.analog_measured,
-            self.analog_range_mode,
             self.analog_db_bias,
             self.analog_db_scale,
         ):
@@ -581,7 +584,12 @@ class AnalogPanel(QGroupBox):
         current_layout.addWidget(self.preset_0_20, 1, 1)
         current_layout.addWidget(self.preset_4_20, 1, 3)
         current_layout.addWidget(self.create_inline_label("Faixa", ANALOG_LABEL_WIDTH), 2, 0)
-        current_layout.addWidget(self.analog_range_mode, 2, 1)
+        range_layout = QHBoxLayout()
+        range_layout.setSpacing(18)
+        range_layout.addWidget(self.range_unipolar)
+        range_layout.addWidget(self.range_bipolar)
+        range_layout.addStretch(1)
+        current_layout.addLayout(range_layout, 2, 1, 1, 3)
         analog_layout.addWidget(current_box)
 
         scale_box = QGroupBox("Escala do equipamento")
@@ -658,7 +666,7 @@ class AnalogPanel(QGroupBox):
         ):
             field.textEdited.connect(self.recalculate)
         self.analog_input_mode.currentTextChanged.connect(self.convert_value_to_mode)
-        self.analog_range_mode.currentTextChanged.connect(self.set_range_mode)
+        self.range_bipolar.toggled.connect(self.set_range_mode)
         self.calculate_analog(show_warning=False)
 
     def create_compact_button(self, text, width, height=COMPACT_SUBTITLE_BUTTON_HEIGHT):
@@ -684,7 +692,7 @@ class AnalogPanel(QGroupBox):
         return layout
 
     def is_bipolar(self):
-        return self.analog_range_mode.currentText() == "Bipolar"
+        return self.range_bipolar.isChecked()
 
     def chart_inputs(self):
         return (
@@ -760,8 +768,7 @@ class AnalogPanel(QGroupBox):
         self.set_analog_status(self.format_analog_status(result), result.out_of_scale)
         self.refresh_chart()
 
-    def set_range_mode(self, mode_text):
-        bipolar = mode_text == "Bipolar"
+    def set_range_mode(self, bipolar):
         if bipolar and self.unipolar_lows is None:
             self.unipolar_lows = (self.analog_lim_inf.text(), self.analog_range_inf.text())
         elif not bipolar and self.unipolar_lows is not None:
@@ -840,13 +847,13 @@ class AnalogPanel(QGroupBox):
 
     def apply_preset(self, lim_inf, lim_sup):
         # Only the transducer changes: range, Entrada and Valor stay as the user typed them.
-        self.analog_range_mode.setCurrentText("Unipolar")
+        self.range_unipolar.setChecked(True)
         self.analog_lim_inf.setText(lim_inf)
         self.analog_lim_sup.setText(lim_sup)
         self.calculate_analog()
 
     def reset_values(self):
-        self.analog_range_mode.setCurrentText("Unipolar")
+        self.range_unipolar.setChecked(True)
         self.analog_db_bias.clear()
         self.analog_db_scale.clear()
         self.analog_lim_inf.setText("4")

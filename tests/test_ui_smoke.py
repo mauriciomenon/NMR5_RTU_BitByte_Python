@@ -299,7 +299,7 @@ def test_bipolar_mirrors_the_lower_fields_and_gives_them_back(window, warnings):
     type_into(panel.analog_range_sup, "100")
     type_into(panel.analog_measured, "-50")
 
-    panel.analog_range_mode.setCurrentText("Bipolar")
+    panel.range_bipolar.setChecked(True)
     assert (panel.analog_lim_inf.text(), panel.analog_range_inf.text()) == ("-20", "-100")
     assert panel.analog_lim_inf.isReadOnly() and panel.analog_range_inf.isReadOnly()
     assert (panel.analog_bias.text(), panel.analog_scale.text()) == ("0", "100")
@@ -309,7 +309,7 @@ def test_bipolar_mirrors_the_lower_fields_and_gives_them_back(window, warnings):
     type_into(panel.analog_range_sup, "200")
     assert panel.analog_range_inf.text() == "-200"
 
-    panel.analog_range_mode.setCurrentText("Unipolar")
+    panel.range_unipolar.setChecked(True)
     assert (panel.analog_lim_inf.text(), panel.analog_range_inf.text()) == ("4", "0")
     assert not panel.analog_lim_inf.isReadOnly()
     assert warnings == []
@@ -328,7 +328,7 @@ def test_range_from_bias_scale_button_fills_the_range(window, warnings):
     assert (panel.analog_range_inf.text(), panel.analog_range_sup.text()) == ("-25", "100")
     assert warnings == []
 
-    panel.analog_range_mode.setCurrentText("Bipolar")
+    panel.range_bipolar.setChecked(True)
     panel.inverse_button.click()
     assert warnings == [("Erro", "Bipolar: BIAS deve ser 0 (o meio da faixa e o INT16 0)")]
     # The range is not touched when the inverse is not unique.
@@ -347,7 +347,7 @@ def test_chart_shows_the_five_point_table_and_follows_the_calculator(window, qap
     assert dialog.summary.text().startswith("BIAS -20  |  SCALE 80  |  Unipolar")
     assert not dialog.chart.grab().isNull()
 
-    panel.analog_range_mode.setCurrentText("Bipolar")
+    panel.range_bipolar.setChecked(True)
     qapp.processEvents()
     column = [dialog.table.item(row, 2).text() for row in range(5)]
     assert column == ["-32768", "-16384", "0", "16383", "32767"]
