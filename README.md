@@ -55,25 +55,25 @@ de volta nao e o inverso exato (SOSTAT 0-2047).
 
 1. `Limite inferior` e `Limite superior`: corrente do transdutor em mA. Os botoes `0-20 mA` e `4-20 mA` trocam so
    esses dois limites (range, entrada e valor ficam como estao).
-2. `Faixa`: `Unipolar` (monopolo, do limite inferior ao superior) ou `Bipolar` (dipolo, -sup..+sup, como a
-   planilha original: -20..+20 mA e INT16 -32768..32767). Em Bipolar o limite inferior e o range inferior mostram
-   o negativo dos superiores e nao sao editaveis; voltando para Unipolar os valores de antes voltam.
+2. `Faixa`: `Unipolar` (monopolo, do limite inferior ao superior) ou `Bipolar` (dipolo, como a planilha
+   original). Bipolar e sempre o tipo 0-20 mA em -20..+20 mA: os limites viram -20 e 20 (nao editaveis), Range inf
+   e o valor em -20 mA, Range sup o valor em +20 mA e BIAS o valor em 0 mA (o meio); INT16 vai de -32768 a 32767.
+   O botao `4-20 mA` volta para Unipolar; ao sair do Bipolar os limites de antes voltam.
 3. `Range inf` e `Range sup`: escala do equipamento (unidade de engenharia).
 4. `Entrada`: o que o campo `Valor` contem - `Medido` (unidade de engenharia), `mA`, `INT16` (-32768 a 32767) ou
    `HEX16` (0x0000 a 0xffff, com ou sem `0x`). Trocar a entrada converte o valor para a nova unidade (mesmo ponto).
 5. Cada campo editado recalcula o resto na hora, como a planilha, sem apagar o que foi digitado. Numero incompleto
    mostra o motivo na linha de estado. `Calcular` (ou Enter no campo `Valor`) abre uma mensagem se houver erro.
 6. Caminho inverso: `BIAS (banco)` e `SCALE (banco)` + `Range pelo BIAS/SCALE` preenchem Range inf e Range sup
-   para o transdutor dos limites (4-20 mA: min = (4 x BIAS + SCALE) / 5, max = SCALE; 0-20 mA: min = BIAS,
-   max = SCALE; Bipolar: BIAS tem que ser 0). So existe com o transdutor definido: o mesmo BIAS/SCALE da outra
-   faixa com outro transdutor.
-7. `Grafico`: janela com a reta do SCADA, os 5 pontos da planilha (min, 25%, 50%, 75%, max; no bipolar -max,
-   -50%, 0, +50%, max) com INT16 e mA no eixo, BIAS e SCALE marcados, o valor atual em destaque e a tabela
+   (4-20 mA: min = (4 x BIAS + SCALE) / 5; 0-20 mA: min = BIAS; Bipolar: min = 2 x BIAS - SCALE; max = SCALE).
+   Com outros limites de corrente nao e feito: o mesmo BIAS/SCALE da outra faixa com outro transdutor.
+7. `Grafico`: janela com a reta do SCADA, os 5 pontos da planilha (min, 25%, 50%, 75%, max; no bipolar -20, -10,
+   0, +10 e +20 mA) com INT16 e mA no eixo, BIAS e SCALE marcados, o valor atual em destaque e a tabela
    engenharia / mA / INT16 / HEX16 / o que o SCADA le. Acompanha a calculadora enquanto aberta.
 
 O quadro `Resultado` mostra HEX16 e INT16 em destaque e, abaixo, Medido, mA, BIAS, SCALE, INT16 e HEX16. INT16
-como na planilha: positivo = parte inteira de (corrente / limite superior) x 32767; negativo = (corrente / limite
-superior) x 32768 arredondado para zero. A linha de baixo mostra corrente, % do range e % do raw; `FORA ESCALA`
+= parte inteira de (corrente / limite superior) x 32767 (sem arredondar, igual as versoes Java e C++); em Bipolar
+o lado negativo usa x 32768 arredondado para zero, como a planilha. A linha de baixo mostra corrente, % do range e % do raw; `FORA ESCALA`
 aparece quando a corrente sai dos limites ou o INT16 sai da faixa (negativo em Unipolar; fora de 16 bits, INT16 e
 HEX16 mostram `--`). Aceita virgula ou ponto decimal.
 

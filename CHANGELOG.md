@@ -7,19 +7,22 @@ Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fon
 A 1.3.3 (so a correcao do SCALE) nao foi publicada: entra inteira nesta versao.
 
 ### Adicionado
-- Faixa `Unipolar` (monopolo, do limite inferior ao superior) ou `Bipolar` (dipolo, -sup..+sup, como a planilha
-  original: -20..+20 mA, INT16 -32768..32767). Em Bipolar o limite inferior e o range inferior viram espelho
-  (somente leitura) dos superiores, BIAS = 0 e SCALE = range sup; ao voltar para Unipolar os valores digitados
-  antes voltam.
+- Faixa `Unipolar` (monopolo) ou `Bipolar` (dipolo), como a planilha original, com a mesma regra nos 5 apps.
+  Bipolar e sempre o tipo 0-20 mA em -20..+20 mA: os limites de corrente viram -20 e 20 (somente leitura),
+  Range inf e o valor em -20 mA, Range sup o valor em +20 mA e BIAS o valor em 0 mA (o meio); INT16
+  -32768..32767, negativo `ROUNDDOWN(mA / 20 x 32768)`, positivo `INT(mA / 20 x 32767)`, e INT16 negativo volta
+  para mA com x 20 / 32768. O botao `4-20 mA` com Bipolar volta para Unipolar; ao sair do Bipolar os limites
+  digitados antes voltam. Unipolar mantem a regra de antes (32767 dos dois lados; INT16 negativo e fora de escala).
 - Caminho inverso so onde e unico e exato: `BIAS (banco)` + `SCALE (banco)` + botao `Range pelo BIAS/SCALE`
-  preenche Range inf e Range sup para o transdutor dos limites (4-20 mA: min = (4 x BIAS + SCALE) / 5, max =
-  SCALE; 0-20 mA: min = BIAS, max = SCALE). Sem transdutor o inverso nao e unico (ex.: BIAS 100, SCALE 200 e
-  0-20 mA 100..200 ou 4-20 mA 120..200). Em Bipolar exige BIAS 0. INT16/HEX16 -> engenharia continua pelo campo
-  `Entrada`. BitByte -> PTNO nao mudou: casos sem resposta unica continuam como erro ou aviso.
+  preenche Range inf e Range sup: 4-20 mA min = (4 x BIAS + SCALE) / 5; 0-20 mA min = BIAS; Bipolar min = 2 x BIAS -
+  SCALE; max = SCALE nos tres. Com outros limites de corrente o inverso nao e unico e nao e feito (mensagem de
+  erro, range nao muda): o mesmo BIAS 100, SCALE 200 e 0-20 mA 100..200 ou 4-20 mA 120..200. INT16/HEX16 ->
+  engenharia continua pelo campo `Entrada`. BitByte -> PTNO nao mudou: casos sem resposta unica (PseudoPoint
+  7000-8192, metade vazia de bloco, impar) continuam como aviso ou erro.
 - Botao `Grafico`: janela com a reta do SCADA (`eng = BIAS + (SCALE - BIAS) x INT16 / 32767`), os 5 pontos da
-  planilha (min, 25%, 50%, 75%, max; no bipolar -max, -50%, 0, +50%, max) com INT16 e mA no eixo, BIAS e SCALE
-  marcados, o valor atual em destaque e a tabela de 5 pontos (engenharia, mA, INT16, HEX16 e o que o SCADA le).
-  Acompanha a calculadora enquanto aberta.
+  planilha (min, 25%, 50%, 75%, max; no bipolar -20, -10, 0, +10 e +20 mA) com INT16 e mA no eixo, BIAS e SCALE
+  marcados, o trecho abaixo do limite inferior tracejado, o valor atual em destaque e a tabela de 5 pontos
+  (engenharia, mA, INT16, HEX16 e o que o SCADA le). Acompanha a calculadora enquanto aberta.
 - `Ajuda > Sobre` novo: versao, build, Python/PyQt6/Qt, autor e links clicaveis do GitHub e do GitLab.
 
 ### Alterado
@@ -29,8 +32,6 @@ A 1.3.3 (so a correcao do SCALE) nao foi publicada: entra inteira nesta versao.
   e `4-20 mA` mudam so os limites de corrente (antes trocavam tambem range, entrada e valor); trocar `Entrada`
   converte o valor para a nova unidade (mesmo ponto); um numero incompleto mostra o motivo na linha de estado,
   sem janela de erro (a janela continua no `Calcular` e no Enter).
-- INT16 negativo como na planilha: `ROUNDDOWN(mA / sup x 32768)` (antes x 32767); positivo continua
-  `INT(mA / sup x 32767)`. So muda leituras abaixo de 0 mA.
 
 ### Corrigido
 - ERRO GRAVE na calculadora analogica: o SCALE estava errado sempre que BIAS != 0, ou seja, todo 4-20 mA e todo

@@ -1,3 +1,4 @@
+import math
 import sys
 from pathlib import Path
 
@@ -301,75 +302,116 @@ def test_table_unipolar_steps_start_at_range_inf():
     assert [row.raw_int16 for row in rows] == [6553, 13106, 19660, 26213, 32767]
 
 
-def test_table_matches_the_spreadsheet_bipolar_0_20_ma():
-    # Bipolar (dipole): -20..+20 mA, negative INT16 is ROUNDDOWN(mA/20*32768), positive INT(mA/20*32767).
-    rows = table_points(0, 20, 0, 100, bipolar=True)
-
-    assert [row.measured_value for row in rows] == [-100, -50, 0, 50, 100]
-    assert [row.current_ma for row in rows] == pytest.approx([-20, -10, 0, 10, 20])
-    assert [row.raw_int16 for row in rows] == [-32768, -16384, 0, 16383, 32767]
-    assert [row.raw_hex16 for row in rows] == ["0x8000", "0xc000", "0x0000", "0x3fff", "0x7fff"]
-    assert [row.scada_value for row in rows] == pytest.approx([-100, -50, 0, 50, 100], abs=2 * 100 / RAW_MAX)
-
-
-def test_bipolar_uses_the_upper_limits_only_and_has_bias_zero():
-    typed = calculate_analog(4, 20, 30, 100, -50, bipolar=True)
-
-    assert typed == calculate_analog(-20, 20, -100, 100, -50, bipolar=True)
-    # The lower fields are mirrors in bipolar: not read, so a stale or empty text is no error.
-    assert typed == calculate_analog("--", 20, "", 100, -50, bipolar=True)
-    assert (typed.bias, typed.scale) == (0, 100)
-    assert typed.current_ma == -10
-    assert typed.raw_int16 == -16384
-    assert typed.out_of_scale is False
-    assert calculate_analog(0, 20, 0, 100, -100, bipolar=True).out_of_scale is False
-    assert calculate_analog(0, 20, 0, 100, -100.01, bipolar=True).out_of_scale is True
+# Parity vectors shared with the Web 0.2.0 calculator (tests/calculadora_v2.mjs) and the other apps.
+SPREAD_BIPOLAR = [
+    (-80, -20, -32768, "0x8000"),
+    (-40, -10, -16384, "0xc000"),
+    (0, 0, 0, "0x0000"),
+    (40, 10, 16383, "0x3fff"),
+    (80, 20, 32767, "0x7fff"),
+]
 
 
-def test_unipolar_negative_reading_is_out_of_scale_and_uses_the_negative_rule():
-    result = calculate_analog(0, 20, 0, 100, -50)
+def test_table_matches_the_spreadsheet_bipolar():
+    # Bipolar (dipole, 0-20 mA type): -20..+20 mA; Range inf is the value at -20 mA, BIAS the value at 0 mA.
+    rows = table_points(-20, 20, -80, 80, bipolar=True)
 
-    assert result.current_ma == -10
-    assert result.raw_int16 == -16384
-    assert result.out_of_scale is True
-
-
-@pytest.mark.parametrize(("raw", "current_ma", "measured"), [(-32768, -20, -100), (-16384, -10, -50), (32767, 20, 100)])
-def test_bipolar_raw_input_goes_back_to_ma_and_eng(raw, current_ma, measured):
-    result = calculate_analog(0, 20, 0, 100, raw, "raw_int16", bipolar=True)
-
-    assert result.current_ma == current_ma
-    assert result.measured_value == measured
-    assert result.raw_int16 == raw
+    assert [(r.measured_value, r.current_ma, r.raw_int16, r.raw_hex16) for r in rows] == SPREAD_BIPOLAR
+    # Spreadsheet column I: -32768 is read as -80 minus one count.
+    assert rows[0].scada_value == pytest.approx(80 / RAW_MAX * -32768)
+    assert [r.scada_value for r in rows[1:]] == pytest.approx([-40, 0, 40, 80], abs=80 / RAW_MAX)
+    result = calculate_analog(-20, 20, -80, 80, 0, bipolar=True)
+    assert (result.bias, result.scale) == (0, 80)
 
 
-@pytest.mark.parametrize(("limits", "expected"), SCADA_VECTORS[:5])
-def test_range_from_bias_scale_inverts_the_calculator_exactly(limits, expected):
-    lim_inf, lim_sup, range_inf, range_sup = limits
+def test_bipolar_bias_is_the_value_at_0_ma():
+    result = calculate_analog(-20, 20, 0, 80, 0, "current_ma", bipolar=True)
 
-    assert range_from_bias_scale(lim_inf, lim_sup, *expected) == (range_inf, range_sup)
+    assert (result.bias, result.scale) == (40, 80)
+    assert result.measured_value == 40
+    assert table_points(-20, 20, 0, 80, bipolar=True)[2].raw_int16 == 0
 
 
-def test_range_from_bias_scale_needs_the_transducer_because_it_is_not_unique_without_it():
+def test_bipolar_int16_follows_the_spreadsheet_formula_from_minus_20_to_20_ma():
+    for tenths in range(-200, 201):
+        current = tenths / 10
+        expected = math.floor(current / 20 * 32767) if current > 0 else math.trunc(current / 20 * 32768)
+        got = calculate_analog(-20, 20, -80, 80, current, "current_ma", bipolar=True).raw_int16
+        assert got == expected, current
+
+
+@pytest.mark.parametrize(("text", "mode"), [("-32768", "raw_int16"), ("8000", "raw_hex16")])
+def test_bipolar_full_negative_count_goes_back_to_minus_20_ma(text, mode):
+    result = calculate_analog(-20, 20, -80, 80, text, mode, bipolar=True)
+
+    assert (result.current_ma, result.measured_value, result.raw_percent) == (-20, -80, -100)
+    assert result.out_of_scale is False
+
+
+def test_bipolar_needs_symmetric_current_limits_and_out_of_scale_only_past_20_ma():
+    with pytest.raises(ValueError, match="simetricos"):
+        calculate_analog(4, 20, 0, 80, 1, bipolar=True)
+    assert calculate_analog(-20, 20, -80, 80, -80, bipolar=True).out_of_scale is False
+    assert calculate_analog(-20, 20, -80, 80, -80.01, bipolar=True).out_of_scale is True
+
+
+def test_unipolar_keeps_32767_on_both_sides():
+    # Desktop rule kept for unipolar: -10 mA -> -16383 (not the bipolar -16384), and it is out of scale.
+    plain = calculate_analog(0, 20, 0, 100, -10, "current_ma")
+
+    assert plain == calculate_analog(0, 20, 0, 100, -10, "current_ma", bipolar=False)
+    assert plain.raw_int16 == -16383
+    assert plain.out_of_scale is True
+
+
+INVERSE_VECTORS = [
+    # (lim_inf, lim_sup, bipolar, BIAS, SCALE) -> (range inf, range sup)
+    ((4, 20, False, -25, 100), (0, 100)),  # DB4 GENERADOR DEVANADO ESTATOR TEMP
+    ((4, 20, False, -20, 80), (0, 80)),  # spreadsheet
+    ((4, 20, False, -15, 10), (-10, 10)),
+    ((0, 20, False, -36, 36), (-36, 36)),
+    ((0, 20, False, 0, 100), (0, 100)),
+    ((-20, 20, True, 0, 100), (-100, 100)),
+    ((-20, 20, True, 40, 80), (0, 80)),
+]
+
+
+@pytest.mark.parametrize(("given", "expected"), INVERSE_VECTORS)
+def test_range_from_bias_scale_and_back(given, expected):
+    lim_inf, lim_sup, bipolar, bias, scale = given
+
+    assert range_from_bias_scale(lim_inf, lim_sup, bias, scale, bipolar) == expected
+    back = calculate_analog(lim_inf, lim_sup, *expected, 0, bipolar=bipolar)
+    assert (back.bias, back.scale) == (bias, scale)
+
+
+def test_range_from_bias_scale_needs_a_known_transducer_because_it_is_not_unique_without_it():
     # Same BIAS/SCALE, different transducer, different range (762 points of the DB4 are like this).
     assert range_from_bias_scale(0, 20, 100, 200) == (100, 200)
     assert range_from_bias_scale(4, 20, 100, 200) == (120, 200)
-    # The spreadsheet rule for 4-20 mA: min = (4*BIAS + SCALE)/5.
     assert range_from_bias_scale(4, 20, "-2,5", "10") == (0, 10)
-
-
-def test_range_from_bias_scale_bipolar_and_errors():
-    assert range_from_bias_scale(4, 20, 0, 100, bipolar=True) == (-100, 100)
-    with pytest.raises(ValueError, match="^Bipolar: BIAS deve ser 0"):
-        range_from_bias_scale(0, 20, -25, 100, bipolar=True)
+    with pytest.raises(ValueError, match="^Inverso so com transdutor 0-20 mA ou 4-20 mA"):
+        range_from_bias_scale(2, 20, -5, 100)
     with pytest.raises(ValueError, match="^SCALE deve ser diferente do BIAS$"):
         range_from_bias_scale(4, 20, 5, 5)
-    with pytest.raises(ValueError, match="^Limites de corrente invalidos$"):
-        range_from_bias_scale(20, 20, -25, 100)
-    with pytest.raises(ValueError, match="^Limite superior deve ser diferente de zero$"):
-        range_from_bias_scale(4, 0, -25, 100)
     with pytest.raises(ValueError, match="^BIAS: valor numerico invalido"):
-        range_from_bias_scale(4, 20, "abc", 100)
+        range_from_bias_scale(4, 20, "x", 100)
+
+
+@pytest.mark.parametrize("limits", [(4, 20), (0, 20)])
+def test_int16_to_eng_is_unique_and_equals_the_scada_formula(limits):
+    for raw in range(RAW_MAX + 1):
+        result = calculate_analog(*limits, -10, 70, raw, "raw_int16")
+        assert result.measured_value == pytest.approx(scada_value(result.bias, result.scale, raw), abs=1e-9), raw
+
+
+def test_eng_to_int16_truncates_so_the_scada_reads_at_most_one_count_below():
+    for i in range(4001):
+        eng = -10 + 80 * i / 4000
+        result = calculate_analog(4, 20, -10, 70, eng)
+        back = scada_value(result.bias, result.scale, result.raw_int16)
+        count = (result.scale - result.bias) / RAW_MAX
+        assert back <= eng + 1e-9 and eng - back <= count + 1e-9, eng
 
 
 def test_scada_value_reads_bias_at_zero_and_scale_at_full_scale():

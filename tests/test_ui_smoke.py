@@ -294,24 +294,45 @@ def test_changing_entrada_converts_the_value_to_the_new_unit(window, warnings):
     assert warnings == []
 
 
-def test_bipolar_mirrors_the_lower_fields_and_gives_them_back(window, warnings):
+def test_bipolar_forces_minus_20_to_20_ma_and_gives_the_limits_back(window, warnings):
     panel = window.analog_panel
+    type_into(panel.analog_range_inf, "-100")
     type_into(panel.analog_range_sup, "100")
     type_into(panel.analog_measured, "-50")
 
     panel.range_bipolar.setChecked(True)
-    assert (panel.analog_lim_inf.text(), panel.analog_range_inf.text()) == ("-20", "-100")
-    assert panel.analog_lim_inf.isReadOnly() and panel.analog_range_inf.isReadOnly()
+    assert (panel.analog_lim_inf.text(), panel.analog_lim_sup.text()) == ("-20", "20")
+    assert panel.analog_lim_inf.isReadOnly() and panel.analog_lim_sup.isReadOnly()
+    # The range stays as typed (Range inf is the value at -20 mA) and is still editable.
+    assert (panel.analog_range_inf.text(), panel.analog_range_sup.text()) == ("-100", "100")
+    assert not panel.analog_range_inf.isReadOnly()
     assert (panel.analog_bias.text(), panel.analog_scale.text()) == ("0", "100")
     assert (panel.analog_current.text(), panel.analog_raw_int.text()) == ("-10", "-16384")
     assert panel.analog_raw_hex.text() == "0xc000"
     assert panel.analog_status.objectName() == "analogStatusOk"
-    type_into(panel.analog_range_sup, "200")
-    assert panel.analog_range_inf.text() == "-200"
+    type_into(panel.analog_range_inf, "0")
+    # BIAS is the value at 0 mA, the middle of the range.
+    assert (panel.analog_bias.text(), panel.analog_scale.text()) == ("50", "100")
 
-    panel.range_unipolar.setChecked(True)
-    assert (panel.analog_lim_inf.text(), panel.analog_range_inf.text()) == ("4", "0")
+    # 0-20 mA keeps Bipolar; 4-20 mA has no bipolar form and goes back to Unipolar.
+    panel.preset_0_20.click()
+    assert panel.range_bipolar.isChecked()
+    panel.preset_4_20.click()
+    assert panel.range_unipolar.isChecked()
+    assert (panel.analog_lim_inf.text(), panel.analog_lim_sup.text()) == ("4", "20")
     assert not panel.analog_lim_inf.isReadOnly()
+    panel.range_bipolar.setChecked(True)
+    panel.range_unipolar.setChecked(True)
+    assert (panel.analog_lim_inf.text(), panel.analog_lim_sup.text()) == ("4", "20")
+    assert warnings == []
+
+
+def test_leaving_bipolar_after_0_20_preset_gives_0_20_ma(window, warnings):
+    panel = window.analog_panel
+    panel.range_bipolar.setChecked(True)
+    panel.preset_0_20.click()
+    panel.range_unipolar.setChecked(True)
+    assert (panel.analog_lim_inf.text(), panel.analog_lim_sup.text()) == ("0", "20")
     assert warnings == []
 
 
@@ -329,10 +350,22 @@ def test_range_from_bias_scale_button_fills_the_range(window, warnings):
     assert warnings == []
 
     panel.range_bipolar.setChecked(True)
+    panel.analog_db_bias.setText("40")
+    panel.analog_db_scale.setText("80")
     panel.inverse_button.click()
-    assert warnings == [("Erro", "Bipolar: BIAS deve ser 0 (o meio da faixa e o INT16 0)")]
-    # The range is not touched when the inverse is not unique.
-    assert panel.analog_range_sup.text() == "100"
+    # Bipolar: min = 2 x BIAS - SCALE, max = SCALE.
+    assert (panel.analog_range_inf.text(), panel.analog_range_sup.text()) == ("0", "80")
+    assert (panel.analog_bias.text(), panel.analog_scale.text()) == ("40", "80")
+    assert warnings == []
+
+    # Other current limits: the inverse is not unique, so nothing is filled.
+    panel.range_unipolar.setChecked(True)
+    type_into(panel.analog_lim_inf, "2")
+    panel.inverse_button.click()
+    assert warnings == [
+        ("Erro", "Inverso so com transdutor 0-20 mA ou 4-20 mA: com outros limites o range nao e unico")
+    ]
+    assert (panel.analog_range_inf.text(), panel.analog_range_sup.text()) == ("0", "80")
 
 
 def test_chart_shows_the_five_point_table_and_follows_the_calculator(window, qapp, warnings):
@@ -351,11 +384,13 @@ def test_chart_shows_the_five_point_table_and_follows_the_calculator(window, qap
     qapp.processEvents()
     column = [dialog.table.item(row, 2).text() for row in range(5)]
     assert column == ["-32768", "-16384", "0", "16383", "32767"]
+    assert [dialog.table.item(row, 0).text() for row in range(5)] == ["0", "20", "40", "60", "80"]
+    assert dialog.summary.text().startswith("BIAS 40  |  SCALE 80  |  Bipolar, -20 a 20 mA")
     assert dialog.chart.marker is not None
     assert not dialog.chart.grab().isNull()
 
-    type_into(panel.analog_lim_sup, "x")
-    assert dialog.summary.text() == "Sem grafico: Limite superior: valor numerico invalido."
+    type_into(panel.analog_range_sup, "x")
+    assert dialog.summary.text() == "Sem grafico: Range sup: valor numerico invalido."
     assert not dialog.chart.grab().isNull()
     assert warnings == []
     dialog.close()

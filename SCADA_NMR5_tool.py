@@ -59,7 +59,6 @@ from analog_logic import (
     RAW_MAX,
     RAW_MIN,
     calculate_analog,
-    parse_finite_float,
     range_from_bias_scale,
     scada_value,
     table_points,
@@ -477,7 +476,7 @@ class AnalogPanel(QGroupBox):
         self.range_unipolar.setToolTip("Unipolar (monopolo): faixa do limite inferior ao superior")
         self.range_bipolar = QRadioButton("Bipolar")
         self.range_bipolar.setToolTip(
-            "Bipolar (dipolo): -sup..+sup, INT16 -32768..32767 (como a planilha original)"
+            "Bipolar (dipolo, tipo 0-20 mA): -20..+20 mA, INT16 -32768..32767; Range inf e o valor em -20 mA, BIAS em 0 mA"
         )
         self.range_unipolar.setChecked(True)
         self.range_group = QButtonGroup(self)
@@ -652,8 +651,8 @@ class AnalogPanel(QGroupBox):
         analog_layout.addWidget(result_box)
 
         analog_layout.addWidget(self.analog_status)
-        # Lower limits typed in Unipolar, given back when the user leaves Bipolar.
-        self.unipolar_lows = None
+        # Current limits typed in Unipolar, given back when the user leaves Bipolar.
+        self.unipolar_limits = None
         self.last_result = None
         self.chart_dialog = None
         # Like the spreadsheet: every edit recalculates the rest and nothing the user typed is cleared.
@@ -707,17 +706,6 @@ class AnalogPanel(QGroupBox):
         self.calculate_analog(show_warning=False)
 
     def calculate_analog(self, show_warning=True):
-        bipolar = self.is_bipolar()
-        if bipolar:
-            # Read-only mirrors of the upper fields: what the bipolar calculation really uses.
-            for low, high in (
-                (self.analog_lim_inf, self.analog_lim_sup),
-                (self.analog_range_inf, self.analog_range_sup),
-            ):
-                try:
-                    low.setText(format_number(-parse_finite_float(high.text(), "")))
-                except ValueError:
-                    low.setText("--")
         try:
             result = calculate_analog(
                 self.analog_lim_inf.text(),
@@ -726,7 +714,7 @@ class AnalogPanel(QGroupBox):
                 self.analog_range_sup.text(),
                 self.analog_measured.text(),
                 self.current_analog_input_mode(),
-                bipolar,
+                self.is_bipolar(),
             )
         except (ValueError, OverflowError) as exc:
             self.last_result = None
@@ -769,14 +757,17 @@ class AnalogPanel(QGroupBox):
         self.refresh_chart()
 
     def set_range_mode(self, bipolar):
-        if bipolar and self.unipolar_lows is None:
-            self.unipolar_lows = (self.analog_lim_inf.text(), self.analog_range_inf.text())
-        elif not bipolar and self.unipolar_lows is not None:
-            lim_inf, range_inf = self.unipolar_lows
-            self.unipolar_lows = None
+        # Bipolar is always the 0-20 mA type at -20..+20 mA (same rule in every app); the range stays as typed.
+        if bipolar and self.unipolar_limits is None:
+            self.unipolar_limits = (self.analog_lim_inf.text(), self.analog_lim_sup.text())
+            self.analog_lim_inf.setText("-20")
+            self.analog_lim_sup.setText("20")
+        elif not bipolar and self.unipolar_limits is not None:
+            lim_inf, lim_sup = self.unipolar_limits
+            self.unipolar_limits = None
             self.analog_lim_inf.setText(lim_inf)
-            self.analog_range_inf.setText(range_inf)
-        for field in (self.analog_lim_inf, self.analog_range_inf):
+            self.analog_lim_sup.setText(lim_sup)
+        for field in (self.analog_lim_inf, self.analog_lim_sup):
             field.setReadOnly(bipolar)
         self.calculate_analog(show_warning=False)
 
@@ -808,9 +799,8 @@ class AnalogPanel(QGroupBox):
         except ValueError as exc:
             QMessageBox.warning(self, "Erro", str(exc))
             return
+        self.analog_range_inf.setText(format_number(low))
         self.analog_range_sup.setText(format_number(high))
-        if not bipolar:
-            self.analog_range_inf.setText(format_number(low))
         self.calculate_analog()
 
     def show_chart(self):
@@ -847,9 +837,14 @@ class AnalogPanel(QGroupBox):
 
     def apply_preset(self, lim_inf, lim_sup):
         # Only the transducer changes: range, Entrada and Valor stay as the user typed them.
-        self.range_unipolar.setChecked(True)
-        self.analog_lim_inf.setText(lim_inf)
-        self.analog_lim_sup.setText(lim_sup)
+        if self.is_bipolar() and lim_inf == "0":
+            # Bipolar already is the 0-20 mA type; leaving it later gives 0-20 mA unipolar.
+            self.unipolar_limits = (lim_inf, lim_sup)
+        else:
+            # 4-20 mA has no bipolar form: back to Unipolar.
+            self.range_unipolar.setChecked(True)
+            self.analog_lim_inf.setText(lim_inf)
+            self.analog_lim_sup.setText(lim_sup)
         self.calculate_analog()
 
     def reset_values(self):

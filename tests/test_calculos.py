@@ -164,3 +164,18 @@ def test_java_compatible_collision_is_intentional():
     assert bitbyte_from_ptno("100") == 100
     assert bitbyte_from_ptno("10050") == 100
     assert ptno_from_bitbyte("100") == 10050
+
+
+def test_ptno_to_bitbyte_and_back_is_exact_for_every_ptno_from_10000():
+    # Parity with the Web calculator: the inverse is only used where it is unique.
+    for ptno in range(10000, 36096):
+        bitbyte = bitbyte_from_ptno(str(ptno))
+        if bitbyte >= 0:
+            assert ptno_from_bitbyte(str(bitbyte)) == ptno, ptno
+
+
+def test_bitbyte_without_a_unique_ptno_stays_warning_or_error():
+    for bitbyte in ("7000", "7500", "8192"):
+        assert ptno_from_bitbyte_result(bitbyte) == (0, PSEUDO, "Atencao")
+    for bitbyte in ("4616", "4623", "5640", "1", "2049"):
+        assert ptno_from_bitbyte_result(bitbyte)[0] == -1

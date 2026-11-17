@@ -42,15 +42,14 @@ TABLE_STEPS = (0.0, 0.25, 0.5, 0.75, 1.0)
 def calculate_analog(
     lim_inf, lim_sup, range_inf, range_sup, value, input_mode="measured", bipolar=False
 ):
-    # Bipolar (dipole): current -sup..+sup and range -sup..+sup; the lower fields are not read.
-    lim_inf_value = None if bipolar else parse_finite_float(lim_inf, "Limite inferior")
+    lim_inf_value = parse_finite_float(lim_inf, "Limite inferior")
     lim_sup_value = parse_finite_float(lim_sup, "Limite superior")
-    range_inf_value = None if bipolar else parse_finite_float(range_inf, "Range inf")
+    range_inf_value = parse_finite_float(range_inf, "Range inf")
     range_sup_value = parse_finite_float(range_sup, "Range sup")
-    if lim_inf_value is None or range_inf_value is None:
-        lim_inf_value = -lim_sup_value
-        range_inf_value = -range_sup_value
     input_value = parse_analog_input(value, input_mode)
+    # Bipolar (dipole, 0-20 mA type): current -20..+20 mA; Range inf is the value at -20 mA, BIAS the one at 0 mA.
+    if bipolar and abs(lim_inf_value + lim_sup_value) > NEAR_ZERO:
+        raise ValueError("Bipolar: limites de corrente devem ser simetricos (-20 e 20 mA)")
 
     # Same rule and span messages as the C++ AnalogCalculator (qFuzzyIsNull): a near-zero divisor is an error.
     range_span = range_sup_value - range_inf_value
@@ -84,7 +83,7 @@ def calculate_analog(
         )
     elif input_mode in RAW_MODES:
         raw_from_input = input_value
-        current_ma = current_from_raw(raw_from_input, lim_sup_value)
+        current_ma = current_from_raw(raw_from_input, lim_sup_value, bipolar)
         measured_value = measured_from_current(
             current_ma,
             lim_inf_value,
@@ -99,7 +98,7 @@ def calculate_analog(
     slope = lim_sup_value * range_span / current_span
     bias = range_sup_value - slope
     scale = bias + slope
-    raw_float = raw_float_from_current(current_ma, lim_sup_value)
+    raw_float = raw_float_from_current(current_ma, lim_sup_value, bipolar)
     for name, number in (
         ("Corrente (mA)", current_ma),
         ("Medido", measured_value),
@@ -121,7 +120,7 @@ def calculate_analog(
         # A masked hex would look like a valid reading.
         raw_hex16 = "--"
     range_percent = ((measured_value - range_inf_value) / range_span) * 100
-    raw_percent = (raw_int16 / RAW_MAX) * 100
+    raw_percent = (raw_int16 / _raw_full_scale(raw_int16, bipolar)) * 100
     # Float rounding can push an exact full-scale input just past the limit.
     tolerance = abs(current_span) * 1e-9
     current_low = min(lim_inf_value, lim_sup_value) - tolerance
@@ -218,14 +217,20 @@ def measured_from_current(
     return ((current_ma - lim_inf_value) * range_span / current_span) + range_inf_value
 
 
-# Original spreadsheet (Plan1!C12): positive INT(mA/20*32767), else ROUNDDOWN(mA/20*32768); int() does both.
-def raw_float_from_current(current_ma, lim_sup_value):
+def _raw_full_scale(signed, bipolar):
+    # Bipolar as the original spreadsheet (Plan1!C12): negative side over 32768, positive over 32767.
+    # Unipolar keeps 32767 on both sides (desktop apps rule; a negative count is out of scale there anyway).
+    return -RAW_MIN if bipolar and signed < 0 else RAW_MAX
+
+
+def raw_float_from_current(current_ma, lim_sup_value, bipolar=False):
+    # int() of this truncates toward zero: INT() on the positive side, ROUNDDOWN() on the negative side.
     ratio = current_ma / lim_sup_value
-    return ratio * (RAW_MAX if ratio > 0 else -RAW_MIN)
+    return ratio * _raw_full_scale(ratio, bipolar)
 
 
-def current_from_raw(raw_int16, lim_sup_value):
-    return (raw_int16 * lim_sup_value) / (RAW_MAX if raw_int16 > 0 else -RAW_MIN)
+def current_from_raw(raw_int16, lim_sup_value, bipolar=False):
+    return (raw_int16 * lim_sup_value) / _raw_full_scale(raw_int16, bipolar)
 
 
 def scada_value(bias, scale, raw_int16):
@@ -235,8 +240,9 @@ def scada_value(bias, scale, raw_int16):
 
 def table_points(lim_inf, lim_sup, range_inf, range_sup, bipolar=False):
     """The five rows of the original spreadsheet: eng -> mA -> INT16 -> HEX16 -> value read by the SCADA."""
+    # Unipolar: min, 25%, 50%, 75%, max. Bipolar: -20 mA, -10 mA, BIAS (0 mA), +10 mA, +20 mA - the same steps.
+    low = parse_finite_float(range_inf, "Range inf")
     high = parse_finite_float(range_sup, "Range sup")
-    low = -high if bipolar else parse_finite_float(range_inf, "Range inf")
     rows = []
     for step in TABLE_STEPS:
         measured = high if step == 1.0 else low + (high - low) * step
@@ -247,28 +253,26 @@ def table_points(lim_inf, lim_sup, range_inf, range_sup, bipolar=False):
 
 
 def range_from_bias_scale(lim_inf, lim_sup, bias, scale, bipolar=False):
-    """Inverse path, BIAS and SCALE (as in the database) -> (range inf, range sup) for the given transducer.
+    """Inverse path, BIAS and SCALE (as in the database) -> (range inf, range sup).
 
-    Unique and exact only because the current limits are given: the same BIAS/SCALE means another range for
-    another transducer (BIAS 100, SCALE 200 is 0-20 mA 100..200 or 4-20 mA 120..200).
+    Only for a known transducer, where it is unique and exact: the same BIAS/SCALE is another range for another
+    transducer (BIAS 100, SCALE 200 is 0-20 mA 100..200 or 4-20 mA 120..200). Other current limits: no inverse.
     """
+    lim_inf_value = parse_finite_float(lim_inf, "Limite inferior")
     lim_sup_value = parse_finite_float(lim_sup, "Limite superior")
-    lim_inf_value = -lim_sup_value if bipolar else parse_finite_float(lim_inf, "Limite inferior")
     bias_value = parse_finite_float(bias, "BIAS")
     scale_value = parse_finite_float(scale, "SCALE")
-    if abs(lim_sup_value) <= NEAR_ZERO:
-        raise ValueError("Limite superior deve ser diferente de zero")
     if abs(scale_value - bias_value) <= NEAR_ZERO:
         raise ValueError("SCALE deve ser diferente do BIAS")
     if bipolar:
-        # INT16 0 is the middle of a dipole range, so the SCADA reads 0 there.
-        if abs(bias_value) > NEAR_ZERO:
-            raise ValueError("Bipolar: BIAS deve ser 0 (o meio da faixa e o INT16 0)")
-        return -scale_value, scale_value
-    if abs(lim_sup_value - lim_inf_value) <= NEAR_ZERO:
-        raise ValueError("Limites de corrente invalidos")
-    # calculate_analog solved for range inf: 4-20 mA gives (4*BIAS + SCALE)/5, 0-20 mA gives BIAS.
-    low = bias_value + (scale_value - bias_value) * lim_inf_value / lim_sup_value
+        # BIAS is the value at 0 mA, the middle of -20..+20 mA.
+        low = 2 * bias_value - scale_value
+    elif (lim_inf_value, lim_sup_value) == (4, 20):
+        low = (4 * bias_value + scale_value) / 5
+    elif (lim_inf_value, lim_sup_value) == (0, 20):
+        low = bias_value
+    else:
+        raise ValueError("Inverso so com transdutor 0-20 mA ou 4-20 mA: com outros limites o range nao e unico")
     for name, number in (("Range inf", low), ("Range sup", scale_value)):
         if not math.isfinite(number):
             raise ValueError(f"{name}: resultado fora da faixa numerica.")
