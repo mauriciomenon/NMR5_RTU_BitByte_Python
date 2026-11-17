@@ -2,3 +2,5 @@
 * text=auto
 *.sh text eol=lf
 *.env text eol=lf
+# GPL text kept byte for byte (CRLF, same sha256 in every NMR5 repo and product).
+LICENSE -text

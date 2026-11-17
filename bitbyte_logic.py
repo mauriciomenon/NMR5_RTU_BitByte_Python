@@ -1,8 +1,8 @@
-"""BitByte/PTNO calculations: SDRM Section 21 (IEC-870-5 unbalanced), same rule in the five apps.
+"""BITBYT/PNTNO calculations: SDRM Section 21 (IEC-870-5 unbalanced), same rule and texts in the five apps.
 
-"PTNO" of the app is the IEC address (database column BITBYT); "BitByte" is the NM point (column PNTNO).
-The reverse conversion is not a strict inverse: PTNO 0-2047 is returned unchanged (analog branch) and that
-part of the BitByte space is read back as 2WAY without timestamp.
+The internal names stay from the first version: "ptno" is the IEC address (screen and database: BITBYT) and
+"bitbyte" is the Network Manager point (screen and database: PNTNO). The reverse conversion is not a strict
+inverse: BITBYT 0-2047 is returned unchanged (analog branch) and PNTNO 0-2047 is read back as 2WAY.
 """
 
 import re
@@ -54,13 +54,9 @@ def bitbyte_from_ptno_result(value):
     result = bitbyte_from_ptno(value)
 
     if result < 0:
-        return -1, _error_message(ptno), "Erro"
+        return -1, INVALID_MESSAGE, "Erro"
     if 0 <= ptno <= 2047:
-        return (
-            result,
-            "Calculadora para SOSTAT, verifique a SOANLG para pontos analogicos",
-            "SOSTAT",
-        )
+        return result, SAME_NUMBER_MESSAGE, "Resultado"
     return result, "", "Resultado"
 
 
@@ -89,34 +85,26 @@ def ptno_from_bitbyte_result(value):
     result = ptno_from_bitbyte(value)
 
     if result < 0:
-        return -1, _error_message(bitbyte), "Erro"
+        return -1, INVALID_MESSAGE, "Erro"
     if 0 <= bitbyte <= 2047:
-        return result, TWO_WAY_NO_TIMESTAMP, "Resultado"
+        return result, TWO_WAY_MESSAGE, "Resultado"
     if 7000 <= bitbyte <= 8192:
-        return result, PSEUDO_POINT, "Atencao"
+        return result, PSEUDO_MESSAGE, "Aviso"
     return result, "", "Resultado"
 
 
-# Same texts in the five apps; a negative number is an invalid input, like text.
-INVALID_INPUT = "Entrada invalida"
-OUT_OF_RANGE = "Entrada fora dos intervalos validos"
-TWO_WAY_NO_TIMESTAMP = "2WAY sem timestamp (Secao 21)"
-TIMESTAMP_NOTE = "Com/sem timestamp (pelo bloco do endereco; o tipo de SOE real esta no banco, SOETYP)."
-PSEUDO_POINT = (
-    "Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha endereco IEC (BITBYT = 0). "
-    "SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco."
+# Visible texts of the converter, copied from the canonical Web app (0.3.0); the same in the five apps.
+INVALID_MESSAGE = "Entrada invalida ou fora das faixas do SDRM."
+SAME_NUMBER_MESSAGE = "Faixa 0-2047: mesmo numero (analogico, SOANLG)."
+TWO_WAY_MESSAGE = "Bloco 2WAY sem timestamp (Secao 21)."
+PSEUDO_MESSAGE = "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui."
+SCOPE_NOTE = "Regra do SDRM Secao 21, valida para as UTRs padrao."
+SCOPE_EXCEPTIONS = (
+    "Nao vale para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, "
+    "UTRIDB, UTRIBCAL, AGC*, STAUTR). CD01, ECCANDE, 765kV-P e 765kV-A: 4WAY com PNTNO = 4096 + 2 x (BITBYT - 25000)."
 )
-# Fixed note of the converter: where the rule is valid.
-SCOPE_NOTE = (
-    "Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, "
-    "SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, "
-    "UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e "
-    "765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000)."
-)
-# The field names of the app are the opposite of the database columns.
-PTNO_LABEL = "PTNO (endereco IEC = BITBYT no banco)"
-BITBYTE_LABEL = "BitByte (ponto NM = PNTNO no banco)"
-
-
-def _error_message(parsed):
-    return INVALID_INPUT if parsed < 0 else OUT_OF_RANGE
+FIELD_LABEL = "BITBYT (endereco IEC) ou PNTNO (ponto NM)"
+TO_PNTNO_BUTTON = "BITBYT → PNTNO"
+TO_PNTNO_TIP = "Numero digitado = BITBYT (endereco IEC). Atalho: Enter"
+TO_BITBYT_BUTTON = "PNTNO → BITBYT"
+TO_BITBYT_TIP = "Numero digitado = PNTNO (ponto NM)"

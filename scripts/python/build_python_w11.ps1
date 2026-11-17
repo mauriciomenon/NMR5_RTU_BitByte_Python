@@ -113,6 +113,8 @@ try {
     if (-not (Test-Path $AppExe)) {
         throw "Executable not found: $AppExe"
     }
+    # GPL text beside the exe: it goes into the zip, the single-file exe and the installer.
+    Copy-Item -LiteralPath (Join-Path $RootDir "LICENSE") -Destination $AppDir
 
     $ProductBase = "$Slug-$Version-w11-$Arch"
     $ZipPath = Join-Path $StageDistDir "$ProductBase.zip"

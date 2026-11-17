@@ -127,7 +127,7 @@ stage_linux_root() {
         "[Desktop Entry]" \
         "Type=Application" \
         "Name=$app_display_name" \
-        "Comment=Conversao BitByte/PTNO, calculo analogico e tabelas de UTRs e cabos (SCADA NMR5)" \
+        "Comment=Conversao BITBYT/PNTNO, calculo analogico e tabelas de UTRs e cabos (SCADA NMR5)" \
         "Exec=$app_slug" \
         "Icon=$app_slug" \
         "Terminal=false" \
@@ -242,6 +242,28 @@ run_pyinstaller() {
             --add-data "$stage_build_dir/build_info.json:." \
             "$@" \
             "$root_dir/SCADA_NMR5_tool.py"
+    # GPL text inside the app folder: it goes into the zip, the .run, the .deb and the Arch package.
+    install -m 644 "$root_dir/LICENSE" "$dist_path/$product_name/LICENSE"
+}
+
+# Debian copyright file of the package (the full GPL text is also in /opt/<slug>/LICENSE).
+write_deb_copyright() {
+    local package_root="$1"
+    local doc_dir="$package_root/usr/share/doc/$app_slug"
+
+    mkdir -p "$doc_dir"
+    printf '%s\n' \
+        "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/" \
+        "Upstream-Name: $app_slug" \
+        "Source: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python" \
+        "" \
+        "Files: *" \
+        "Copyright: 2026 Mauricio Menon" \
+        "License: GPL-2.0-or-later" \
+        " On Debian systems, the full text of the GNU General Public License version 2 is in" \
+        " /usr/share/common-licenses/GPL-2 and in /opt/$app_slug/LICENSE." \
+        >"$doc_dir/copyright"
+    chmod 644 "$doc_dir/copyright"
 }
 
 run_nuitka() {

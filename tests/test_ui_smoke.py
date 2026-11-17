@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -8,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, QRect, QSettings, Qt
 from PyQt6.QtGui import (
+    QAction,
     QColor,
     QFontMetrics,
     QKeyEvent,
@@ -21,11 +23,12 @@ from PyQt6.QtWidgets import (
     QDialog,
     QLabel,
     QMessageBox,
+    QPushButton,
     QScrollArea,
     QStyle,
+    QWidget,
 )
 
-import bitbyte_logic
 import SCADA_NMR5_tool
 import table_copy
 
@@ -80,11 +83,12 @@ def test_title_and_about_name_the_app_language_and_version(window):
     assert lines[:3] == [
         "NMR5 RTU BitByte (Python)",
         f"Versao {version} - build dev",
-        "Conversao BitByte/PTNO, calculadora analogica, UTRs e cabos do SCADA NMR5.",
+        "Conversao BITBYT/PNTNO, calculadora analogica, UTRs e cabos do SCADA NMR5.",
     ]
     assert lines[3].startswith(f"Python {sys.version.split()[0]}, PyQt6 ")
     assert lines[4:] == [
         "Autor: Mauricio Menon",
+        "Licenca: GPL v2 ou posterior",
         "GitHub: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python",
         "GitLab: https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_python",
     ]
@@ -102,6 +106,7 @@ def test_about_dialog_has_clickable_github_and_gitlab_links(window):
     assert 'href="https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"' in html
     assert 'href="https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_python"' in html
     assert f"{SCADA_NMR5_tool.APP_VERSION} (build dev)" in html
+    assert "<b>Licenca</b></td><td style=\"padding: 3px 0;\">GPL v2 ou posterior" in html
     assert shown[0].windowTitle() == "Sobre"
     shown[0].close()
 
@@ -424,35 +429,99 @@ def test_chart_shows_the_five_point_table_and_follows_the_calculator(window, qap
     dialog.close()
 
 
+def converter_buttons(panel):
+    return {button.text(): button for button in panel.findChildren(QPushButton)}
+
+
 def test_pseudo_point_zero_is_shown_as_result(window, warnings):
     panel = window.sostat_panel
 
     panel.entry_input.setText("7000")
-    panel.calcula_2()
+    converter_buttons(panel)["PNTNO → BITBYT"].click()
 
-    assert warnings == [("Atencao", bitbyte_logic.PSEUDO_POINT)]
-    assert bitbyte_logic.PSEUDO_POINT.startswith("Faixa de pseudo ponto (7000-8192): nas UTRs padrao")
+    assert warnings == [
+        ("Aviso", "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui.")
+    ]
+    assert panel.result_label.text() == "BITBYT do PNTNO 7000"
     assert panel.entry_ptno_bitbyte_resultbox.text() == "0"
 
 
-def test_converter_shows_the_scope_note_and_the_database_column_names(window, warnings):
+def test_converter_texts_are_the_canonical_ones(window, warnings):
+    # TEXTOS_sostat.md (Web 0.3.0): names of the database and of the SDRM, one line of scope, exceptions in the "?".
     panel = window.sostat_panel
-    note = panel.scope_note.text()
-    assert "PTNO (endereco IEC = BITBYT no banco). BitByte (ponto NM = PNTNO no banco)." in note
-    assert bitbyte_logic.SCOPE_NOTE in note
-    assert bitbyte_logic.SCOPE_NOTE.startswith("Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as")
-    assert bitbyte_logic.SCOPE_NOTE.endswith("os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).")
-    assert "(pelo bloco do endereco; o tipo de SOE real esta no banco, SOETYP)" in note
-    assert "BITBYT" in panel.entry_input.toolTip() and "PNTNO" in panel.entry_input.toolTip()
-    # The scope note is in the README too, word for word.
-    readme = " ".join((Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8").split())
-    assert bitbyte_logic.SCOPE_NOTE in readme
+    assert panel.title() == "Conversao de Pontos SCADA"
+    assert panel.scope_note.text() == "Regra do SDRM Secao 21, valida para as UTRs padrao."
+    exceptions = (
+        "Nao vale para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, "
+        "UTRIDB, UTRIBCAL, AGC*, STAUTR). CD01, ECCANDE, 765kV-P e 765kV-A: 4WAY com PNTNO = 4096 + 2 x (BITBYT - 25000)."
+    )
+    assert (panel.scope_hint.text(), panel.scope_hint.accessibleName()) == ("?", "Excecoes")
+    assert panel.scope_hint.toolTip() == f"<p>{exceptions}</p>"
+    assert panel.scope_hint.accessibleDescription() == exceptions
+    assert panel.field_label.text() == "BITBYT (endereco IEC) ou PNTNO (ponto NM)"
+    assert panel.entry_input.placeholderText() == ""
+    buttons = converter_buttons(panel)
+    assert list(buttons) == ["?", "BITBYT → PNTNO", "PNTNO → BITBYT", "Limpar"]
+    assert buttons["BITBYT → PNTNO"].toolTip() == "Numero digitado = BITBYT (endereco IEC). Atalho: Enter"
+    assert buttons["PNTNO → BITBYT"].toolTip() == "Numero digitado = PNTNO (ponto NM)"
+    assert (panel.result_label.text(), panel.entry_ptno_bitbyte_resultbox.text()) == ("Resultado", "--")
 
-    # A point of the database that the old rule refused (UTR509A, UTR618A).
-    panel.entry_input.setText("36086")
-    panel.calcula_1()
+    # A point of the database that the old rule refused (UTR509A, UTR618A); Enter is BITBYT -> PNTNO.
+    panel.entry_input.setText(" 36086 ")
+    panel.entry_input.returnPressed.emit()
     assert warnings == []
-    assert panel.entry_ptno_bitbyte_resultbox.text() == "5798"
+    assert (panel.result_label.text(), panel.entry_ptno_bitbyte_resultbox.text()) == ("PNTNO do BITBYT 36086", "5798")
+    panel.entry_input.setText("5798")
+    buttons["PNTNO → BITBYT"].click()
+    assert (panel.result_label.text(), panel.entry_ptno_bitbyte_resultbox.text()) == ("BITBYT do PNTNO 5798", "36086")
+    panel.entry_input.setText("100")
+    buttons["BITBYT → PNTNO"].click()
+    assert warnings == [("Resultado", "Faixa 0-2047: mesmo numero (analogico, SOANLG).")]
+    panel.entry_input.setText("abc")
+    buttons["PNTNO → BITBYT"].click()
+    assert warnings[-1] == ("Erro", "Entrada invalida ou fora das faixas do SDRM.")
+    assert (panel.result_label.text(), panel.entry_ptno_bitbyte_resultbox.text()) == ("Resultado", "--")
+    panel.entry_input.setText("36086")
+    buttons["BITBYT → PNTNO"].click()
+    buttons["Limpar"].click()
+    assert (panel.entry_input.text(), panel.result_label.text(), panel.entry_ptno_bitbyte_resultbox.text()) == (
+        "",
+        "Resultado",
+        "--",
+    )
+
+
+def test_each_converter_button_exists_once_and_no_old_name_is_visible(window):
+    window.show_about()
+    window.show_channel_table()
+    texts = [window.windowTitle()]
+    for widget in window.findChildren(QWidget):
+        texts += [widget.toolTip(), widget.accessibleName(), widget.accessibleDescription()]
+        for getter in ("text", "title", "placeholderText", "windowTitle"):
+            if hasattr(widget, getter):
+                texts.append(getattr(widget, getter)())
+    texts += [action.text() for action in window.findChildren(QAction)]
+    buttons = [button.text() for button in window.findChildren(QPushButton)]
+    for name in ("BITBYT → PNTNO", "PNTNO → BITBYT", "Limpar", "?"):
+        assert buttons.count(name) == 1, name
+    # The app name "NMR5 RTU BitByte" (and the repo NMR5_RTU_BitByte_Python) stays; PTNO and BitByte are gone.
+    old = [text for text in texts if re.search(r"\bPTNO\b|BitByte", re.sub(r"NMR5[ _]RTU[ _]BitByte", "", text))]
+    assert old == []
+    window.about_dialog.close()
+    window.channel_dialog.close()
+
+
+def test_converter_texts_are_readable_in_every_theme(window, qapp):
+    panel = window.sostat_panel
+    window.show()
+    for theme in SCADA_NMR5_tool.AVAILABLE_THEMES:
+        window.apply_theme(theme)
+        qapp.processEvents()
+        for label in (panel.scope_note, panel.field_label, panel.result_label, panel.entry_ptno_bitbyte_resultbox):
+            text = label.palette().color(QPalette.ColorRole.WindowText)
+            background = label.grab().toImage().pixelColor(1, 1)
+            ratio = contrast_ratio(text, background)
+            assert ratio >= 4.5, (theme, label.text(), text.name(), background.name(), round(ratio, 2))
 
 
 def test_rtu_table_note_names_the_full_protocols(window):

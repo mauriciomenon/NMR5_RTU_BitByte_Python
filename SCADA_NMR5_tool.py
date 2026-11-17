@@ -12,6 +12,7 @@ from PyQt6.QtCore import (
     PYQT_VERSION_STR,
     QT_VERSION_STR,
     QCoreApplication,
+    QPoint,
     QPointF,
     QRectF,
     QSettings,
@@ -50,6 +51,7 @@ from PyQt6.QtWidgets import (
     QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
@@ -76,10 +78,13 @@ from bitbyte_data import (
     load_rows,
 )
 from bitbyte_logic import (
-    BITBYTE_LABEL,
-    PTNO_LABEL,
+    FIELD_LABEL,
+    SCOPE_EXCEPTIONS,
     SCOPE_NOTE,
-    TIMESTAMP_NOTE,
+    TO_BITBYT_BUTTON,
+    TO_BITBYT_TIP,
+    TO_PNTNO_BUTTON,
+    TO_PNTNO_TIP,
     bitbyte_from_ptno_result,
     ptno_from_bitbyte_result,
 )
@@ -104,12 +109,14 @@ CABLE_GROUP_TOOLTIP = "Clique (ou Enter/Espaco) para abrir ou fechar os 9 condut
 # Help line below the cable table (same text as the Java version).
 CABLE_GROUP_HELP = "Grupos Laranja e Violeta: clique na linha (ou Enter/Espaco) abre e fecha os 9 condutores."
 APP_AUTHOR = "Mauricio Menon"
+# SPDX GPL-2.0-or-later, as in pyproject.toml; full text in LICENSE (shipped in every product).
+APP_LICENSE = "GPL v2 ou posterior"
 APP_URL = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"
 APP_GITLAB_URL = "https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_python"
 # Short window title, same pattern in every NMR5 RTU BitByte app; the details are in Ajuda > Sobre.
 APP_LANGUAGE = "Python"
 APP_WINDOW_TITLE = f"NMR5 RTU BitByte {APP_VERSION} - {APP_LANGUAGE}"
-APP_FUNCTION = "Conversao BitByte/PTNO, calculadora analogica, UTRs e cabos do SCADA NMR5."
+APP_FUNCTION = "Conversao BITBYT/PNTNO, calculadora analogica, UTRs e cabos do SCADA NMR5."
 # Written next to this file by the official build (scripts/python); absent in a source run ("build dev").
 BUILD_INFO_PATH = Path(__file__).with_name("build_info.json")
 SETTINGS_ORG = "NMR5"
@@ -897,67 +904,76 @@ class AnalogPanel(QGroupBox):
 
 class SostatPanel(QGroupBox):
     def __init__(self):
-        super().__init__("Conversão de Pontos SCADA")
+        super().__init__("Conversao de Pontos SCADA")
         self.setObjectName("sostatPanel")
-        # Maximum, not Fixed: the height follows the wrapped note at the real width.
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         bitbyte_layout = QVBoxLayout(self)
         bitbyte_layout.setContentsMargins(8, 30, 8, 8)
-        bitbyte_layout.setSpacing(1)
+        bitbyte_layout.setSpacing(6)
+
+        # One visible line; the exceptions are only in the tooltip of the "?" (full text in the README).
+        self.scope_note = QLabel(SCOPE_NOTE)
+        self.scope_note.setObjectName("rtuTableNote")
+        self.scope_hint = QPushButton("?")
+        self.scope_hint.setObjectName("scopeHint")
+        self.scope_hint.setAccessibleName("Excecoes")
+        self.scope_hint.setAccessibleDescription(SCOPE_EXCEPTIONS)
+        # Rich text so Qt wraps the long tooltip instead of showing one screen-wide line.
+        self.scope_hint.setToolTip(f"<p>{SCOPE_EXCEPTIONS}</p>")
+        self.scope_hint.clicked.connect(self.show_scope_exceptions)
+        note_row = QHBoxLayout()
+        note_row.setSpacing(6)
+        note_row.addWidget(self.scope_note)
+        note_row.addWidget(self.scope_hint)
+        note_row.addStretch(1)
+        bitbyte_layout.addLayout(note_row)
+        bitbyte_layout.addSpacing(4)
 
         self.entry_input = QLineEdit()
-        self.entry_input.setPlaceholderText("Digite PTNO ou BitByte")
-        self.entry_input.setToolTip(f"{PTNO_LABEL} ou {BITBYTE_LABEL}")
         self.entry_input.setObjectName("ptnoInput")
+        self.entry_input.setAccessibleName(FIELD_LABEL)
         self.entry_input.setFixedHeight(SEARCH_ROW_HEIGHT)
-        entry_row = QHBoxLayout()
-        entry_row.setContentsMargins(0, 0, 0, 0)
-        entry_row.setSpacing(8)
-        entry_row.addWidget(self.entry_input)
-        clear_button = self.createButton(
-            "x", self.limpar_valores, entry_row, compact=True
-        )
-        clear_button.setFixedWidth(28)
-        clear_button.setFixedHeight(SEARCH_ROW_HEIGHT)
-        bitbyte_layout.addLayout(entry_row)
-        bitbyte_layout.addSpacing(13)
+        self.entry_input.returnPressed.connect(self.calcula_1)
+        field_label = QLabel(FIELD_LABEL)
+        field_label.setBuddy(self.entry_input)
+        self.field_label = field_label
+        bitbyte_layout.addWidget(field_label)
+        bitbyte_layout.addWidget(self.entry_input)
+        bitbyte_layout.addSpacing(4)
 
-        self.entry_ptno_bitbyte_resultbox = QLabel("Resultado")
-        self.entry_ptno_bitbyte_resultbox.setAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        )
+        self.result_label = QLabel("Resultado")
+        self.result_label.setObjectName("analogResultLabel")
+        self.result_label.setFixedSize(170, SUBTITLE_ROW_HEIGHT)
+        self.entry_ptno_bitbyte_resultbox = QLabel("--")
         self.entry_ptno_bitbyte_resultbox.setObjectName("ptnoResult")
         make_selectable(self.entry_ptno_bitbyte_resultbox)
         self.entry_ptno_bitbyte_resultbox.setFixedHeight(SUBTITLE_ROW_HEIGHT)
-        bitbyte_layout.addWidget(self.entry_ptno_bitbyte_resultbox)
-        bitbyte_layout.addSpacing(5)
+        result_row = QHBoxLayout()
+        result_row.setSpacing(8)
+        result_row.addWidget(self.result_label)
+        result_row.addWidget(self.entry_ptno_bitbyte_resultbox, 1)
+        bitbyte_layout.addLayout(result_row)
+        bitbyte_layout.addSpacing(4)
 
         buttons_layout = QHBoxLayout()
         buttons_layout.setContentsMargins(0, 0, 0, 0)
         buttons_layout.setSpacing(14)
         buttons_layout.addStretch(1)
-        ptno_button = self.createButton(
-            "PTNO", self.calcula_2, buttons_layout, compact=True
-        )
-        bitbyte_button = self.createButton(
-            "BitByte", self.calcula_1, buttons_layout, compact=True
-        )
-        ptno_button.setToolTip(f"Calcula o {PTNO_LABEL}; o numero digitado e o {BITBYTE_LABEL}")
-        bitbyte_button.setToolTip(f"Calcula o {BITBYTE_LABEL}; o numero digitado e o {PTNO_LABEL}")
-        ptno_button.setFixedWidth(84)
-        bitbyte_button.setFixedWidth(84)
-        ptno_button.setFixedHeight(COMPACT_SUBTITLE_BUTTON_HEIGHT)
-        bitbyte_button.setFixedHeight(COMPACT_SUBTITLE_BUTTON_HEIGHT)
+        for text, tip, function, width in (
+            (TO_PNTNO_BUTTON, TO_PNTNO_TIP, self.calcula_1, 120),
+            (TO_BITBYT_BUTTON, TO_BITBYT_TIP, self.calcula_2, 120),
+            ("Limpar", "", self.limpar_valores, 84),
+        ):
+            button = self.createButton(text, function, buttons_layout, compact=True)
+            button.setToolTip(tip)
+            button.setFixedSize(width, COMPACT_SUBTITLE_BUTTON_HEIGHT)
         buttons_layout.addStretch(1)
         bitbyte_layout.addLayout(buttons_layout)
-        bitbyte_layout.addSpacing(10)
 
-        # Field legend, fixed scope note of the rule and timestamp remark (same texts in the five apps).
-        self.scope_note = QLabel(f"{PTNO_LABEL}. {BITBYTE_LABEL}.\n{SCOPE_NOTE}\n{TIMESTAMP_NOTE}")
-        self.scope_note.setObjectName("rtuTableNote")
-        self.scope_note.setWordWrap(True)
-        make_selectable(self.scope_note)
-        bitbyte_layout.addWidget(self.scope_note)
+    def show_scope_exceptions(self):
+        # A click (or Space on the focused "?") shows the same tooltip as the mouse hover.
+        hint = self.scope_hint
+        QToolTip.showText(hint.mapToGlobal(QPoint(0, hint.height())), hint.toolTip(), hint)
 
     def createButton(self, text, function, layout, compact=False):
         button = QPushButton(text)
@@ -970,32 +986,27 @@ class SostatPanel(QGroupBox):
 
     def limpar_valores(self):
         self.entry_input.clear()
-        self.entry_ptno_bitbyte_resultbox.setText("Resultado")
-        self.entry_ptno_bitbyte_resultbox.setAlignment(
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        )
+        self.result_label.setText("Resultado")
+        self.entry_ptno_bitbyte_resultbox.setText("--")
 
     def calcula_1(self):
-        result, message, title = bitbyte_from_ptno_result(self.entry_input.text())
-        if result < 0:
-            QMessageBox.warning(self, title, message)
-            self.entry_ptno_bitbyte_resultbox.setText("Resultado")
-            return
-
-        if message:
-            QMessageBox.information(self, title, message)
-        self.entry_ptno_bitbyte_resultbox.setText(str(result))
+        """BITBYT -> PNTNO (the typed number is the IEC address)."""
+        self.show_conversion(bitbyte_from_ptno_result(self.entry_input.text()), "PNTNO do BITBYT ")
 
     def calcula_2(self):
-        result, message, title = ptno_from_bitbyte_result(self.entry_input.text())
-        if result < 0:
-            QMessageBox.warning(self, title, message)
-            self.entry_ptno_bitbyte_resultbox.setText("Resultado")
-            return
+        """PNTNO -> BITBYT (the typed number is the NM point)."""
+        self.show_conversion(ptno_from_bitbyte_result(self.entry_input.text()), "BITBYT do PNTNO ")
 
-        if message:
-            QMessageBox.information(self, title, message)
-        self.entry_ptno_bitbyte_resultbox.setText(str(result))
+    def show_conversion(self, answer, label_prefix):
+        result, message, title = answer
+        failed = result < 0
+        self.result_label.setText("Resultado" if failed else label_prefix + self.entry_input.text().strip())
+        self.entry_ptno_bitbyte_resultbox.setText("--" if failed else str(result))
+        if title == "Resultado":
+            if message:
+                QMessageBox.information(self, title, message)
+        else:
+            QMessageBox.warning(self, title, message)
 
 
 class App(QMainWindow):
@@ -1225,6 +1236,7 @@ QPushButton#themeCycleButton:hover {{
             APP_FUNCTION,
             f"Python {versions['python']}, PyQt6 {versions['pyqt6']} (Qt {versions['qt']})",
             f"Autor: {APP_AUTHOR}",
+            f"Licenca: {APP_LICENSE}",
             f"GitHub: {APP_URL}",
             f"GitLab: {APP_GITLAB_URL}",
         ]
@@ -1239,6 +1251,7 @@ QPushButton#themeCycleButton:hover {{
             ("Linguagem", f"Python {versions['python']}"),
             ("Interface", f"PyQt6 {versions['pyqt6']}, Qt {versions['qt']}"),
             ("Autor", APP_AUTHOR),
+            ("Licenca", APP_LICENSE),
             ("GitHub", f'<a {link} href="{APP_URL}">{APP_URL.removeprefix("https://")}</a>'),
             ("GitLab", f'<a {link} href="{APP_GITLAB_URL}">{APP_GITLAB_URL.removeprefix("https://")}</a>'),
         )

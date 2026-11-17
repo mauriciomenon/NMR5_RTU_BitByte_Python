@@ -1,6 +1,6 @@
 # NMR5 RTU BitByte (Python)
 
-Ferramenta de mesa para o SCADA NMR5: converte pontos entre PTNO e BitByte, calcula pontos analogicos
+Ferramenta de mesa para o SCADA NMR5: converte pontos entre BITBYT (endereco IEC) e PNTNO (ponto NM), calcula pontos analogicos
 (Raw Counts, BIAS/SCALE, INT16/HEX16) e consulta as tabelas de localizacao das UTRs, de canais e protocolos e de
 codigo e cores dos cabos. Versao Python/PyQt6; as versoes Java (`NMR5_RTU_BitByte_Java`, a origem) e C++
 (`NMR5_RTU_BitByte_Cpp`) fazem as mesmas contas e mostram as mesmas tabelas, e podem ficar instaladas juntas.
@@ -31,41 +31,47 @@ mas so sao publicados quando gerados na propria maquina; a release atual traz os
 A janela tem, a esquerda, o conversor de pontos e a calculadora analogica e, a direita, as tabelas de UTRs e de
 cabos com o campo de pesquisa.
 
-### Conversao de Pontos SCADA (PTNO e BitByte)
+### Conversor BITBYT/PNTNO (Conversao de Pontos SCADA)
 
-Digite o numero no campo e clique no botao do valor que quer obter: `BitByte` (o numero digitado e um PTNO) ou
-`PTNO` (o numero digitado e um BitByte). `x` limpa. O resultado pode ser selecionado e copiado.
+Um campo so, `BITBYT (endereco IEC) ou PNTNO (ponto NM)`, com os nomes das colunas do banco e do SDRM. Digite o
+numero e clique em `BITBYT → PNTNO` (o numero digitado e o BITBYT; Enter faz o mesmo) ou em `PNTNO → BITBYT` (o
+numero digitado e o PNTNO). `Limpar` limpa. O resultado aparece como "PNTNO do BITBYT 36086: 5798" (rotulo e
+numero) e pode ser selecionado e copiado.
 
-Os nomes dos campos sao os do app, nao os do banco: **PTNO (endereco IEC = BITBYT no banco)** e **BitByte (ponto
-NM = PNTNO no banco)**. Quem copia do banco digita a coluna `BITBYT` como PTNO e a coluna `PNTNO` como BitByte. A
-mesma legenda fica na tela, abaixo dos botoes, e nas dicas (tooltip) do campo e dos botoes.
+Ate a 1.4.0 a tela chamava o BITBYT de "PTNO" e o PNTNO de "BitByte"; os numeros sao os mesmos.
 
-Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4,
-CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD,
-UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os
-pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).
+Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000). Na faixa de pseudo ponto, SEMD1, SEMD3 e SEMD4 tem pontos reais com BITBYT preenchido: so o banco responde.
 
-| Tipo | PTNO (endereco IEC, `BITBYT`) | BitByte (ponto NM, `PNTNO`) | Regra (d = PTNO - inicio do bloco) |
+Na tela fica uma linha, "Regra do SDRM Secao 21, valida para as UTRs padrao.", e o `?` ao lado mostra as excecoes.
+
+Faixas aceitas pelo conversor:
+
+| Tipo | BITBYT (endereco IEC) | PNTNO (ponto NM) | Regra |
 | --- | --- | --- | --- |
-| SOSTAT | 0-2047 | 0-2047 | PTNO -> BitByte: o mesmo numero, com o aviso "Calculadora para SOSTAT, verifique a SOANLG para pontos analogicos" |
-| 2WAY sem timestamp | 10000-11023 | 0-2046, so par | BitByte = d x 2. Na volta, aviso "2WAY sem timestamp (Secao 21)" |
-| 2WAY com timestamp | 15000-16023 | 2048-4094, so par | BitByte = d x 2 + 2048 |
-| 4WAY sem timestamp | 20000-20255 | 4096-4599 | BitByte = int(d / 8) x 16 + d mod 8 + 4096 |
-| 4WAY com timestamp | 25000-25255 | 4608-5111 | BitByte = int(d / 8) x 16 + d mod 8 + 4608 |
-| LATCH sem timestamp | 33000-33255 | 5120-5623 | BitByte = int(d / 8) x 16 + d mod 8 + 5120 |
-| LATCH com timestamp | 36000-36255 | 5632-6135 | BitByte = int(d / 8) x 16 + d mod 8 + 5632 |
-| PseudoPoint | - | 7000-8192 | BitByte -> PTNO retorna 0, com o aviso "Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha endereco IEC (BITBYT = 0). SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco." |
+| Analogico | 0-2047 | 0-2047 | PNTNO = BITBYT (so BITBYT → PNTNO) |
+| 2WAY sem timestamp | 10000-11023 | 0-2046 | PNTNO = (BITBYT - 10000) x 2 |
+| 2WAY com timestamp | 15000-16023 | 2048-4094 | PNTNO = (BITBYT - 15000) x 2 + 2048 |
+| 4WAY sem timestamp | 20000-20255 | 4096-4599 | d = BITBYT - 20000; PNTNO = int(d/8) x 16 + d mod 8 + 4096 |
+| 4WAY com timestamp | 25000-25255 | 4608-5111 | d = BITBYT - 25000; PNTNO = int(d/8) x 16 + d mod 8 + 4608 |
+| LACH sem timestamp | 33000-33255 | 5120-5623 | d = BITBYT - 33000; PNTNO = int(d/8) x 16 + d mod 8 + 5120 |
+| LACH com timestamp | 36000-36255 | 5632-6135 | d = BITBYT - 36000; PNTNO = int(d/8) x 16 + d mod 8 + 5632 |
+| Pseudo ponto | - | 7000-8192 | PNTNO → BITBYT da 0 |
 
-Nos blocos de 4WAY e LATCH, de cada 16 BitBytes so os 8 primeiros existem (restos 0 a 7); os outros 8 dao erro.
-Com/sem timestamp (pelo bloco do endereco; o tipo de SOE real esta no banco, SOETYP).
+Com/sem timestamp: nome do bloco no SDRM (o SOETYP do ponto esta no banco).
 
-Texto ou numero negativo: "Entrada invalida". Numero fora das faixas (BitByte impar onde so vale par, metade vazia
-de um bloco de 16, 6144-6999, acima de 8192): "Entrada fora dos intervalos validos". A conta de volta nao e o
-inverso exato na faixa 0-2047: PTNO 0-2047 devolve o mesmo numero, e BitByte 0-2047 e sempre lido como 2WAY sem
-timestamp.
+Na volta (PNTNO → BITBYT), PNTNO impar em 0-4095 e os restos 8 a 15 de cada grupo de 16 dos blocos 4WAY e LACH
+nao existem. Mensagens ("Titulo: texto"):
 
-Ate a 1.4.0 o app so conhecia parte dos blocos de 4WAY e LATCH (25000-25063, 36000-36063 e 36088-36095) e
-respondia "erro" para enderecos validos que existem no banco, como 36086/5798 e 25133/4869. Nenhum resultado que
+| Caso | Numero | Mensagem |
+| --- | --- | --- |
+| Entrada nao inteira, negativa ou fora das faixas | `--` | Erro: Entrada invalida ou fora das faixas do SDRM. |
+| BITBYT → PNTNO, BITBYT 0-2047 | o mesmo numero | Resultado: Faixa 0-2047: mesmo numero (analogico, SOANLG). |
+| PNTNO → BITBYT, PNTNO 0-2046 par | 10000 + PNTNO / 2 | Resultado: Bloco 2WAY sem timestamp (Secao 21). |
+| PNTNO → BITBYT, PNTNO 7000-8192 | 0 | Aviso: Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui. |
+| Qualquer outro resultado valido | o numero | nenhuma |
+
+Ate a 1.4.0 o app so conhecia parte dos blocos 4WAY e LACH (25000-25063, 36000-36063 e 36088-36095) e respondia
+"Entrada invalida" para enderecos validos que existem no banco, como 36086/5798 e 25133/4869. Nenhum resultado que
 ja era numero mudou.
 
 ### Conversao Raw Counts - Bias/Scale (calculadora analogica)
@@ -126,7 +132,7 @@ Exemplo: 4-20 mA, 0..100 -> BIAS -25, SCALE 100. Ate a 1.3.2 o SCALE saia errado
   C++). O tema fica gravado em `%APPDATA%\NMR5\nmr5-rtu-bitbyte-python.ini` (Windows) ou
   `~/.config/NMR5/nmr5-rtu-bitbyte-python.ini` (Linux) e volta na proxima vez. A bolinha colorida no alto da
   tabela de UTRs tambem troca o tema.
-- `Ajuda > Sobre`: nome, versao, numero e data do build, funcao, versoes de Python/PyQt6/Qt, autor e links
+- `Ajuda > Sobre`: nome, versao, numero e data do build, funcao, versoes de Python/PyQt6/Qt, autor, licenca e links
   clicaveis do codigo no GitHub e no GitLab. O titulo da janela e curto (`NMR5 RTU BitByte 1.5.0 - Python`); o
   nome do pacote e da pasta de instalacao continua `NMR5 RTU BitByte (Python)`.
 
@@ -310,7 +316,7 @@ A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 ## Arquivos principais
 
 - `SCADA_NMR5_tool.py`: janela PyQt6 (menus, temas, painel de calculo, tabelas).
-- `bitbyte_logic.py`: regras de conversao BitByte/PTNO, compativeis com a versao Java.
+- `bitbyte_logic.py`: regras e textos do conversor BITBYT/PNTNO (SDRM Secao 21), iguais nos 5 apps.
 - `analog_logic.py`: calculadora analogica Raw Counts BIAS/SCALE (base: `indicador_v1.12.py` do repo
   `RawCountsBIASscale`).
 - `bitbyte_data.py`: tabelas de UTRs, canais/protocolos e cabos; leitura do CSV externo.
@@ -325,6 +331,11 @@ A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 
 ## Repos relacionados
 
-- Java (origem das regras BitByte/PTNO e das tabelas): <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Java>
+- Java (origem das regras BITBYT/PNTNO e das tabelas): <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Java>
 - C++/Qt QML: <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp>
 - Calculadora analogica original: <https://github.com/mauriciomenon/RawCountsBIASscale>
+
+## Licenca
+
+Licenca: GPL v2 ou posterior (`GPL-2.0-or-later`, texto em `LICENSE`). Copyright (C) 2026 Mauricio Menon.
+Os componentes de terceiros dentro dos produtos (Python, Qt, PyQt6) mantem as licencas deles.

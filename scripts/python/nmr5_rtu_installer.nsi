@@ -65,6 +65,7 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${APP_NAME}.lnk"
   ; Only what the installer wrote: the folder itself goes away only when empty.
   Delete "$INSTDIR\${APP_EXE}"
+  Delete "$INSTDIR\LICENSE"
   RMDir /r "$INSTDIR\_internal"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"

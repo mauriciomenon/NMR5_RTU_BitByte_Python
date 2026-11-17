@@ -1,3 +1,4 @@
+import hashlib
 import re
 import sys
 import tomllib
@@ -24,6 +25,21 @@ def test_version_matches_pyproject_everywhere():
     project = pyproject["project"]["name"]
     assert [p["version"] for p in lock["package"] if p["name"] == project] == [version]
     assert f"## {version} - " in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+def test_license_is_gpl_2_or_later_everywhere():
+    # LICENSE is the GPL v2 text of every NMR5 repo, byte for byte (.gitattributes keeps its CRLF).
+    text = (ROOT / "LICENSE").read_bytes()
+    assert hashlib.sha256(text).hexdigest() == "189b1af95d661151e054cea10c91b3d754e4de4d3fecfb074c1fb29476f7167b"
+    assert text.decode("ascii").split()[:5] == ["GNU", "GENERAL", "PUBLIC", "LICENSE", "Version"]
+    assert tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["license"] == (
+        "GPL-2.0-or-later"
+    )
+    assert SCADA_NMR5_tool.APP_LICENSE == "GPL v2 ou posterior"
+    # Every product carries LICENSE: the Windows app folder and the Linux PyInstaller folder.
+    assert 'Join-Path $RootDir "LICENSE"' in (ROOT / "scripts/python/build_python_w11.ps1").read_text(encoding="utf-8")
+    common = (ROOT / "scripts/python/lib/build_common.sh").read_text(encoding="utf-8")
+    assert 'install -m 644 "$root_dir/LICENSE"' in common and "License: GPL-2.0-or-later" in common
 
 
 def test_names_match_everywhere():
