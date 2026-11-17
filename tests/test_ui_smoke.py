@@ -82,10 +82,10 @@ def test_title_and_about_name_the_app_language_and_version(window):
     ]
 
 
-def test_about_dialog_has_clickable_github_and_gitlab_links(window, monkeypatch):
-    shown = []
-    monkeypatch.setattr(QDialog, "exec", lambda dialog: shown.append(dialog) or 0)
+def test_about_dialog_has_clickable_github_and_gitlab_links(window):
     window.show_about()
+    shown = [window.about_dialog]
+    assert shown[0].isVisible()
 
     label = shown[0].findChild(QLabel, "aboutText")
     assert label.openExternalLinks()
@@ -95,6 +95,7 @@ def test_about_dialog_has_clickable_github_and_gitlab_links(window, monkeypatch)
     assert 'href="https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_python"' in html
     assert f"{SCADA_NMR5_tool.APP_VERSION} (build dev)" in html
     assert shown[0].windowTitle() == "Sobre"
+    shown[0].close()
 
 
 def test_build_label_reads_the_file_written_by_the_build(tmp_path):

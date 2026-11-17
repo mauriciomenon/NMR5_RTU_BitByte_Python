@@ -1245,7 +1245,9 @@ QPushButton#themeCycleButton:hover {{
         close_row.addWidget(close)
         layout.addLayout(close_row)
         self.about_dialog = dialog
-        dialog.exec()
+        # Window-modal without a nested event loop: the main window stays responsive to automation.
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.open()
 
     def reset_all(self):
         self.sostat_panel.limpar_valores()
