@@ -142,6 +142,15 @@ def make_selectable(label):
     )
 
 
+def radio_style(accent):
+    """Unipolar/Bipolar marks: hollow ring in the text color, the chosen one filled with the theme accent."""
+    return f"""
+QRadioButton {{ spacing: 6px; background: transparent; }}
+QRadioButton::indicator {{ width: 12px; height: 12px; border-radius: 8px; border: 2px solid palette(window-text); }}
+QRadioButton::indicator:checked {{ background: {accent}; border-color: {accent}; }}
+"""
+
+
 def format_number(value):
     """Number for an input field: up to 10 significant digits, no float noise, no '-0'."""
     return f"{value + 0.0:.10g}"
@@ -1162,7 +1171,7 @@ class App(QMainWindow):
             theme_name = "gruvbox"
         self.current_theme = theme_name
         self.settings.setValue("theme", theme_name)
-        self.setStyleSheet(self.base_style + THEME_STYLE_OVERRIDES[theme_name])
+        self.setStyleSheet(self.base_style + THEME_STYLE_OVERRIDES[theme_name] + radio_style(THEME_ACCENTS[theme_name][0]))
         theme_button = getattr(self, "theme_button", None)
         if theme_button is not None:
             accent, hover = THEME_ACCENTS[theme_name]

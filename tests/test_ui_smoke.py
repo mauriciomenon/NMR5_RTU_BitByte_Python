@@ -7,7 +7,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, QRect, QSettings, Qt
-from PyQt6.QtGui import QFontMetrics, QKeyEvent, QMouseEvent, QPalette, QShortcut
+from PyQt6.QtGui import (
+    QColor,
+    QFontMetrics,
+    QKeyEvent,
+    QMouseEvent,
+    QPalette,
+    QShortcut,
+)
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -325,6 +332,26 @@ def test_bipolar_forces_minus_20_to_20_ma_and_gives_the_limits_back(window, warn
     panel.range_unipolar.setChecked(True)
     assert (panel.analog_lim_inf.text(), panel.analog_lim_sup.text()) == ("4", "20")
     assert warnings == []
+
+
+def test_chosen_faixa_is_visible_in_every_theme(window, qapp):
+    # The default radio mark vanished on the dark themes; the chosen one is now filled with the theme accent.
+    panel = window.analog_panel
+    window.show()
+    panel.range_bipolar.setChecked(True)
+    for theme in SCADA_NMR5_tool.AVAILABLE_THEMES:
+        window.apply_theme(theme)
+        qapp.processEvents()
+        accent = QColor(SCADA_NMR5_tool.THEME_ACCENTS[theme][0])
+
+        def has_accent(radio, accent=accent):
+            image = radio.grab().toImage()
+            return any(
+                image.pixelColor(x, y) == accent for x in range(min(20, image.width())) for y in range(image.height())
+            )
+
+        assert has_accent(panel.range_bipolar), theme
+        assert not has_accent(panel.range_unipolar), theme
 
 
 def test_leaving_bipolar_after_0_20_preset_gives_0_20_ma(window, warnings):
