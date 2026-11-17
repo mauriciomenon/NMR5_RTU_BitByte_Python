@@ -339,5 +339,5 @@ A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 
 ## Licenca
 
-Licenca: GPL v2 ou posterior (`GPL-2.0-or-later`, texto em `LICENSE`). Copyright (C) 2026 Mauricio Menon.
+Licenca: GPL v2 ou posterior (`GPL-2.0-or-later`, texto em `LICENSE`).
 Os componentes de terceiros dentro dos produtos (Python, Qt, PyQt6) mantem as licencas deles.

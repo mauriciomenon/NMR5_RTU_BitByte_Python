@@ -39,7 +39,11 @@ def test_license_is_gpl_2_or_later_everywhere():
     # Every product carries LICENSE: the Windows app folder and the Linux PyInstaller folder.
     assert 'Join-Path $RootDir "LICENSE"' in (ROOT / "scripts/python/build_python_w11.ps1").read_text(encoding="utf-8")
     common = (ROOT / "scripts/python/lib/build_common.sh").read_text(encoding="utf-8")
-    assert 'install -m 644 "$root_dir/LICENSE"' in common and "License: GPL-2.0-or-later" in common
+    assert 'install -m 644 "$root_dir/LICENSE"' in common
+    # The .deb copyright is plain text with the license line only; no copyright line anywhere the user reads.
+    assert '"Licenca: GPL-2.0-or-later. Texto completo em /usr/share/common-licenses/GPL-2."' in common
+    for path in ("README.md", "scripts/python/lib/build_common.sh", "scripts/python/nmr5_rtu_installer.nsi"):
+        assert "Copyright" not in (ROOT / path).read_text(encoding="utf-8"), path
 
 
 def test_names_match_everywhere():

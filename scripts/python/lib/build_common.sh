@@ -246,22 +246,13 @@ run_pyinstaller() {
     install -m 644 "$root_dir/LICENSE" "$dist_path/$product_name/LICENSE"
 }
 
-# Debian copyright file of the package (the full GPL text is also in /opt/<slug>/LICENSE).
+# Debian copyright file of the package: plain text, only the license line (no DEP-5, no copyright name or year).
 write_deb_copyright() {
     local package_root="$1"
     local doc_dir="$package_root/usr/share/doc/$app_slug"
 
     mkdir -p "$doc_dir"
-    printf '%s\n' \
-        "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/" \
-        "Upstream-Name: $app_slug" \
-        "Source: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python" \
-        "" \
-        "Files: *" \
-        "Copyright: 2026 Mauricio Menon" \
-        "License: GPL-2.0-or-later" \
-        " On Debian systems, the full text of the GNU General Public License version 2 is in" \
-        " /usr/share/common-licenses/GPL-2 and in /opt/$app_slug/LICENSE." \
+    printf '%s\n' "Licenca: GPL-2.0-or-later. Texto completo em /usr/share/common-licenses/GPL-2." \
         >"$doc_dir/copyright"
     chmod 644 "$doc_dir/copyright"
 }
