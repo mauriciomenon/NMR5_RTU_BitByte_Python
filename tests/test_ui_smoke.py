@@ -1,6 +1,7 @@
 import os
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
@@ -575,7 +576,10 @@ def test_converter_texts_are_readable_in_every_theme(window, qapp):
         qapp.processEvents()
         for label in (panel.scope_note, panel.field_label, panel.result_label, panel.entry_ptno_bitbyte_resultbox):
             text = label.palette().color(QPalette.ColorRole.WindowText)
-            background = label.grab().toImage().pixelColor(1, 1)
+            # Background = the most frequent pixel (a fixed pixel can fall on a glyph when the row is tight).
+            image = label.grab().toImage()
+            pixels = Counter(image.pixel(x, y) for x in range(image.width()) for y in range(image.height()))
+            background = QColor.fromRgb(pixels.most_common(1)[0][0])
             ratio = contrast_ratio(text, background)
             assert ratio >= 4.5, (theme, label.text(), text.name(), background.name(), round(ratio, 2))
 
