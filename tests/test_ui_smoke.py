@@ -504,9 +504,10 @@ def test_converter_texts_are_the_canonical_ones(window, warnings):
     # TEXTOS_sostat.md (Web 0.3.0): names of the database and of the SDRM, one line of scope, exceptions in the "?".
     panel = window.sostat_panel
     assert panel.title() == "Conversao de Pontos SCADA"
-    assert panel.scope_note.text() == "Regra do SDRM Secao 21, valida para as UTRs padrao."
+    assert panel.scope_note.text() == "Regra do SDRM Secao 21. Para um ponto especifico, o banco e a referencia."
     exceptions = (
-        "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo. 4WAY de CD01, ECCANDE e 765kV: numeracao propria."
+        "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, UTRs pseudo e 4WAY de CD01, ECCANDE e 765kV."
+        " Ha pontos divergentes tambem em UTRs padrao (ex.: UTR670-1)."
     )
     assert (panel.scope_hint.text(), panel.scope_hint.accessibleName()) == ("?", "Excecoes")
     # A small "?" about one line of the note high, not a big round button.
@@ -533,6 +534,10 @@ def test_converter_texts_are_the_canonical_ones(window, warnings):
     panel.entry_input.setText("100")
     buttons["BITBYT → PNTNO"].click()
     assert warnings == [("Resultado", "Faixa 0-2047: mesmo numero (analogico, SOANLG).")]
+    panel.entry_input.setText("2")
+    buttons["PNTNO → BITBYT"].click()
+    assert warnings[-1] == ("Resultado", "Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO.")
+    assert panel.entry_ptno_bitbyte_resultbox.text() == "10001"
     panel.entry_input.setText("abc")
     buttons["PNTNO → BITBYT"].click()
     assert warnings[-1] == ("Erro", "Entrada invalida ou fora das faixas do SDRM.")

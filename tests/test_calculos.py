@@ -14,7 +14,7 @@ from bitbyte_logic import (
 
 INVALID = "Entrada invalida ou fora das faixas do SDRM."
 SAME = "Faixa 0-2047: mesmo numero (analogico, SOANLG)."
-TWO_WAY = "Bloco 2WAY sem timestamp (Secao 21)."
+TWO_WAY = "Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."
 PSEUDO = "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui."
 
 

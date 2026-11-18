@@ -96,11 +96,12 @@ def ptno_from_bitbyte_result(value):
 # Visible texts of the converter, copied from the canonical Web app (0.3.0); the same in the five apps.
 INVALID_MESSAGE = "Entrada invalida ou fora das faixas do SDRM."
 SAME_NUMBER_MESSAGE = "Faixa 0-2047: mesmo numero (analogico, SOANLG)."
-TWO_WAY_MESSAGE = "Bloco 2WAY sem timestamp (Secao 21)."
+TWO_WAY_MESSAGE = "Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."
 PSEUDO_MESSAGE = "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui."
-SCOPE_NOTE = "Regra do SDRM Secao 21, valida para as UTRs padrao."
+SCOPE_NOTE = "Regra do SDRM Secao 21. Para um ponto especifico, o banco e a referencia."
 SCOPE_EXCEPTIONS = (
-    "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo. 4WAY de CD01, ECCANDE e 765kV: numeracao propria."
+    "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, UTRs pseudo e 4WAY de CD01, ECCANDE e 765kV."
+    " Ha pontos divergentes tambem em UTRs padrao (ex.: UTR670-1)."
 )
 FIELD_LABEL = "BITBYT (endereco IEC) ou PNTNO (ponto NM)"
 TO_PNTNO_BUTTON = "BITBYT → PNTNO"
