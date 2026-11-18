@@ -143,6 +143,15 @@ THEME_ACCENTS = {
     "blue": ("#1d64b7", "#2f7ed3"),
     "dracula": ("#bd93f9", "#ff79c6"),
 }
+# Text color of each theme (QWidget color in THEME_STYLE_OVERRIDES / style.qss), for the radio rings.
+THEME_TEXT = {
+    "gruvbox": "#fbf1c7",
+    "dark": "#f1f3f5",
+    "light": "#1f2a32",
+    "gray": "#242c33",
+    "blue": "#ecf4ff",
+    "dracula": "#f8f8f2",
+}
 
 
 def build_label(path=BUILD_INFO_PATH):
@@ -161,11 +170,12 @@ def make_selectable(label):
     )
 
 
-def radio_style(accent):
+def radio_style(accent, ring):
     """Unipolar/Bipolar marks: hollow ring in the text color, the chosen one filled with the theme accent."""
+    # palette(window-text) resolved to black under the dark themes: an invisible ring.
     return f"""
 QRadioButton {{ spacing: 6px; background: transparent; }}
-QRadioButton::indicator {{ width: 12px; height: 12px; border-radius: 8px; border: 2px solid palette(window-text); }}
+QRadioButton::indicator {{ width: 12px; height: 12px; border-radius: 8px; border: 2px solid {ring}; }}
 QRadioButton::indicator:checked {{ background: {accent}; border-color: {accent}; }}
 """
 
@@ -192,9 +202,9 @@ class AnalogChart(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.setMinimumSize(620, 340)
-        # ENG in the chart title.
-        self.setToolTip("Unidades de Engenharia")
+        self.setMinimumSize(540, 300)
+        # ENG on the vertical axis.
+        self.setToolTip("ENG: unidades de engenharia")
         self.rows = []
         self.bias = self.scale = 0.0
         self.bipolar = False
@@ -265,9 +275,13 @@ class AnalogChart(QWidget):
         painter.setPen(QPen(muted, 1))
         painter.drawRect(plot)
         painter.setPen(foreground)
+        # Axis names: ENG over the value column, INT16 (mA) under the counts.
+        painter.drawText(
+            QRectF(4, 6, plot.left() - 10, 30), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "ENG"
+        )
         painter.drawText(
             QRectF(plot.left(), 6, plot.width(), 30),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter,
             "SCADA: ENG = BIAS + (SCALE - BIAS) x INT16 / 32767",
         )
         painter.drawText(
@@ -291,12 +305,18 @@ class AnalogChart(QWidget):
             painter.drawEllipse(at, radius, radius)
             painter.setBrush(Qt.BrushStyle.NoBrush)
 
-        def label(at, text, color, below=False):
+        def label(at, text, color, below=False, right=False):
             painter.setPen(color)
             box = QRectF(at.x() - 110, at.y() + (8 if below else -26), 220, 18)
+            # Right of the mark, on the side away from the line (below a rising one), when it fits.
+            right = right and at.x() + 12 + box.width() <= plot.right() - 2
+            if right:
+                box.moveLeft(at.x() + 12)
             box.moveLeft(min(max(box.left(), plot.left() + 2), plot.right() - box.width() - 2))
             align = Qt.AlignmentFlag.AlignHCenter
-            if at.x() > plot.right() - 60:
+            if right:
+                align = Qt.AlignmentFlag.AlignLeft
+            elif at.x() > plot.right() - 60:
                 align = Qt.AlignmentFlag.AlignRight
             elif at.x() < plot.left() + 60:
                 align = Qt.AlignmentFlag.AlignLeft
@@ -324,7 +344,7 @@ class AnalogChart(QWidget):
                 QPolygonF([at + QPointF(0, -8), at + QPointF(8, 0), at + QPointF(0, 8), at + QPointF(-8, 0)])
             )
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            label(at, f"valor {marker[2]:.6g} (INT16 {marker[0]})", second, below=True)
+            label(at, f"valor {marker[2]:.6g} (INT16 {marker[0]})", second, below=self.scale >= self.bias, right=True)
 
 
 class AnalogChartDialog(QDialog):
@@ -348,7 +368,7 @@ class AnalogChartDialog(QDialog):
         cast(QHeaderView, self.table.horizontalHeader()).setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
 
         layout.addWidget(self.table)
-        self.resize(860, 680)
+        self.resize(780, 620)
 
     def update_data(self, lim_inf, lim_sup, range_inf, range_sup, bipolar, result, accents):
         try:
@@ -447,6 +467,8 @@ QGroupBox { border-color: #8f969f; background: #ebeef1; }
 QGroupBox#sostatPanel { background: #d8dce0; }
 QLabel { color: #20252b; }
 QLabel#analogInlineLabel, QLabel#analogResultLabel { background: #d6dbe0; color: #20252b; }
+QLabel#analogPrimaryValue, QLabel#analogPrimaryIntValue, QLabel#analogOutputValue { background: #ffffff; border-color: #a0a7b0; color: #20252b; }
+QLineEdit#analogInputNarrow, QLineEdit#analogInputWide, QComboBox#analogInputMode { border-color: #8f969f; }
 QGroupBox#calcSection { background: #f4f5f7; border-color: #a0a7b0; }
 QLineEdit { background: #ffffff; color: #20252b; border-color: #8f969f; }
 QLineEdit#ptnoInput { background: #ffffff; border-color: #8f969f; }
@@ -1239,7 +1261,7 @@ class App(QMainWindow):
             theme_name = "gruvbox"
         self.current_theme = theme_name
         self.settings.setValue("theme", theme_name)
-        self.setStyleSheet(self.base_style + THEME_STYLE_OVERRIDES[theme_name] + radio_style(THEME_ACCENTS[theme_name][0]))
+        self.setStyleSheet(self.base_style + THEME_STYLE_OVERRIDES[theme_name] + radio_style(THEME_ACCENTS[theme_name][0], THEME_TEXT[theme_name]))
         theme_button = getattr(self, "theme_button", None)
         if theme_button is not None:
             accent, hover = THEME_ACCENTS[theme_name]
