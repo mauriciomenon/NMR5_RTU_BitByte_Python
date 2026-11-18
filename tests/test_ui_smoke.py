@@ -219,6 +219,13 @@ def contrast_ratio(first, second):
     return (light + 0.05) / (dark + 0.05)
 
 
+def test_calculator_fields_have_accessible_names(window):
+    panel = window.analog_panel
+    fields = (panel.analog_lim_inf, panel.analog_lim_sup, panel.analog_range_inf, panel.analog_range_sup)
+    names = [field.accessibleName() for field in (*fields, panel.analog_measured)]
+    assert names == ["Limite inferior", "Limite superior", "Range inf", "Range sup", "Valor"]
+
+
 def test_analog_status_line_is_readable_in_every_theme(window, qapp):
     status = window.analog_panel.analog_status
     window.show()

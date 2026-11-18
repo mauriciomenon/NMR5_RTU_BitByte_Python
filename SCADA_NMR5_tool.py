@@ -554,6 +554,15 @@ class AnalogPanel(QGroupBox):
         self.analog_range_sup.setObjectName("analogInputNarrow")
         self.analog_measured = QLineEdit("5")
         self.analog_measured.setObjectName("analogInputNarrow")
+        # The inline labels are not buddies: name the fields for screen readers and UI Automation.
+        for field, name in (
+            (self.analog_lim_inf, "Limite inferior"),
+            (self.analog_lim_sup, "Limite superior"),
+            (self.analog_range_inf, "Range inf"),
+            (self.analog_range_sup, "Range sup"),
+            (self.analog_measured, "Valor"),
+        ):
+            field.setAccessibleName(name)
         self.analog_input_mode = QComboBox()
         self.analog_input_mode.addItems(["Medido", "mA", "INT16", "HEX16"])
         self.analog_input_mode.setObjectName("analogInputMode")
