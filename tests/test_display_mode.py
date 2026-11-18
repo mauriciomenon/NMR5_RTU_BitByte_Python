@@ -81,3 +81,22 @@ def test_neither_x11_nor_wayland_is_an_error():
 
 def test_preview_is_the_no_display_warning():
     assert preview_warning(DEBIAN) == decide(NO_X, DEBIAN, [], False).warning
+
+
+def test_choose_sets_the_platform_list_only_when_the_user_did_not(monkeypatch):
+    import display_mode
+
+    monkeypatch.setattr(display_mode, "read_os_release", lambda: DEBIAN)
+    monkeypatch.setattr(display_mode, "missing_x11_libraries", list)
+    monkeypatch.setattr(display_mode, "x_server_answers", lambda: True)
+    for env, expected in (
+        (WSL, "xcb;wayland"),
+        (NO_X, "wayland;xcb"),
+        ({**WSL, "QT_QPA_PLATFORM": "offscreen"}, "offscreen"),
+    ):
+        for name in ("DISPLAY", "WAYLAND_DISPLAY", "QT_QPA_PLATFORM"):
+            monkeypatch.delenv(name, raising=False)
+        for name, value in env.items():
+            monkeypatch.setenv(name, value)
+        display_mode.choose()
+        assert display_mode.os.environ["QT_QPA_PLATFORM"] == expected

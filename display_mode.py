@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 PLATFORMS = "xcb;wayland"
+WAYLAND_FIRST = "wayland;xcb"
 TITLE = "Modo de exibicao"
 FIRST_LINE = "X11 indisponivel; usando Wayland."
 HELP_URL = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python#linux-x11-e-wayland"
@@ -159,7 +160,9 @@ def choose():
     answers = bool(env.get("DISPLAY")) and not missing and x_server_answers()
     choice = decide(env, read_os_release(), missing, answers)
     if choice.backend:
-        os.environ["QT_QPA_PLATFORM"] = PLATFORMS
+        # X11 known to fail: Wayland first, so Qt does not print its own xcb errors (e.g. "xcb-cursor0 is needed"
+        # with no DISPLAY at all) next to the warning; xcb stays as the reserve.
+        os.environ["QT_QPA_PLATFORM"] = PLATFORMS if choice.backend == "xcb" else WAYLAND_FIRST
     return choice
 
 
