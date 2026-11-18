@@ -25,6 +25,8 @@ Rodada 3 dos 5 apps NMR5: mesmo calculo e mesmos textos no Web, Python, Java, C+
 - Linux: X11 primeiro e Wayland so como reserva, com o aviso "Modo de exibicao" na abertura (causa, comando de
   instalacao da distro, `Copiar` e link `Ajuda`); sem X11 e sem Wayland, mensagem no terminal e codigo 2. README:
   secao "Linux: X11 e Wayland".
+- Tabelas (UTRs, cabos, canais e a do `Grafico`): numeros a direita, faixas e codigos (17-20, 0x4ccc, IP)
+  centralizados, texto a esquerda, com o cabecalho alinhado a coluna.
 
 ## 1.5.0 - 2026-11-17
 

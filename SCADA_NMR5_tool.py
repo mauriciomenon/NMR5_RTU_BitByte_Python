@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 import sys
 from datetime import date
 from functools import partial
@@ -390,18 +391,20 @@ class AnalogChartDialog(QDialog):
             reading = scada_value(result.bias, result.scale, result.raw_int16)
             marker = (result.raw_int16, reading, result.measured_value)
         self.chart.set_data(rows, first.bias, first.scale, bipolar, marker, accents)
-        for index, row in enumerate(rows):
-            cells = (
+        table_rows = [
+            (
                 f"{row.measured_value:.6g}",
                 f"{row.current_ma:.6g}",
                 str(row.raw_int16),
                 row.raw_hex16,
                 f"{row.scada_value:.6g}",
             )
+            for row in rows
+        ]
+        for index, cells in enumerate(table_rows):
             for column, text in enumerate(cells):
-                item = QTableWidgetItem(text)
-                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                self.table.setItem(index, column, item)
+                self.table.setItem(index, column, QTableWidgetItem(text))
+        align_columns(self.table, table_rows)
         self.table.setVerticalHeaderLabels(BIPOLAR_STEPS_TEXT if bipolar else TABLE_STEPS_TEXT)
         # Exactly the five rows, no empty band below them.
         header = cast(QHeaderView, self.table.horizontalHeader())
@@ -1561,6 +1564,7 @@ QPushButton#themeCycleButton:hover {{
             cast(SortableItem, self.second_table.item(row, CABLE_PAIR_COLUMN)).setText(
                 CABLE_GROUP_CLOSED + row_data[CABLE_PAIR_COLUMN]
             )
+        apply_alignment(self.second_table)
 
     def toggle_cable_group(self, row, _column=0):
         table = self.second_table
@@ -1589,6 +1593,7 @@ QPushButton#themeCycleButton:hover {{
                     )
                     table.setItem(row + child, column, item)
             pair.setText(CABLE_GROUP_OPEN + group[CABLE_PAIR_COLUMN])
+        apply_alignment(table)
         table.setSortingEnabled(True)
         # The new conductor rows follow the search text too.
         self.apply_filter()
@@ -1599,6 +1604,47 @@ QPushButton#themeCycleButton:hover {{
             for column_index, cell_data in enumerate(row_data):
                 # Text is shown exactly as in the data (e.g. "127,6"); sorting is numeric.
                 table.setItem(row_index, column_index, SortableItem(str(cell_data)))
+        align_columns(table, data)
+
+
+# REGRA_VISUAL (same rule as the Rust app): a column takes the highest kind of its cells; numbers right, ranges and
+# short codes (0-2047, 0x4ccc, IP) centered, text left. "", "-" and "--" do not decide the column.
+EMPTY_CELL, NUMBER_CELL, CODE_CELL, TEXT_CELL = range(4)
+CODE_PATTERN = re.compile(r"[0-9]+-[0-9]+|0x[0-9a-fA-F]+|[0-9]+(?:\.[0-9]+){3}")
+NUMBER_PATTERN = re.compile(r"[+-]?(?:[0-9]+[.,]?[0-9]*|[.,][0-9]+)(?:e[+-]?[0-9]+)?")
+CELL_ALIGNMENT = {NUMBER_CELL: Qt.AlignmentFlag.AlignRight, CODE_CELL: Qt.AlignmentFlag.AlignHCenter}
+
+
+def cell_kind(text):
+    text = text.strip()
+    if text in ("", "-", "--"):
+        return EMPTY_CELL
+    if CODE_PATTERN.fullmatch(text):
+        return CODE_CELL
+    return NUMBER_CELL if NUMBER_PATTERN.fullmatch(text) else TEXT_CELL
+
+
+def align_columns(table, rows):
+    """Header and cells of each column aligned by what the column holds (`rows`: the data, without marks)."""
+    for column in range(table.columnCount()):
+        kind = max((cell_kind(str(row[column])) for row in rows), default=EMPTY_CELL)
+        alignment = CELL_ALIGNMENT.get(kind, Qt.AlignmentFlag.AlignLeft) | Qt.AlignmentFlag.AlignVCenter
+        header = table.horizontalHeaderItem(column)
+        if header is not None:
+            header.setTextAlignment(alignment)
+    apply_alignment(table)
+
+
+def apply_alignment(table):
+    """Every cell as its header (also the rows a cable group opens later)."""
+    for column in range(table.columnCount()):
+        header = table.horizontalHeaderItem(column)
+        if header is None:
+            continue
+        for row in range(table.rowCount()):
+            item = table.item(row, column)
+            if item is not None:
+                item.setTextAlignment(header.textAlignment())
 
 
 def sort_key(text):

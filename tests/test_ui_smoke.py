@@ -575,6 +575,8 @@ def test_each_converter_button_exists_once_and_no_old_name_is_visible(window):
     # The app name "NMR5 RTU BitByte" (and the repo NMR5_RTU_BitByte_Python) stays; PTNO and BitByte are gone.
     old = [text for text in texts if re.search(r"\bPTNO\b|BitByte", re.sub(r"NMR5[ _]RTU[ _]BitByte", "", text))]
     assert old == []
+    # REGRA_VISUAL: the arrow on screen is U+2192, never "->".
+    assert [text for text in texts if "->" in text] == []
     window.about_dialog.close()
     window.channel_dialog.close()
 
@@ -1118,3 +1120,50 @@ def test_display_warning_dialog_lines_copy_and_help(window, qapp):
     buttons["OK"].click()
     assert not dialog.isVisible()
 
+
+def test_cell_kind_gives_the_column_alignment():
+    kinds = {
+        "6553": SCADA_NMR5_tool.NUMBER_CELL,
+        "-0.00152593": SCADA_NMR5_tool.NUMBER_CELL,
+        "1.23457e+06": SCADA_NMR5_tool.NUMBER_CELL,
+        "127,6": SCADA_NMR5_tool.NUMBER_CELL,
+        "0x4ccc": SCADA_NMR5_tool.CODE_CELL,
+        "0-2047": SCADA_NMR5_tool.CODE_CELL,
+        "17-20": SCADA_NMR5_tool.CODE_CELL,
+        "10.0.0.1": SCADA_NMR5_tool.CODE_CELL,
+        "--": SCADA_NMR5_tool.EMPTY_CELL,
+        "-": SCADA_NMR5_tool.EMPTY_CELL,
+        "": SCADA_NMR5_tool.EMPTY_CELL,
+        "UTR501": SCADA_NMR5_tool.TEXT_CELL,
+        "C-D": SCADA_NMR5_tool.TEXT_CELL,
+        "II": SCADA_NMR5_tool.TEXT_CELL,
+        "inf": SCADA_NMR5_tool.TEXT_CELL,
+    }
+    assert {text: SCADA_NMR5_tool.cell_kind(text) for text in kinds} == kinds
+
+
+def test_tables_align_numbers_right_codes_center_text_left(window, qapp, warnings):
+    left, center, right = (
+        flag | Qt.AlignmentFlag.AlignVCenter
+        for flag in (Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignHCenter, Qt.AlignmentFlag.AlignRight)
+    )
+
+    def columns(table):
+        aligned = []
+        for column in range(table.columnCount()):
+            header = table.horizontalHeaderItem(column).textAlignment()
+            cells = {table.item(row, column).textAlignment() for row in range(table.rowCount())}
+            assert cells == {header}, table.horizontalHeaderItem(column).text()
+            aligned.append(Qt.AlignmentFlag(header))
+        return aligned
+
+    # UTR, SOM, Logic, Link, Localizacao, Unidade, Cota [m], Eixo
+    assert columns(window.table) == [left, left, right, right, left, left, right, left]
+    # Cor, P&B, Par (ranges in the group rows), Fio (ranges), Anilha, Cor an.
+    assert columns(window.second_table) == [left, left, center, center, left, left]
+    window.toggle_cable_group(next(r for r in range(window.second_table.rowCount()) if window.second_table.item(r, 2).text().startswith("▸")))
+    columns(window.second_table)
+    window.analog_panel.chart_button.click()
+    # Engenharia, mA, INT16, HEX16, SCADA le
+    assert columns(window.analog_panel.chart_dialog.table) == [right, right, right, center, right]
+    window.analog_panel.chart_dialog.close()
