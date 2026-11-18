@@ -993,6 +993,8 @@ class SostatPanel(QGroupBox):
         # One visible line; the exceptions are only in the tooltip of the "?" (full text in the README).
         self.scope_note = QLabel(SCOPE_NOTE)
         self.scope_note.setObjectName("rtuTableNote")
+        # One line on Windows; a wider font wraps it instead of cutting the end under the "?".
+        self.scope_note.setWordWrap(True)
         self.scope_hint = QPushButton("?")
         self.scope_hint.setObjectName("scopeHint")
         self.scope_hint.setAccessibleName("Excecoes")
@@ -1002,9 +1004,8 @@ class SostatPanel(QGroupBox):
         self.scope_hint.clicked.connect(self.show_scope_exceptions)
         note_row = QHBoxLayout()
         note_row.setSpacing(6)
-        note_row.addWidget(self.scope_note)
-        note_row.addWidget(self.scope_hint)
-        note_row.addStretch(1)
+        note_row.addWidget(self.scope_note, 1)
+        note_row.addWidget(self.scope_hint, 0, Qt.AlignmentFlag.AlignTop)
         bitbyte_layout.addLayout(note_row)
         bitbyte_layout.addSpacing(4)
 
@@ -1045,7 +1046,9 @@ class SostatPanel(QGroupBox):
         ):
             button = self.createButton(text, function, buttons_layout, compact=True)
             button.setToolTip(tip)
-            button.setFixedSize(width, COMPACT_SUBTITLE_BUTTON_HEIGHT)
+            # Minimum, not fixed: a wider font (Linux) grows the button instead of cutting "BITBYT → PNTNO".
+            button.setMinimumWidth(width)
+            button.setFixedHeight(COMPACT_SUBTITLE_BUTTON_HEIGHT)
         buttons_layout.addStretch(1)
         bitbyte_layout.addLayout(buttons_layout)
 
