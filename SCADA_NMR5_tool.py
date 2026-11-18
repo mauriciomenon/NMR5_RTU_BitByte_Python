@@ -103,7 +103,7 @@ COMPACT_SUBTITLE_BUTTON_HEIGHT = 26
 APP_NAME = "NMR5 RTU"
 APP_TITLE = "NMR5 RTU BitByte (Python)"
 APP_SLUG = "nmr5-rtu-bitbyte-python"
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.6.0"
 # First cell of a cable group row (Laranja/Violeta): closed and open marks.
 CABLE_GROUP_CLOSED = "\u25b8 "
 CABLE_GROUP_OPEN = "\u25be "

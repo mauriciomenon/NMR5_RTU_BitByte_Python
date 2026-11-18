@@ -2,6 +2,27 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
+## 1.6.0 - 2026-11-18
+
+Rodada 3 dos 5 apps NMR5: mesmo calculo e mesmos textos no Web, Python, Java, C++ e Rust.
+
+### Corrigido
+- SCALE agora e o Range sup direto (corrige perda de precisao com faixas extremas). Antes era recomposto como
+  BIAS + inclinacao; com 4-20 mA e Range -10000000000000000..0.1 o 0.1 se perdia. Vale tambem no Bipolar. Nenhum
+  vetor anterior mudou (4-20 mA, 0..100 continua BIAS -25, SCALE 100).
+- Unipolar/Bipolar: o circulo vazio era preto nos temas escuros (quase invisivel); agora usa a cor do texto do
+  tema. Tema Cinza: quadro `Resultado` claro como o resto do tema (era escuro) e bordas dos campos visiveis.
+
+### Alterado
+- Conversor (SOSTAT), textos iguais nos 5 apps: linha "Regra do SDRM Secao 21. Para um ponto especifico, o banco
+  e a referencia."; o "?" mostra "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, UTRs pseudo e 4WAY de CD01,
+  ECCANDE e 765kV. Ha pontos divergentes tambem em UTRs padrao (ex.: UTR670-1)."; PNTNO 0-2047 (PNTNO → BITBYT)
+  mostra "Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO.".
+- Guia NMR5 revisado (tom formal, explicacoes mais completas, pontos fora da regra em UTRs padrao e a
+  ambiguidade do PNTNO 0-2047), figuras regeneradas.
+- Retoques no `Grafico`: "ENG" no eixo vertical, titulo centrado, rotulo do valor atual ao lado do losango (sem
+  cruzar a reta) e janela menor (780 x 620, era 860 x 680).
+
 ## 1.5.0 - 2026-11-17
 
 Correcao do conversor digital (SOSTAT). A mesma regra, os mesmos textos e os mesmos vetores de teste valem nos 5

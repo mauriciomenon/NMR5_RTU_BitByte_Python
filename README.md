@@ -91,7 +91,7 @@ ja era numero mudou.
    (4-20 mA: min = (4 x BIAS + SCALE) / 5; 0-20 mA: min = BIAS; Bipolar: min = 2 x BIAS - SCALE; max = SCALE).
    Com outros limites de corrente nao e feito: o mesmo BIAS/SCALE da outra faixa com outro transdutor.
 7. `Grafico`: janela com a reta do SCADA, os 5 pontos da planilha (min, 25%, 50%, 75%, max; no bipolar -20, -10,
-   0, +10 e +20 mA) com INT16 e mA no eixo, BIAS e SCALE marcados, o valor atual em destaque e a tabela
+   0, +10 e +20 mA) com ENG no eixo vertical, INT16 e mA no horizontal, BIAS e SCALE marcados, o valor atual em destaque e a tabela
    engenharia / mA / INT16 / HEX16 / o que o SCADA le. Acompanha a calculadora enquanto aberta.
 
 O quadro `Resultado` mostra HEX16 e INT16 em destaque e, abaixo, Medido, mA, BIAS, SCALE, INT16 e HEX16. INT16
@@ -103,7 +103,8 @@ HEX16 mostram `--`). Aceita virgula ou ponto decimal.
 BIAS e SCALE sao os valores do SCADA NMR5 (tabela RANGER_SOANLG): `eng = BIAS + (SCALE - BIAS) x INT16 / 32767`.
 BIAS e o valor de engenharia em INT16 = 0 e SCALE o valor em INT16 = 32767 (fundo de escala, nao a inclinacao).
 Exemplo: 4-20 mA, 0..100 -> BIAS -25, SCALE 100. Ate a 1.3.2 o SCALE saia errado sempre que BIAS != 0 (ex.: todo
-4-20 mA); veja `CHANGELOG.md`.
+4-20 mA); veja `CHANGELOG.md`. Desde a 1.6.0 o SCALE e o proprio Range sup (Unipolar e Bipolar), exato mesmo com
+faixas extremas (4-20 mA, Range -1e16..0.1 -> SCALE 0.1).
 
 ### Tabelas e pesquisa
 
@@ -136,7 +137,7 @@ Exemplo: 4-20 mA, 0..100 -> BIAS -25, SCALE 100. Ate a 1.3.2 o SCALE saia errado
   digitais do SCADA NMR5 (mesmo texto nos 5 apps, pasta `guia/`). A janela principal continua usavel; abrir de novo
   traz a mesma janela para frente.
 - `Ajuda > Sobre`: nome, versao, numero e data do build, funcao, versoes de Python/PyQt6/Qt, autor, licenca e links
-  clicaveis do codigo no GitHub e no GitLab. O titulo da janela e curto (`NMR5 RTU BitByte 1.5.0 - Python`); o
+  clicaveis do codigo no GitHub e no GitLab. O titulo da janela e curto (`NMR5 RTU BitByte 1.6.0 - Python`); o
   nome do pacote e da pasta de instalacao continua `NMR5 RTU BitByte (Python)`.
 
 ### CSV externo (opcional)
@@ -312,7 +313,7 @@ pesquisa). Os mesmos comandos rodam no GitHub Actions (`.github/workflows/ci.yml
 
 ## Versao
 
-Versao atual do pacote: `1.5.0`
+Versao atual do pacote: `1.6.0`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 `SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;
