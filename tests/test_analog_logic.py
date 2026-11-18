@@ -256,6 +256,15 @@ def test_bias_scale_match_nmr5_scada(limits, expected):
     assert (result.bias, result.scale) == pytest.approx(expected)
 
 
+@pytest.mark.parametrize("bipolar", [False, True])
+def test_scale_is_range_sup_exactly_with_an_extreme_range(bipolar):
+    # BIAS + slope gave SCALE 0 here (Web): 0.1 vanishes next to 1.25e16.
+    limits = (-20, 20) if bipolar else (4, 20)
+    result = calculate_analog(*limits, "-10000000000000000", "0.1", "0.1", bipolar=bipolar)
+
+    assert result.scale == 0.1
+
+
 @pytest.mark.parametrize(("limits", "expected"), SCADA_VECTORS)
 def test_bias_scale_round_trip_through_scada_formula(limits, expected):
     lim_inf, lim_sup, range_inf, range_sup = limits

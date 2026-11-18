@@ -95,9 +95,10 @@ def calculate_analog(
         raise ValueError("Modo analogico invalido.")
 
     # NMR5 SCADA: eng = BIAS + (SCALE - BIAS) * INT16 / 32767, so BIAS is eng at INT16 0 and SCALE is eng at 32767.
+    # SCALE is Range sup itself (as Java): BIAS + slope loses it when |Range inf| dwarfs Range sup (-1e16..0.1).
     slope = lim_sup_value * range_span / current_span
     bias = range_sup_value - slope
-    scale = bias + slope
+    scale = range_sup_value
     raw_float = raw_float_from_current(current_ma, lim_sup_value, bipolar)
     for name, number in (
         ("Corrente (mA)", current_ma),
