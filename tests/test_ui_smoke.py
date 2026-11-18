@@ -1116,7 +1116,7 @@ def test_display_warning_dialog_lines_copy_and_help(window, qapp):
     buttons["Copiar"].click()
     assert qapp.clipboard().text() == "sudo apt install xwayland"
     assert dialog.help_link.openExternalLinks()
-    assert dialog.help_link.text() == f'<a href="{display_mode.HELP_URL}">Ajuda</a>'
+    assert f'href="{display_mode.HELP_URL}">Ajuda</a>' in dialog.help_link.text()
     buttons["OK"].click()
     assert not dialog.isVisible()
 

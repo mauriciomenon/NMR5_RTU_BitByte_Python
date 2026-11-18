@@ -1754,18 +1754,18 @@ class CableTable(QTableWidget):
 class DisplayWarningDialog(QDialog):
     """Linux, Wayland used as fallback: 3 short lines, the command selectable with Copiar, a clickable Ajuda, OK."""
 
-    def __init__(self, parent, warning):
+    def __init__(self, parent, warning, accent):
         super().__init__(parent)
         self.setWindowTitle(display_mode.TITLE)
+        # Room for the usual command (xwayland); a long package list scrolls inside its field.
+        self.setMinimumWidth(620)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 16, 18, 14)
         layout.setSpacing(10)
         first = QLabel(display_mode.FIRST_LINE)
-        # The theme's warning color (same as FORA ESCALA), bold.
+        # The theme's warning color and weight (as FORA ESCALA), flush with the lines below.
         first.setObjectName("analogStatusWarning")
-        font = first.font()
-        font.setBold(True)
-        first.setFont(font)
+        first.setStyleSheet("padding: 0;")
         cause = QLabel(warning.cause)
         make_selectable(cause)
         layout.addWidget(first)
@@ -1777,14 +1777,15 @@ class DisplayWarningDialog(QDialog):
             row.addWidget(QLabel(f"{name}:"))
             self.command = QLineEdit(command)
             self.command.setReadOnly(True)
-            self.command.setMinimumWidth(self.command.fontMetrics().horizontalAdvance(command) + 24)
+            self.command.setCursorPosition(0)
             row.addWidget(self.command, 1)
             copy = QPushButton("Copiar")
             copy.clicked.connect(lambda: cast(QClipboard, QApplication.clipboard()).setText(command))
             row.addWidget(copy)
             layout.addLayout(row)
         bottom = QHBoxLayout()
-        self.help_link = QLabel(f'<a href="{display_mode.HELP_URL}">Ajuda</a>')
+        # Link in the theme accent (Qt's default link blue is unreadable on the dark themes).
+        self.help_link = QLabel(f'<a style="color: {accent};" href="{display_mode.HELP_URL}">Ajuda</a>')
         self.help_link.setTextFormat(Qt.TextFormat.RichText)
         self.help_link.setOpenExternalLinks(True)
         bottom.addWidget(self.help_link)
@@ -1800,7 +1801,7 @@ class DisplayWarningDialog(QDialog):
 def show_display_warning(window, warning):
     # Terminal (the app's log) and the dialog: the same text, repeated at every start while the cause stays.
     print(warning.text(), file=sys.stderr)
-    window.display_warning = DisplayWarningDialog(window, warning)
+    window.display_warning = DisplayWarningDialog(window, warning, THEME_ACCENTS[window.current_theme][0])
     window.display_warning.open()
 
 
