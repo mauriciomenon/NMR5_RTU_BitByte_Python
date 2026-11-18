@@ -150,6 +150,24 @@ procura, nesta ordem, em `<pasta do executavel>/data/`, `<pasta do executavel>/.
 (Python)\data\`). Arquivo com cabecalho diferente, linha com numero errado de campos, sem linhas ou com grupo
 Laranja/Violeta de faixa invalida e ignorado: o app usa a tabela embutida e so avisa no stderr (sem janela).
 
+## Linux: X11 e Wayland
+
+O programa abre em X11 sempre que houver servidor X (`DISPLAY`), inclusive num desktop Wayland (via XWayland).
+Sem servidor X, ou sem uma biblioteca X11 que o pacote nao leva, usa Wayland como reserva e mostra na abertura o
+aviso "Modo de exibicao" com a causa e o comando de instalacao da distro (o mesmo texto vai para o terminal). Sem
+X11 e sem Wayland: mensagem no terminal e saida com codigo 2.
+
+Para escolher o modo: `QT_QPA_PLATFORM=xcb` ou `QT_QPA_PLATFORM=wayland` (sem aviso).
+
+| Distro | Bibliotecas X11 do programa | Servidor X num desktop Wayland |
+|---|---|---|
+| Debian / Ubuntu | `sudo apt install libxcb1 libx11-6 libx11-xcb1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-randr0 libxcb-render0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1` | `sudo apt install xwayland` |
+| Fedora / RHEL | `sudo dnf install libxcb libX11 libX11-xcb libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util` | `sudo dnf install xorg-x11-server-Xwayland` |
+| Arch | `sudo pacman -S libxcb libx11 libxkbcommon-x11 xcb-util-cursor xcb-util-wm xcb-util-image xcb-util-keysyms xcb-util-renderutil xcb-util` | `sudo pacman -S xorg-xwayland` |
+| openSUSE | `sudo zypper install libxcb1 libX11-6 libX11-xcb1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-util1 libxcb-randr0 libxcb-render0 libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb-xkb1` | `sudo zypper install xwayland` |
+
+O `.deb` ja instala as bibliotecas; o `.zip` e o `.run` usam as do sistema. O aviso nomeia so as que faltam.
+
 ## Versoes testadas
 
 | O que | Onde | Data | Resultado |

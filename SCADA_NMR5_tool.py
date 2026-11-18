@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 import sys
 from datetime import date
 from functools import partial
@@ -23,6 +24,7 @@ from PyQt6.QtCore import (
 from PyQt6.QtGui import (
     QAction,
     QActionGroup,
+    QClipboard,
     QColor,
     QImage,
     QPainter,
@@ -60,6 +62,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+import display_mode
 import table_copy
 from analog_logic import (
     RAW_MAX,
@@ -1702,7 +1705,66 @@ class CableTable(QTableWidget):
         super().keyPressEvent(e)
 
 
+class DisplayWarningDialog(QDialog):
+    """Linux, Wayland used as fallback: 3 short lines, the command selectable with Copiar, a clickable Ajuda, OK."""
+
+    def __init__(self, parent, warning):
+        super().__init__(parent)
+        self.setWindowTitle(display_mode.TITLE)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(18, 16, 18, 14)
+        layout.setSpacing(10)
+        first = QLabel(display_mode.FIRST_LINE)
+        # The theme's warning color (same as FORA ESCALA), bold.
+        first.setObjectName("analogStatusWarning")
+        font = first.font()
+        font.setBold(True)
+        first.setFont(font)
+        cause = QLabel(warning.cause)
+        make_selectable(cause)
+        layout.addWidget(first)
+        layout.addWidget(cause)
+        self.command = None
+        if warning.install:
+            name, command = warning.install
+            row = QHBoxLayout()
+            row.addWidget(QLabel(f"{name}:"))
+            self.command = QLineEdit(command)
+            self.command.setReadOnly(True)
+            self.command.setMinimumWidth(self.command.fontMetrics().horizontalAdvance(command) + 24)
+            row.addWidget(self.command, 1)
+            copy = QPushButton("Copiar")
+            copy.clicked.connect(lambda: cast(QClipboard, QApplication.clipboard()).setText(command))
+            row.addWidget(copy)
+            layout.addLayout(row)
+        bottom = QHBoxLayout()
+        self.help_link = QLabel(f'<a href="{display_mode.HELP_URL}">Ajuda</a>')
+        self.help_link.setTextFormat(Qt.TextFormat.RichText)
+        self.help_link.setOpenExternalLinks(True)
+        bottom.addWidget(self.help_link)
+        bottom.addStretch(1)
+        ok = QPushButton("OK")
+        ok.setDefault(True)
+        ok.clicked.connect(self.accept)
+        bottom.addWidget(ok)
+        layout.addSpacing(4)
+        layout.addLayout(bottom)
+
+
+def show_display_warning(window, warning):
+    # Terminal (the app's log) and the dialog: the same text, repeated at every start while the cause stays.
+    print(warning.text(), file=sys.stderr)
+    window.display_warning = DisplayWarningDialog(window, warning)
+    window.display_warning.open()
+
+
 def main():
+    choice = None
+    if sys.platform.startswith("linux"):
+        choice = display_mode.choose()
+        if choice.error:
+            print(choice.error, file=sys.stderr)
+            sys.exit(2)
     # Exact scale factors (125%, 150%): Qt draws text and widgets at the real DPI, no rounding nor bitmap stretch.
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
@@ -1712,6 +1774,13 @@ def main():
     window = App()
     window.show()
     window.fit_to_tables()
+    warning = None
+    if os.environ.get(display_mode.PREVIEW_VAR) == "1":
+        warning = display_mode.preview_warning()
+    elif choice is not None and choice.backend is not None and app.platformName() != "xcb":
+        warning = choice.warning
+    if warning is not None:
+        show_display_warning(window, warning)
     sys.exit(app.exec())
 
 

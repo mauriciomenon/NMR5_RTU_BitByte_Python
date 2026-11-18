@@ -42,7 +42,7 @@ jobs:
         run: uv sync --frozen --dev
 
       - name: Compile
-        run: uv run python -m py_compile SCADA_NMR5_tool.py bitbyte_logic.py bitbyte_data.py analog_logic.py table_copy.py
+        run: uv run python -m py_compile SCADA_NMR5_tool.py bitbyte_logic.py bitbyte_data.py analog_logic.py table_copy.py display_mode.py
 
       - name: Ruff
         run: uv run ruff check .

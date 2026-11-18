@@ -1093,3 +1093,28 @@ def test_no_instruction_sentence_on_the_main_window(window):
         assert not [text for text in texts if word.lower() in text.lower()], word
     assert "Conversao Raw Counts - Bias/Scale" in [box.title() for box in window.findChildren(QGroupBox)]
     assert [label.text() for label in window.findChildren(QLabel)].count("Localizacao das UTRs") == 0
+
+
+def test_display_warning_dialog_lines_copy_and_help(window, qapp):
+    import display_mode
+
+    warning = display_mode.preview_warning('PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nID=debian')
+    SCADA_NMR5_tool.show_display_warning(window, warning)
+    dialog = window.display_warning
+    assert dialog.isVisible() and dialog.windowTitle().startswith("Modo de exibicao")
+    texts = [label.text() for label in dialog.findChildren(QLabel)]
+    assert texts[:3] == [
+        "X11 indisponivel; usando Wayland.",
+        "Servidor X nao definido (DISPLAY)",
+        "Debian GNU/Linux 13 (trixie):",
+    ]
+    assert dialog.command.isReadOnly() and dialog.command.text() == "sudo apt install xwayland"
+    buttons = {button.text(): button for button in dialog.findChildren(QPushButton)}
+    assert list(buttons) == ["Copiar", "OK"]
+    buttons["Copiar"].click()
+    assert qapp.clipboard().text() == "sudo apt install xwayland"
+    assert dialog.help_link.openExternalLinks()
+    assert dialog.help_link.text() == f'<a href="{display_mode.HELP_URL}">Ajuda</a>'
+    buttons["OK"].click()
+    assert not dialog.isVisible()
+

@@ -22,6 +22,9 @@ Rodada 3 dos 5 apps NMR5: mesmo calculo e mesmos textos no Web, Python, Java, C+
   ambiguidade do PNTNO 0-2047), figuras regeneradas.
 - Retoques no `Grafico`: "ENG" no eixo vertical, titulo centrado, rotulo do valor atual ao lado do losango (sem
   cruzar a reta) e janela menor (780 x 620, era 860 x 680).
+- Linux: X11 primeiro e Wayland so como reserva, com o aviso "Modo de exibicao" na abertura (causa, comando de
+  instalacao da distro, `Copiar` e link `Ajuda`); sem X11 e sem Wayland, mensagem no terminal e codigo 2. README:
+  secao "Linux: X11 e Wayland".
 
 ## 1.5.0 - 2026-11-17
 
