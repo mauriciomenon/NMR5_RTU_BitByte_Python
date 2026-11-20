@@ -12,6 +12,10 @@ Rodada 3 dos 5 apps NMR5: mesmo calculo e mesmos textos no Web, Python, Java, C+
   vetor anterior mudou (4-20 mA, 0..100 continua BIAS -25, SCALE 100).
 - Unipolar/Bipolar: o circulo vazio era preto nos temas escuros (quase invisivel); agora usa a cor do texto do
   tema. Tema Cinza: quadro `Resultado` claro como o resto do tema (era escuro) e bordas dos campos visiveis.
+- Calculadora: os campos (Limite inferior, Limite superior, Range inf, Range sup e Valor) tem nome acessivel
+  para leitor de tela e UI Automation.
+- Linux: com fonte mais larga, os botoes do conversor crescem e a linha da regra do SDRM quebra em vez de ficar
+  cortada.
 
 ### Alterado
 - Conversor (SOSTAT), textos iguais nos 5 apps: linha "Regra do SDRM Secao 21. Para um ponto especifico, o banco

@@ -3,7 +3,8 @@
 Ferramenta de mesa para o SCADA NMR5: converte pontos entre BITBYT (endereco IEC) e PNTNO (ponto NM), calcula pontos analogicos
 (Raw Counts, BIAS/SCALE, INT16/HEX16) e consulta as tabelas de localizacao das UTRs, de canais e protocolos e de
 codigo e cores dos cabos. Versao Python/PyQt6; as versoes Java (`NMR5_RTU_BitByte_Java`, a origem) e C++
-(`NMR5_RTU_BitByte_Cpp`) fazem as mesmas contas e mostram as mesmas tabelas, e podem ficar instaladas juntas.
+(`NMR5_RTU_BitByte_Cpp`) fazem as mesmas contas e mostram as mesmas tabelas, e podem ficar instaladas juntas. As
+versoes Web (`NMR5_RTU_BitByte_Web`) e Rust (`NMR5_RTU_BitByte_Rust`) fazem as mesmas contas.
 
 ## Baixar
 
@@ -182,7 +183,7 @@ O `.deb` ja instala as bibliotecas; o `.zip` e o `.run` usam as do sistema. O av
 | `.exe` unico 1.3.1 | Windows 11 Pro 10.0.26300 amd64, usuario sem administrador; `.exe` numa pasta com espaco e acento e cache num `%LOCALAPPDATA%` com acento | 2026-11-15 | Abre (primeira vez em ~20 s); conversor (PTNO 25063 -> BitByte 4727 -> PTNO 25063, 10005 -> 10, avisos SOSTAT e PseudoPoint, erro para texto), calculadora (normal e `FORA ESCALA`), os seis temas, pesquisa, `Canais e protocolos` e `Sobre` conferidos em capturas; a extracao da versao anterior foi apagada sozinha |
 | Instalador 1.3.0 | Windows 11 Pro 10.0.26300 amd64 | 2026-11-15 | Atualiza a 1.2.0 instalada (mesma pasta e mesma entrada em Aplicativos), abre de `C:\Program Files\NMR5 RTU BitByte (Python)\`, desinstala sem deixar pasta, chave de registro nem atalho. O instalador 1.3.1 usa o mesmo script e nao foi reinstalado |
 | `.deb`/`.run`/`.zip` 1.3.2 | Debian 13.7 amd64 (WSL2) | 2026-11-16 | Build oficial com os 249 testes passando. Nao testado num Debian com tela |
-| Testes automatizados | Windows 11 e Debian 13 | 2026-11-17 | 426 testes `pytest` (CSV de cabos com faixas de grupo erradas, Guia NMR5 (janela, figuras, links), fonte unica nos 6 temas, calculos, conversor BITBYT/PNTNO com os vetores 6.2/6.3 e a varredura de nao-regressao, BIAS/SCALE contra o SCADA NMR5 e a planilha original, unipolar/bipolar e inverso com os vetores de paridade dos 5 apps, tabelas contra as fontes, interface offscreen, contraste dos temas, janela em tela pequena) |
+| Testes automatizados | Windows 11 e Debian 13 | 2026-11-18 | 442 testes `pytest` (CSV de cabos com faixas de grupo erradas, Guia NMR5 (janela, figuras, links), fonte unica nos 6 temas, calculos, conversor BITBYT/PNTNO com os vetores 6.2/6.3 e a varredura de nao-regressao, BIAS/SCALE contra o SCADA NMR5 e a planilha original, unipolar/bipolar e inverso com os vetores de paridade dos 5 apps, tabelas contra as fontes, interface offscreen, contraste dos temas, janela em tela pequena) |
 
 Runtime dentro dos produtos: Python 3.15.2, PyQt6 6.12.0, Qt 6.12.0.
 
@@ -250,15 +251,15 @@ hashes dos pacotes Python; `pyproject.toml` define as faixas aceitas.
 | Windows 11 | amd64 e arm64 | Build e uso do `.exe` | Host de build, sem pin | Atualizacao do sistema |
 | Debian | 13 (trixie), WSL2 distro `Debian` | Build do binario, zip e `.deb` | Host de build, sem pin | `apt full-upgrade`; refazer a medicao do `Depends` |
 | Python de build | `3.15.2` (CPython gerenciado pelo uv, igual em Windows e Debian) | Interpretador embutido em todos os produtos | `tools/versions.env` (`PYTHON_BUILD_VERSION`), `.github/workflows/ci.yml` | Alterar o manifesto e o `python-version` do CI; rodar o atalho e os testes |
-| Python minimo | `3.13` | Executar do fonte (o CI testa so o Python de build) | `tools/versions.env` (`PYTHON_MIN_VERSION`), `pyproject.toml:6` | Alterar os dois pontos e rodar `uv lock` |
+| Python minimo | `3.13` | Executar do fonte (o CI testa so o Python de build) | `tools/versions.env` (`PYTHON_MIN_VERSION`), `pyproject.toml:7` | Alterar os dois pontos e rodar `uv lock` |
 | Python instalador Windows | 3.13.17 | Executar do fonte sem `uv` | `runtimes/README.md` | Baixar nova versao em python.org e conferir o SHA-256 |
 | uv | `0.13.8` (baixado pelos atalhos para `.tools/`, SHA-256 conferido) | Ambiente, lock, download do CPython e execucao | `tools/versions.env` (`UV_VERSION`, `UV_URL_*`, `UV_SHA256_*`), `.github/workflows/ci.yml` | Alterar versao, URLs e SHA-256 (arquivos `.sha256` da release) no manifesto e a versao no workflow |
-| PyQt6 | 6.12.0 (Qt 6.12.0) | Interface grafica | `pyproject.toml:8`, `uv.lock` | `uv lock --upgrade-package pyqt6` |
-| PyInstaller | 6.22.3 | Pasta do app de todos os produtos (`.exe`, `.run`, zip, `.deb`, `.app`) | `pyproject.toml:14`, `uv.lock` | `uv lock --upgrade-package pyinstaller` |
-| Nuitka | 4.3.5 | Build opcional `build_python_nuitka_*` | `pyproject.toml:13`, `uv.lock` | `uv lock --upgrade-package nuitka` |
-| pytest | 9.2.0 | Testes | `pyproject.toml:15`, `uv.lock` | `uv lock --upgrade-package pytest` |
-| ruff | 0.17.5 | Lint | `pyproject.toml:16`, `uv.lock` | `uv lock --upgrade-package ruff` |
-| ty | 0.0.104 | Checagem de tipos | `pyproject.toml:17`, `uv.lock` | `uv lock --upgrade-package ty` |
+| PyQt6 | 6.12.0 (Qt 6.12.0) | Interface grafica | `pyproject.toml:9`, `uv.lock` | `uv lock --upgrade-package pyqt6` |
+| PyInstaller | 6.22.3 | Pasta do app de todos os produtos (`.exe`, `.run`, zip, `.deb`, `.app`) | `pyproject.toml:15`, `uv.lock` | `uv lock --upgrade-package pyinstaller` |
+| Nuitka | 4.3.5 | Build opcional `build_python_nuitka_*` | `pyproject.toml:14`, `uv.lock` | `uv lock --upgrade-package nuitka` |
+| pytest | 9.2.0 | Testes | `pyproject.toml:16`, `uv.lock` | `uv lock --upgrade-package pytest` |
+| ruff | 0.17.5 | Lint | `pyproject.toml:17`, `uv.lock` | `uv lock --upgrade-package ruff` |
+| ty | 0.0.104 | Checagem de tipos | `pyproject.toml:18`, `uv.lock` | `uv lock --upgrade-package ty` |
 | CMake | 3.31.6 (apt do Debian 13) | Gera os `.zip` em Linux (`cmake -E tar`) | Sem pin | `apt upgrade cmake` |
 | dpkg-deb | dpkg do Debian 13 | Gera o `.deb` | Sem pin | `apt upgrade dpkg` |
 | NSIS | `3.12` (zip oficial, baixado pelo atalho Windows para `.tools\nsis-3.12\`) | Gera o instalador Windows (`makensis`) no build local | `tools/versions.env` (`NSIS_VERSION`, `NSIS_URL`, `NSIS_SHA256`) | Alterar versao, URL e SHA-256 no manifesto |
@@ -268,7 +269,7 @@ hashes dos pacotes Python; `pyproject.toml` define as faixas aceitas.
 | actions/checkout | v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` | CI e Secret Scan | `.github/workflows/ci.yml`, `.github/workflows/secret_scan.yml` | Trocar SHA e comentario da tag |
 | astral-sh/setup-uv | v10.3.3 `68559e99cc807c1eb7e9238fd43a15bba460eec2` | CI | `.github/workflows/ci.yml` | Trocar SHA e comentario da tag |
 | step-security/harden-runner | v2.22.4 `1d88384fd173af6ecb012dfd0264a306b711241a` | Secret Scan | `.github/workflows/secret_scan.yml:21` | Trocar SHA e comentario da tag |
-| Imagem Python GitLab/Bitbucket | `ghcr.io/astral-sh/uv:0.13.8-python3.13-trixie-slim@sha256:9a9f205ad2f9aaf63597afef4042c455392f9253937028264b98226e91c09518` | Pipelines espelho, ver "CI" | `tools/versions.env` (`CI_UV_IMAGE`), `.gitlab-ci.yml:17`, `bitbucket-pipelines.yml:11` | Alterar o manifesto e os dois pipelines |
+| Imagem Python GitLab/Bitbucket | `ghcr.io/astral-sh/uv:0.13.8-python3.13-trixie-slim@sha256:9a9f205ad2f9aaf63597afef4042c455392f9253937028264b98226e91c09518` | Pipelines espelho, ver "CI" | `tools/versions.env` (`CI_UV_IMAGE`), `.gitlab-ci.yml:17`, `bitbucket-pipelines.yml:10` | Alterar o manifesto e os dois pipelines |
 
 Depois de qualquer `uv lock`, rode `uv sync` e a secao "Validacao".
 
@@ -322,7 +323,7 @@ nao faz build standalone de PyQt6.
 ## Validacao
 
 ```bash
-uv run python -m py_compile SCADA_NMR5_tool.py bitbyte_logic.py bitbyte_data.py analog_logic.py table_copy.py
+uv run python -m py_compile SCADA_NMR5_tool.py bitbyte_logic.py bitbyte_data.py analog_logic.py table_copy.py display_mode.py
 uv run ruff check .
 uv run ty check .
 QT_QPA_PLATFORM=offscreen uv run pytest tests
@@ -347,6 +348,8 @@ A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
   `RawCountsBIASscale`).
 - `bitbyte_data.py`: tabelas de UTRs, canais/protocolos e cabos; leitura do CSV externo.
 - `table_copy.py`: copiar valor/linha e filtro de pesquisa, comuns a todas as tabelas.
+- `display_mode.py`: modo de exibicao no Linux (X11 primeiro, Wayland como reserva) e o texto do aviso.
+- `style.qss`: folha de estilo base da janela; cada tema troca as cores por cima dela.
 - `data/*.csv`: as tabelas em CSV (modelo do CSV externo; iguais as copias em `bitbyte_data.py` e aos CSV da
   versao C++).
 - `tests/`: testes (`pytest`); `test_version.py` confere versao, nomes e manifesto de ferramentas.
@@ -359,6 +362,8 @@ A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 
 - Java (origem das regras BITBYT/PNTNO e das tabelas): <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Java>
 - C++/Qt QML: <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Cpp>
+- Web: <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Web>
+- Rust: <https://github.com/mauriciomenon/NMR5_RTU_BitByte_Rust>
 - Calculadora analogica original: <https://github.com/mauriciomenon/RawCountsBIASscale>
 
 ## Licenca
