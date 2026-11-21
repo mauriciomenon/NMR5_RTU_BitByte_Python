@@ -207,20 +207,18 @@ publish_dist() {
     fi
     mkdir -p "$(dirname "$dist_dir")"
     mv "$stage_dist_dir" "$dist_dir"
-    # Nuitka products live in dist/<os>/<arch>/nuitka; a PyInstaller publish must not drop them.
-    if [[ -d "$old_dist_dir/nuitka" && ! -e "$dist_dir/nuitka" ]]; then
-        mv "$old_dist_dir/nuitka" "$dist_dir/nuitka"
-    fi
     remove_macos_metadata "$(dirname "$dist_dir")"
     rm -rf "$old_dist_dir"
     rmdir "$stage_dist_parent" 2>/dev/null || true
 }
 
-# Build number (commit count) and UTC date shown in Ajuda > Sobre; the app reads build_info.json beside it.
+# Commit and UTC date shown in Ajuda > Sobre; the app reads build_info.json beside it.
 write_build_info() {
-    local count
+    local count commit
     count="$(git -C "$root_dir" rev-list --count HEAD)"
-    printf '{"build": %s, "date": "%s"}\n' "$count" "$(date -u +%F)" > "$stage_build_dir/build_info.json"
+    commit="$(git -C "$root_dir" rev-parse HEAD)"
+    printf '{"build": %s, "commit": "%s", "date": "%s"}\n' "$count" "$commit" "$(date -u +%F)" \
+        > "$stage_build_dir/build_info.json"
 }
 
 run_pyinstaller() {
@@ -256,26 +254,4 @@ write_deb_copyright() {
     printf '%s\n' "Licenca: GPL-2.0-or-later. Texto completo em /usr/share/common-licenses/GPL-2." \
         >"$doc_dir/copyright"
     chmod 644 "$doc_dir/copyright"
-}
-
-run_nuitka() {
-    local output_dir="$1"
-    local output_filename="$2"
-    shift 2
-
-    write_build_info
-    UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/hitachi-nmr5-uv-cache}" \
-        PYTHONPYCACHEPREFIX="$stage_build_dir/pycache" \
-        uv run python -m nuitka \
-            --assume-yes-for-downloads \
-            --standalone \
-            --disable-cache=all \
-            --enable-plugin=pyqt6 \
-            --output-dir="$output_dir" \
-            --output-filename="$output_filename" \
-            --include-data-files="$root_dir/style.qss=style.qss" \
-            --include-data-dir="$root_dir/guia=guia" \
-            --include-data-files="$stage_build_dir/build_info.json=build_info.json" \
-            "$@" \
-            "$root_dir/SCADA_NMR5_tool.py"
 }

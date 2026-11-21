@@ -47,11 +47,6 @@ function Publish-Dist {
     }
     New-Item -ItemType Directory -Force -Path (Split-Path $DistDir -Parent) | Out-Null
     Move-Item -Force $StageDistDir $DistDir
-    # Nuitka products live in dist\w11\<arch>\nuitka; a PyInstaller publish must not drop them.
-    $OldNuitka = Join-Path $OldDistDir "nuitka"
-    if ((Test-Path $OldNuitka) -and -not (Test-Path (Join-Path $DistDir "nuitka"))) {
-        Move-Item $OldNuitka (Join-Path $DistDir "nuitka")
-    }
     if (Test-Path $OldDistDir) {
         Remove-Item -Recurse -Force $OldDistDir
     }
@@ -67,11 +62,14 @@ try {
     $Env:UV_CACHE_DIR = if ($Env:UV_CACHE_DIR) { $Env:UV_CACHE_DIR } else { Join-Path $env:TEMP "hitachi-nmr5-uv-cache" }
     # Windows version resource of the app exe (Properties > Details), from the pyproject.toml version.
     if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version '$Version' is not MAJOR.MINOR.PATCH" }
-    # Build number (commit count) and UTC date shown in Ajuda > Sobre; the app reads build_info.json beside it.
+    # Commit and UTC date shown in Ajuda > Sobre (the app reads build_info.json beside it); the commit count is the
+    # 4th number of the exe version.
     $BuildNumber = [int]"$(& git -C $RootDir rev-list --count HEAD)".Trim()
     if ($LASTEXITCODE) { throw "git rev-list failed ($LASTEXITCODE)" }
+    $Commit = "$(& git -C $RootDir rev-parse HEAD)".Trim()
+    if ($LASTEXITCODE) { throw "git rev-parse failed ($LASTEXITCODE)" }
     $BuildInfo = Join-Path $StageBuildDir "build_info.json"
-    [IO.File]::WriteAllText($BuildInfo, "{`"build`": $BuildNumber, `"date`": `"$([DateTime]::UtcNow.ToString('yyyy-MM-dd'))`"}`n")
+    [IO.File]::WriteAllText($BuildInfo, "{`"build`": $BuildNumber, `"commit`": `"$Commit`", `"date`": `"$([DateTime]::UtcNow.ToString('yyyy-MM-dd'))`"}`n")
     $VersionTuple = ($Version -split '\.') -join ', '
     $VersionFile = Join-Path $StageBuildDir "version_info.txt"
     @(

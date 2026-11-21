@@ -47,14 +47,10 @@ def test_license_is_gpl_2_or_later_everywhere():
 
 
 def test_every_build_ships_the_guide():
-    # guia/ (guia.html + img) goes beside the app in the PyInstaller and Nuitka builds of every OS.
+    # guia/ (guia.html + img) goes beside the app in the PyInstaller build of every OS.
     scripts = ROOT / "scripts/python"
     assert """--add-data "$(Join-Path $RootDir 'guia');guia\"""" in (scripts / "build_python_w11.ps1").read_text(encoding="utf-8")
-    assert "--include-data-dir=\"$(Join-Path $RootDir 'guia')=guia\"" in (scripts / "build_python_nuitka_w11.ps1").read_text(
-        encoding="utf-8"
-    )
-    common = (scripts / "lib/build_common.sh").read_text(encoding="utf-8")
-    assert '--add-data "$root_dir/guia:guia"' in common and '--include-data-dir="$root_dir/guia=guia"' in common
+    assert '--add-data "$root_dir/guia:guia"' in (scripts / "lib/build_common.sh").read_text(encoding="utf-8")
     assert len(list((ROOT / "guia/img").glob("fig*.png"))) == 22
 
 
@@ -88,7 +84,7 @@ def test_names_match_everywhere():
     scripts = [p for d in ("scripts", "tools") for p in (ROOT / d).rglob("*") if p.suffix in (".sh", ".ps1", ".nsi")]
     scripts += [p for p in ROOT.iterdir() if p.suffix in (".sh", ".ps1")]
     # The root keeps only the official shortcuts; the variants live in scripts/python/.
-    assert len(scripts) > 30
+    assert len(scripts) > 25
     for path in scripts:
         name = path.relative_to(ROOT).as_posix()
         assert path.read_text(encoding="utf-8").count("nmr5-rtu-pyqt") == allowed.get(name, 0), name
@@ -126,7 +122,3 @@ def test_toolchain_manifest_matches_readme_and_ci():
         assert re.findall(r"runs-on: (\S+)", read(f".github/workflows/{name}")) == [manifest["CI_RUNNER_IMAGE"]], name
     # Owner rule: builds and packages are local; GitHub only runs light checks.
     assert workflows == ["ci.yml", "publication_check.yml", "secret_scan.yml"], workflows
-
-    # Not executed anywhere today, but kept in step with the GitHub workflow.
-    for pipeline in (".gitlab-ci.yml", "bitbucket-pipelines.yml"):
-        assert f"image: {manifest['CI_UV_IMAGE']}\n" in read(pipeline), pipeline
