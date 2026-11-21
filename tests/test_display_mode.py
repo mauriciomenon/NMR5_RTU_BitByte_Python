@@ -21,8 +21,8 @@ def test_no_display_falls_back_to_wayland_with_the_three_lines():
     choice = decide(NO_X, DEBIAN, [], False)
     assert choice.backend == "wayland"
     assert choice.warning.lines() == [
-        "X11 indisponivel; usando Wayland.",
-        "Servidor X nao definido (DISPLAY)",
+        "X11 indisponível; usando Wayland.",
+        "Servidor X não definido (DISPLAY)",
         "Debian GNU/Linux 13 (trixie): sudo apt install xwayland",
     ]
     assert choice.warning.text().endswith(f"\nAjuda: {HELP_URL}")
@@ -44,20 +44,20 @@ def test_missing_library_is_named_with_the_distro_package():
     for os_release, line in cases.items():
         choice = decide(WSL, os_release, ["libxcb-cursor.so.0"], False)
         assert choice.backend == "wayland", os_release
-        assert choice.warning.lines()[1:] == ["libxcb-cursor.so.0 nao instalada", line], os_release
+        assert choice.warning.lines()[1:] == ["libxcb-cursor.so.0 não instalada", line], os_release
 
 
 def test_several_libraries_share_one_package_line():
     choice = decide(WSL, 'PRETTY_NAME="Fedora Linux 43"\nID=fedora', ["libxcb-randr.so.0", "libxcb-shm.so.0"], False)
     assert choice.warning.lines()[1:] == [
-        "libxcb-randr.so.0, libxcb-shm.so.0 nao instaladas",
+        "libxcb-randr.so.0, libxcb-shm.so.0 não instaladas",
         "Fedora Linux 43: sudo dnf install libxcb",
     ]
 
 
 def test_other_distro_names_what_is_missing_without_a_command():
     choice = decide(NO_X, 'PRETTY_NAME="Void Linux"\nID=void', [], False)
-    assert choice.warning.lines() == ["X11 indisponivel; usando Wayland.", "Servidor X nao definido (DISPLAY)"]
+    assert choice.warning.lines() == ["X11 indisponível; usando Wayland.", "Servidor X não definido (DISPLAY)"]
 
 
 def test_dead_x_server_is_the_cause():

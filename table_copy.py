@@ -10,11 +10,13 @@ from PyQt6.QtWidgets import QApplication, QMenu
 
 # Open/closed marks of a cable group row: decoration, never part of the copied value.
 GROUP_MARKS = "▸▾"
+# After a value that a note under the table explains (the IEC 104 UTRs): on screen only, never copied.
+NOTE_MARK = "*"
 
 
 def clean_cell(text):
     """One cell as it is copied: TAB and line breaks would split the cell when pasted in a spreadsheet."""
-    return re.sub(r"[\t\r\n]+", " ", text).strip().lstrip(GROUP_MARKS).strip()
+    return re.sub(r"[\t\r\n]+", " ", text).strip().lstrip(GROUP_MARKS).strip().removesuffix(NOTE_MARK)
 
 
 def rows_to_text(rows, headers=None):
@@ -55,16 +57,23 @@ def value_text(table):
     return rows_to_text([[cells[col] for col in sorted(cells)] for _row, cells in sorted(by_row.items())])
 
 
+def _headers(table):
+    items = (table.horizontalHeaderItem(column) for column in range(table.columnCount()))
+    return [item.text() if item is not None else "" for item in items]
+
+
 def rows_text(table, with_header=False):
     """Every column of each row that has a selected cell, in the order shown."""
     rows = sorted({item.row() for item in _selected_items(table)})
     if not rows:
         return ""
-    headers = None
-    if with_header:
-        items = (table.horizontalHeaderItem(column) for column in range(table.columnCount()))
-        headers = [item.text() if item is not None else "" for item in items]
-    return rows_to_text([_row_cells(table, row) for row in rows], headers)
+    return rows_to_text([_row_cells(table, row) for row in rows], _headers(table) if with_header else None)
+
+
+def table_text(table):
+    """The header and every row on screen (rows hidden by the filter are left out)."""
+    rows = [row for row in range(table.rowCount()) if not table.isRowHidden(row)]
+    return rows_to_text([_row_cells(table, row) for row in rows], _headers(table))
 
 
 def _copy(text):
@@ -86,11 +95,16 @@ def copy_rows_with_header(table):
     _copy(rows_text(table, with_header=True))
 
 
+def copy_table(table):
+    _copy(table_text(table))
+
+
 # Label, shortcut on the table (None: menu only), action.
 COPY_ACTIONS = (
     ("Copiar valor", "Ctrl+C", copy_value),
     ("Copiar linha", "Ctrl+Shift+C", copy_rows),
-    ("Copiar linha com cabecalho", None, copy_rows_with_header),
+    ("Copiar linha com cabeçalho", None, copy_rows_with_header),
+    ("Copiar tabela", None, copy_table),
 )
 
 
@@ -110,26 +124,29 @@ def fill_menu(menu, get_table, show_shortcuts=True):
         select_all.setShortcut(QKeySequence("Ctrl+A"))
 
 
-def context_menu(table, pos):
-    """Context menu for a right click at pos; a click outside the selection moves the selection there."""
+def context_menu(table, pos, extra=None):
+    """Context menu for a right click at pos; a click outside the selection moves the selection there.
+    extra(menu, item) may add entries for the cell under the mouse (item is None outside the rows)."""
     item = table.itemAt(pos)
     if item is not None and not item.isSelected():
         table.setCurrentItem(item)
     menu = QMenu(table)
     fill_menu(menu, lambda: table)
+    if extra is not None:
+        extra(menu, item)
     return menu
 
 
-def _show_context_menu(table, pos):
-    menu = context_menu(table, pos)
+def _show_context_menu(table, extra, pos):
+    menu = context_menu(table, pos, extra)
     menu.exec(table.viewport().mapToGlobal(pos))
     menu.deleteLater()
 
 
-def install(table):
+def install(table, extra=None):
     """Right-click copy menu, copy shortcuts and double-click copy on a QTableWidget."""
     table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-    table.customContextMenuRequested.connect(partial(_show_context_menu, table))
+    table.customContextMenuRequested.connect(partial(_show_context_menu, table, extra))
     table.itemDoubleClicked.connect(lambda _item: copy_value(table))
     for _label, keys, action in COPY_ACTIONS:
         if keys:

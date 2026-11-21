@@ -5,17 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 
-from bitbyte_logic import (
-    bitbyte_from_ptno,
-    bitbyte_from_ptno_result,
-    ptno_from_bitbyte,
-    ptno_from_bitbyte_result,
-)
-
-INVALID = "Entrada invalida ou fora das faixas do SDRM."
-SAME = "Faixa 0-2047: mesmo numero (analogico, SOANLG)."
-TWO_WAY = "Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."
-PSEUDO = "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui."
+from bitbyte_logic import bitbyte_from_ptno, ptno_from_bitbyte
 
 
 @pytest.mark.parametrize(
@@ -78,32 +68,17 @@ def test_bitbyte_range_boundaries(bitbyte, expected):
     assert ptno_from_bitbyte(str(bitbyte)) == expected
 
 
-def test_bitbyte_from_ptno_result_messages():
-    assert bitbyte_from_ptno_result("0") == (0, SAME, "Resultado")
-    assert bitbyte_from_ptno_result("2047") == (2047, SAME, "Resultado")
-    assert bitbyte_from_ptno_result("10000") == (0, "", "Resultado")
-    assert bitbyte_from_ptno_result(" 15100 ") == (2248, "", "Resultado")
-    assert bitbyte_from_ptno_result("36095") == (5815, "", "Resultado")
-    # Text, negative numbers and numbers outside every range: one message.
+def test_text_negative_and_out_of_range_inputs_are_one_error():
+    assert bitbyte_from_ptno(" 15100 ") == 2248
     for value in ("-1", "abc", "1.5", "", None, "2048", "36256", " 99999 "):
-        assert bitbyte_from_ptno_result(value) == (-1, INVALID, "Erro")
-
-
-def test_ptno_from_bitbyte_result_messages():
-    assert ptno_from_bitbyte_result("0") == (10000, TWO_WAY, "Resultado")
-    assert ptno_from_bitbyte_result("2046") == (11023, TWO_WAY, "Resultado")
-    assert ptno_from_bitbyte_result("2048") == (15000, "", "Resultado")
-    assert ptno_from_bitbyte_result("4727") == (25063, "", "Resultado")
+        assert bitbyte_from_ptno(value) == -1
     for value in ("-5", "abc", "", None, "1", "4095", "6999", "8193"):
-        assert ptno_from_bitbyte_result(value) == (-1, INVALID, "Erro")
+        assert ptno_from_bitbyte(value) == -1
 
 
-@pytest.mark.parametrize("bitbyte", ["7000", "7001", "8192"])
+@pytest.mark.parametrize("bitbyte", ["7000", "7001", "7500", "8192"])
 def test_pseudo_point_result_zero_is_not_an_error(bitbyte):
-    result, message, title = ptno_from_bitbyte_result(bitbyte)
-
-    assert result == 0
-    assert (message, title) == (PSEUDO, "Aviso")
+    assert ptno_from_bitbyte(bitbyte) == 0
 
 
 def test_calculo_1_valid_ranges():
@@ -174,8 +149,6 @@ def test_ptno_to_bitbyte_and_back_is_exact_for_every_ptno_from_10000():
             assert ptno_from_bitbyte(str(bitbyte)) == ptno, ptno
 
 
-def test_bitbyte_without_a_unique_ptno_stays_warning_or_error():
-    for bitbyte in ("7000", "7500", "8192"):
-        assert ptno_from_bitbyte_result(bitbyte) == (0, PSEUDO, "Aviso")
+def test_bitbyte_without_a_ptno_is_an_error():
     for bitbyte in ("4616", "4623", "5640", "1", "2049"):
-        assert ptno_from_bitbyte_result(bitbyte)[0] == -1
+        assert ptno_from_bitbyte(bitbyte) == -1

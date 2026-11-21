@@ -1,6 +1,6 @@
 """Build data/rtu_channel_rows.csv: channel and protocol of each UTR in the app's RTU table.
 
-Source: the NMR5 SCADA database extract in docs/nmr5_db4_2026-07-14 (RANGER_SORTU joined with RANGER_SOPCP by
+Source: the NMR5 SCADA database extract in docs/banco_scada (RANGER_SORTU joined with RANGER_SOPCP by
 CHANUM). Values are copied as they are in the database; only SPROTO 101/104 get the full protocol name.
 Usage (from the repo root): uv run --no-project python tools/gen_rtu_channel_table.py
 """
@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DB = ROOT / "docs" / "nmr5_db4_2026-07-14"
+DB = ROOT / "docs" / "banco_scada"
 PROTOCOLS = {"101": "IEC 60870-5-101", "104": "IEC 60870-5-104"}
 COLUMNS = ["utr", "logic", "canal", "canal_alternativo", "endereco", "protocolo", "tipo_canal", "baud", "ip", "porta"]
 

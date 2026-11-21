@@ -10,18 +10,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 
-from bitbyte_logic import (
-    bitbyte_from_ptno,
-    bitbyte_from_ptno_result,
-    ptno_from_bitbyte,
-    ptno_from_bitbyte_result,
-)
+import bitbyte_logic
+from bitbyte_logic import bitbyte_from_ptno, ptno_from_bitbyte
 
 E = -1  # error
-INVALID = "Entrada invalida ou fora das faixas do SDRM."
-SAME = "Faixa 0-2047: mesmo numero (analogico, SOANLG)."
-TWO_WAY = "Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."
-PSEUDO = "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui."
 
 # 6.2: BITBYT (IEC address) -> PNTNO (NM point).
 FORWARD = [
@@ -56,19 +48,11 @@ BACKWARD = [
 @pytest.mark.parametrize(("bitbyt", "expected"), FORWARD)
 def test_bitbyt_to_pntno_vectors(bitbyt, expected):
     assert bitbyte_from_ptno(str(bitbyt)) == expected
-    analog = expected != E and int(bitbyt) <= 2047
-    message = INVALID if expected == E else SAME if analog else ""
-    assert bitbyte_from_ptno_result(str(bitbyt)) == (expected, message, "Erro" if expected == E else "Resultado")
 
 
 @pytest.mark.parametrize(("pntno", "expected"), BACKWARD)
 def test_pntno_to_bitbyt_vectors(pntno, expected):
     assert ptno_from_bitbyte(str(pntno)) == expected
-    pseudo = expected == 0
-    one_bit = expected != E and int(pntno) <= 2047
-    message = INVALID if expected == E else PSEUDO if pseudo else TWO_WAY if one_bit else ""
-    title = "Erro" if expected == E else "Aviso" if pseudo else "Resultado"
-    assert ptno_from_bitbyte_result(str(pntno)) == (expected, message, title)
 
 
 def test_round_trip_of_the_3072_addresses_without_a_repeated_pntno():
@@ -132,16 +116,17 @@ def test_no_number_of_the_old_rule_changes(new, old):
     assert newly_valid == 888
 
 
-def test_only_the_five_messages_and_no_old_names():
-    messages = set()
-    for value in range(-5, 9001):
-        for _, message, title in (bitbyte_from_ptno_result(str(value)), ptno_from_bitbyte_result(str(value))):
-            messages.add(f"{title}: {message}")
-    assert messages == {
-        f"Erro: {INVALID}",
-        f"Resultado: {SAME}",
-        f"Resultado: {TWO_WAY}",
-        f"Aviso: {PSEUDO}",
-        "Resultado: ",
-    }
-    assert not any(re.search(r"\bPTNO\b|BitByte", text) for text in messages)
+def test_screen_texts_are_the_approved_ones_and_carry_no_old_names():
+    # One short error and nothing else; arrows U+2192, minus U+2212 and product U+00B7 as in the Rust app.
+    assert bitbyte_logic.INVALID_INPUT == "Entrada inválida."
+    assert (bitbyte_logic.TO_PNTNO, bitbyte_logic.TO_BITBYT) == ("BITBYTE → PNTNO", "PNTNO → BITBYTE")
+    assert bitbyte_logic.RANGE_NOTE[0].startswith("Legenda: d = BITBYTE − S_F  (Exemplo")
+    assert bitbyte_logic.RANGES[3][4] == "PNTNO = 4096 + 16·(d div 8) + (d mod 8)"
+    # Every range of the table is the one the rule answers, end to end.
+    for _kind, start, bitbyte, pntno, _rule in bitbyte_logic.RANGES[1:-1]:
+        first, last = bitbyte.split("-")
+        assert first == start
+        assert f"{bitbyte_from_ptno(first)}-{bitbyte_from_ptno(last)}" == pntno
+    texts = [value for name, value in vars(bitbyte_logic).items() if name.isupper() and isinstance(value, str)]
+    texts += [cell for row in bitbyte_logic.RANGES for cell in row] + list(bitbyte_logic.RANGE_NOTE)
+    assert not any(re.search(r"\bPTNO\b|BitByte|BITBYT\b|DB4|2026-07-14", text) for text in texts)

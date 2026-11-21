@@ -8,7 +8,9 @@ import pytest
 
 from analog_logic import (
     RAW_MAX,
+    Calc,
     calculate_analog,
+    fmt4,
     range_from_bias_scale,
     scada_value,
     table_points,
@@ -99,7 +101,7 @@ def test_calculate_analog_from_negative_hex16():
 
 
 def test_calculate_analog_rejects_zero_range_span():
-    with pytest.raises(ValueError, match="^Range superior deve ser diferente do inferior$"):
+    with pytest.raises(ValueError, match="^Mínimo igual ao máximo.$"):
         calculate_analog(4, 20, 10, 10, 5)
 
 
@@ -118,7 +120,7 @@ def test_calculate_analog_rejects_zero_upper_limit():
 
 @pytest.mark.parametrize("span", [1e-12, -1e-12, 1e-13, 0.0])
 def test_calculate_analog_rejects_near_zero_spans_like_cpp(span):
-    with pytest.raises(ValueError, match="^Range superior deve ser diferente do inferior$"):
+    with pytest.raises(ValueError, match="^Mínimo igual ao máximo.$"):
         calculate_analog(4, 20, 0, span, 5)
     with pytest.raises(ValueError, match="^Limites de corrente invalidos$"):
         # 4 + 1e-12 - 4 is not exactly 1e-12 in binary floats, so the current span uses half of it.
@@ -133,7 +135,7 @@ def test_calculate_analog_accepts_spans_just_above_the_limit():
     assert calculate_analog(0, -2e-12, 0, -2e-12, -1e-12).range_percent == 50.0
 
 
-FIELD_NAMES = ("Limite inferior", "Limite superior", "Range inf", "Range sup", "Valor")
+FIELD_NAMES = ("Limite inferior", "Limite superior", "Valor de ENG mínimo", "Valor de ENG máximo", "Valor de ENG")
 
 
 @pytest.mark.parametrize("bad", ["inf", "-inf", "nan", "1e999", "9" * 400, "abc", ""])
@@ -142,19 +144,19 @@ def test_calculate_analog_rejects_non_finite_inputs(bad, position):
     args = ["4", "20", "0", "10", "5"]
     args[position] = bad
 
-    with pytest.raises(ValueError, match=f"^{FIELD_NAMES[position]}: "):
+    with pytest.raises(ValueError, match=f"^{FIELD_NAMES[position]} inválido.$"):
         calculate_analog(*args)
 
 
 def test_calculate_analog_rejects_non_finite_current_ma_input():
-    with pytest.raises(ValueError, match="^Valor: "):
+    with pytest.raises(ValueError, match=r"^Corrente \(mA\) inválida.$"):
         calculate_analog(4, 20, 0, 10, "nan", "current_ma")
 
 
 def test_calculate_analog_rejects_non_finite_computed_current():
-    with pytest.raises(ValueError, match=r"^Corrente \(mA\): "):
+    with pytest.raises(ValueError, match="^Resultado fora da faixa numérica.$"):
         calculate_analog(4, 20, 0, 1e-11, 1e308)
-    with pytest.raises(ValueError, match="fora da faixa numerica"):
+    with pytest.raises(ValueError, match="^Resultado fora da faixa numérica.$"):
         calculate_analog(0, 1e-11, 0, 1e308, 1e300, "current_ma")
 
 
@@ -176,7 +178,7 @@ def test_raw_input_round_trips_over_full_int16_range(lim_sup):
 )
 def test_raw_int16_input_rejects_out_of_range(value):
     with pytest.raises(
-        ValueError, match="INT16 deve ser um inteiro entre -32768 e 32767"
+        ValueError, match="^INT16 fora de -32768 a 32767.$"
     ):
         calculate_analog(4, 20, 0, 10, value, "raw_int16")
 
@@ -185,7 +187,7 @@ def test_raw_int16_input_rejects_out_of_range(value):
     "value", ["-ffffff", "-1", "0x10000", "10000", "zz", "", "f" * 400]
 )
 def test_raw_hex16_input_rejects_out_of_range(value):
-    with pytest.raises(ValueError, match="HEX16 deve estar entre 0x0000 e 0xffff"):
+    with pytest.raises(ValueError, match="^HEX16 fora de 0x0000 a 0xffff.$"):
         calculate_analog(4, 20, 0, 10, value, "raw_hex16")
 
 
@@ -229,7 +231,7 @@ def test_decimal_comma_and_whitespace_are_accepted():
     result = calculate_analog(" 4,0 ", "20", "0", "10,0", " 4,5\t")
 
     assert result == calculate_analog(4, 20, 0, 10, 4.5)
-    with pytest.raises(ValueError, match="^Valor: valor numerico invalido"):
+    with pytest.raises(ValueError, match="^Valor de ENG inválido.$"):
         calculate_analog(4, 20, 0, 10, "1.234,5")
 
 
@@ -240,7 +242,7 @@ def scada_eng(bias, scale, raw_int16):
 
 # (lim_inf mA, lim_sup mA, range_inf, range_sup) -> (BIAS, SCALE)
 SCADA_VECTORS = [
-    ((4, 20, 0, 100), (-25, 100)),  # DB4: GENERADOR DEVANADO ESTATOR TEMP
+    ((4, 20, 0, 100), (-25, 100)),  # database: GENERADOR DEVANADO ESTATOR TEMP
     ((4, 20, 0, 80), (-20, 80)),  # Excel calculator, Plan1
     ((4, 20, -10, 10), (-15, 10)),
     ((0, 20, -36, 36), (-36, 36)),
@@ -375,7 +377,7 @@ def test_unipolar_keeps_32767_on_both_sides():
 
 INVERSE_VECTORS = [
     # (lim_inf, lim_sup, bipolar, BIAS, SCALE) -> (range inf, range sup)
-    ((4, 20, False, -25, 100), (0, 100)),  # DB4 GENERADOR DEVANADO ESTATOR TEMP
+    ((4, 20, False, -25, 100), (0, 100)),  # database: GENERADOR DEVANADO ESTATOR TEMP
     ((4, 20, False, -20, 80), (0, 80)),  # spreadsheet
     ((4, 20, False, -15, 10), (-10, 10)),
     ((0, 20, False, -36, 36), (-36, 36)),
@@ -395,16 +397,84 @@ def test_range_from_bias_scale_and_back(given, expected):
 
 
 def test_range_from_bias_scale_needs_a_known_transducer_because_it_is_not_unique_without_it():
-    # Same BIAS/SCALE, different transducer, different range (762 points of the DB4 are like this).
+    # Same BIAS/SCALE, different transducer, different range (762 points of the database are like this).
     assert range_from_bias_scale(0, 20, 100, 200) == (100, 200)
     assert range_from_bias_scale(4, 20, 100, 200) == (120, 200)
     assert range_from_bias_scale(4, 20, "-2,5", "10") == (0, 10)
     with pytest.raises(ValueError, match="^Inverso so com transdutor 0-20 mA ou 4-20 mA"):
         range_from_bias_scale(2, 20, -5, 100)
-    with pytest.raises(ValueError, match="^SCALE deve ser diferente do BIAS$"):
+    with pytest.raises(ValueError, match="^BIAS igual a SCALE.$"):
         range_from_bias_scale(4, 20, 5, 5)
-    with pytest.raises(ValueError, match="^BIAS: valor numerico invalido"):
+    with pytest.raises(ValueError, match="^BIAS inválido.$"):
         range_from_bias_scale(4, 20, "x", 100)
+
+
+def test_fmt4_keeps_at_most_four_decimals():
+    # Same vectors as the Rust app (analog.rs).
+    for value, text in (
+        (-0.0015259255, "-0.0015"),
+        (24.996948, "24.9969"),
+        (-2760.0842, "-2760.08"),
+        (100.0, "100"),
+        (-0.00001, "-1e-05"),
+        (0.123456, "0.1235"),
+        (-0.000049, "-4.9e-05"),
+        (-0.0, "0"),
+    ):
+        assert fmt4(value) == text, value
+
+
+def test_calc_starts_as_the_rust_app_and_any_field_recalculates_the_others():
+    calc = Calc()
+    # 4-20 mA Unipolar, 0..100, ENG 0.
+    assert calc.text == {
+        "min": "0", "max": "100", "bias": "-25", "scale": "100",
+        "eng": "0", "ma": "4", "int16": "6553", "hex16": "0x1999",
+    }  # fmt: skip
+    assert calc.status == ""
+    calc.edit("int16", "16383")
+    assert (calc.text["eng"], calc.text["ma"], calc.text["hex16"]) == ("37.4981", "9.99969", "0x3fff")
+    calc.edit("hex16", "7fff")
+    assert (calc.text["eng"], calc.text["int16"], calc.text["hex16"]) == ("100", "32767", "7fff")
+    # BIAS and SCALE as read from the database give the range back, for the chosen transducer.
+    calc.edit("bias", "-2,5")
+    calc.edit("scale", "10")
+    assert (calc.text["min"], calc.text["max"]) == ("0", "10")
+    calc.set_transducer("0-20 mA")
+    assert (calc.text["bias"], calc.text["scale"], calc.faixa()) == ("0", "10", "0-20 mA Unipolar")
+
+
+def test_calc_bipolar_forces_0_20_and_4_20_forces_unipolar():
+    calc = Calc()
+    calc.set_bipolar(True)
+    assert (calc.transducer, calc.limits()) == ("0-20 mA", (-20.0, 20.0))
+    calc.edit("min", "-100")
+    assert (calc.text["bias"], calc.text["scale"]) == ("0", "100")
+    assert [row.raw_int16 for row in calc.table() or []] == [-32768, -16384, 0, 16383, 32767]
+    calc.set_transducer("4-20 mA")
+    assert calc.bipolar is False and calc.limits() == (4.0, 20.0)
+
+
+def test_calc_status_carries_the_short_approved_messages_and_keeps_what_was_typed():
+    calc = Calc()
+    calc.edit("eng", "150")
+    assert calc.status == "Fora da escala (4-20 mA Unipolar)"
+    for field, text, message in (
+        ("eng", "abc", "Valor de ENG inválido."),
+        ("ma", "x", "Corrente (mA) inválida."),
+        ("int16", "40000", "INT16 fora de -32768 a 32767."),
+        ("hex16", "zz", "HEX16 fora de 0x0000 a 0xffff."),
+        ("max", "0", "Mínimo igual ao máximo."),
+        ("max", "", "Valor de ENG máximo inválido."),
+    ):
+        calc.edit(field, text)
+        assert (calc.status, calc.text[field]) == (message, text), field
+    calc.edit("max", "100")
+    calc.edit("bias", "100")
+    assert calc.status == "BIAS igual a SCALE."
+    assert calc.table() is not None and calc.int16() is None
+    calc.edit("eng", "50")
+    assert calc.status == "" and calc.int16() == 19660
 
 
 @pytest.mark.parametrize("limits", [(4, 20), (0, 20)])

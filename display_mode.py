@@ -12,8 +12,8 @@ from pathlib import Path
 
 PLATFORMS = "xcb;wayland"
 WAYLAND_FIRST = "wayland;xcb"
-TITLE = "Modo de exibicao"
-FIRST_LINE = "X11 indisponivel; usando Wayland."
+TITLE = "Modo de exibição"
+FIRST_LINE = "X11 indisponível; usando Wayland."
 HELP_URL = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python#linux-x11-e-wayland"
 # Shows the warning on any platform (as if DISPLAY were missing): screenshots and manual checks only.
 PREVIEW_VAR = "NMR5_DISPLAY_WARNING_PREVIEW"
@@ -100,9 +100,9 @@ def decide(env, os_release, missing, x_server):
         return Choice(None)
     display, wayland = env.get("DISPLAY", ""), env.get("WAYLAND_DISPLAY", "")
     if not display:
-        cause = "Servidor X nao definido (DISPLAY)"
+        cause = "Servidor X não definido (DISPLAY)"
     elif missing:
-        cause = f"{', '.join(missing)} nao instalada" + ("s" if len(missing) > 1 else "")
+        cause = f"{', '.join(missing)} não instalada" + ("s" if len(missing) > 1 else "")
     else:
         cause = f"Servidor X sem resposta (DISPLAY={display})"
     index = family(os_release)
@@ -117,7 +117,7 @@ def decide(env, os_release, missing, x_server):
     if display and not missing and x_server:
         return Choice("xcb", warning)
     if not wayland:
-        return Choice("", error=f"Sem X11 e sem Wayland. {cause}; WAYLAND_DISPLAY nao definido. Ajuda: {HELP_URL}")
+        return Choice("", error=f"Sem X11 e sem Wayland. {cause}; WAYLAND_DISPLAY não definido. Ajuda: {HELP_URL}")
     return Choice("wayland", warning)
 
 

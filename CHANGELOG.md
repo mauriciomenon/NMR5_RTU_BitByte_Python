@@ -2,6 +2,51 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
+## 2.0.0 - nao publicada
+
+Interface nova, a mesma do app Rust 1.0.0.
+
+### Alterado
+- Janela em cinco abas: Pontos Analogicos, Pontos Digitais, Localizacao das UTRs, Canais e Protocolos e Cabos
+  (`Ctrl+1` a `Ctrl+5`). Menus Arquivo, Editar, Exibir, Configuracoes e Ajuda. Janela maximizada mantem o
+  desenho: o conteudo para em 1240 px de largura e fica centralizado.
+- Textos da tela com acentos.
+- Pontos Analogicos: transdutor (0-20 mA, 4-20 mA) e faixa (Unipolar, Bipolar) por botoes; oito campos (Valor de
+  ENG minimo e maximo, BIAS, SCALE, Valor de ENG, Corrente, INT16 e HEX16) e qualquer um recalcula os outros
+  enquanto se digita, sem botao `Calcular` e sem janelas de erro. BIAS e SCALE lidos do banco devolvem a faixa.
+  Estado em uma linha: "Dentro da escala" ou "Fora da escala (4-20 mA Unipolar)"; erros curtos ("Valor de ENG
+  invalido.", "INT16 fora de -32768 a 32767.", "Minimo igual ao maximo.").
+- Grafico pequeno ao lado dos campos, acompanhando o calculo, com a linha "BIAS: -25   SCALE: 100   (16383,
+  37.4981)". `Grafico` (`Ctrl+G`) abre a janela grande, onde o ponto vermelho pode ser arrastado sobre a reta e
+  atualiza campos, tabela e os dois graficos.
+- Tabela da calculadora: colunas Ponto (0% a 100%), Valor de ENG, Corrente (mA), INT16, HEX16 e SCADA, com ate 4
+  casas decimais; a linha "Atual" entra na ordem do INT16, em negrito.
+- Pontos Digitais: uma linha por sentido (BITBYTE → PNTNO e PNTNO → BITBYTE) com campo, `Converter` e resultado.
+  Sem mensagens informativas: so "Entrada invalida." ao lado do resultado. Tabela "Faixas definidas" com as
+  equacoes de cada bloco e a referencia no fim da aba. Na tela o campo se chama BITBYTE.
+- Tabelas: colunas de mesma largura, numeros e codigos centralizados, linhas mais marcadas e mais espaco nas
+  celulas; as linhas ficam na ordem dos dados ate um clique no cabecalho.
+- Localizacao das UTRs: SOM com tres digitos em cada numero (A001R001); "Casa de Força".
+- Textos e pastas sem o nome nem a data da copia do banco: a pasta do extrato virou `docs/banco_scada/`.
+- Canais e Protocolos virou aba (era uma janela do menu Tabelas). IP e Porta sairam das colunas: aparecem na dica
+  da linha e em "Copiar IP e porta" do menu de contexto; UTR506 e UTR506-1 tem "*" explicado na nota.
+- Cabos: quadradinho da cor ao lado do nome em Cor, P&B e Cor Anilha.
+- Busca: um campo por tabela, nas abas Localizacao das UTRs e Canais e Protocolos; a tabela de cabos nao tem mais
+  busca.
+- Copia: nova entrada "Copiar tabela" (cabecalho e linhas na tela) no menu Editar e no menu de contexto.
+- Temas: os seis continuam e ha um setimo, Rust, com as cores do app Rust; cada tema tem seu par de cores para
+  dentro e fora da escala.
+- Aviso "Modo de exibição" do Linux com acentos.
+- Guia NMR5 sem o nome nem a data da copia do banco.
+- Sobre: "Versao 2.0.0 - commit <hash completo> - <data>" no build oficial e "Versao 2.0.0 - dev" fora dele.
+- Ajuda > Guia no navegador abre o guia no navegador padrao.
+
+### Removido
+- Limites de corrente livres, a lista `Entrada`, os botoes `Calcular` e `Range pelo BIAS/SCALE` e as janelas de
+  aviso do conversor e da calculadora (interface anterior).
+- Build opcional com Nuitka, instaladores do Python em `runtimes/`, pasta `historico_codigo/` e os pipelines do
+  GitLab e do Bitbucket.
+
 ## 1.6.0 - 2026-11-18
 
 Rodada 3 dos 5 apps NMR5: mesmo calculo e mesmos textos no Web, Python, Java, C++ e Rust.

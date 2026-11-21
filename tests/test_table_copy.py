@@ -142,11 +142,20 @@ def test_install_adds_context_menu_and_shortcuts(table, qapp):
     pos = table.visualItemRect(table.item(1, 2)).center()
     menu = table_copy.context_menu(table, pos)
     actions = {action.text(): action for action in menu.actions()}
-    assert list(actions) == ["Copiar valor", "Copiar linha", "Copiar linha com cabecalho", "", "Selecionar tudo"]
+    assert list(actions) == [
+        "Copiar valor", "Copiar linha", "Copiar linha com cabeçalho", "Copiar tabela", "", "Selecionar tudo",
+    ]  # fmt: skip
     actions["Copiar valor"].trigger()
     assert qapp.clipboard().text() == "127,6"
-    actions["Copiar linha com cabecalho"].trigger()
+    actions["Copiar linha com cabeçalho"].trigger()
     assert qapp.clipboard().text() == "UTR\tLocal\tCota [m]\nUTR202\tGIS 500 kV\t127,6"
+    actions["Copiar tabela"].trigger()
+    assert qapp.clipboard().text().splitlines()[:2] == ["UTR\tLocal\tCota [m]", "UTR101\tCasa de Forca\t108"]
+    assert len(qapp.clipboard().text().splitlines()) == 4
+    # An extra entry for the cell under the mouse (the channel table's "Copiar IP e porta").
+    seen = []
+    table_copy.context_menu(table, pos, lambda menu, item: seen.append((menu.actions()[-1].text(), item.text())))
+    assert seen == [("Selecionar tudo", "127,6")]
     actions["Selecionar tudo"].trigger()
     assert len(table.selectedItems()) == 9
 

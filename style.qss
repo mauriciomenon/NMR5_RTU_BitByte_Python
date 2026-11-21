@@ -1,187 +1,77 @@
-QMainWindow, QWidget {
+QMainWindow, QDialog, QWidget {
     background: #202224;
     color: #f1f3f5;
-    font-size: 13px;
-}
-
-QGroupBox {
-    border: 1px solid #3b3f43;
-    border-radius: 6px;
-    margin-top: 14px;
-    padding: 10px;
-    background: #292c2f;
-    font-weight: 600;
-}
-
-QGroupBox::title {
-    subcontrol-origin: margin;
-    left: 10px;
-    padding: 0 4px;
-}
-
-QGroupBox#sostatPanel {
-    background: #202224;
-    border: 0;
-    border-radius: 0;
-    margin-top: 0;
-    padding: 0;
-}
-
-QGroupBox#sostatPanel::title {
-    subcontrol-origin: margin;
-    left: 0;
-    padding: 0;
-}
-
-QGroupBox#calcSection {
-    border: 1px solid #d5d8db;
-    border-radius: 2px;
-    margin-top: 10px;
-    padding: 8px;
-    background: #2b2e31;
-    font-weight: 600;
-}
-
-QGroupBox#calcSection::title {
-    subcontrol-origin: margin;
-    left: 10px;
-    padding: 0 4px;
+    font-size: 14px;
 }
 
 QLabel {
     color: #f1f3f5;
+    background: transparent;
 }
 
-QLabel#analogPrimaryValue {
-    background: #151719;
-    border: 1px solid #d5d8db;
-    border-radius: 4px;
-    color: #dce3e8;
-    font-weight: normal;
-    padding: 3px 8px;
-}
-
-QLabel#analogPrimaryIntValue {
-    background: #151719;
-    border: 1px solid #d5d8db;
-    border-radius: 4px;
-    color: #dbe3ea;
-    padding: 3px 8px;
-}
-
-QLabel#analogOutputValue {
-    background: #16181a;
-    border: 1px solid #d5d8db;
-    border-radius: 4px;
-    color: #dce3e8;
-    font-weight: 400;
-    min-height: 18px;
-    padding: 3px 8px;
-}
-
-QLabel#analogFieldLabel {
-    color: #e1e5e9;
-    font-weight: 500;
-    min-width: 98px;
-}
-
-QLabel#analogInlineLabel {
-    background: #1b1e20;
-    color: #e1e5e9;
-    font-weight: 500;
-    min-height: 30px;
-    max-height: 30px;
-    padding-left: 8px;
-    padding-right: 8px;
-}
-
-QLabel#analogResultLabel {
-    background: #1b1e20;
-    color: #c1c8ce;
-    font-weight: 500;
-    min-width: 58px;
-    padding-left: 8px;
-}
-
-QLabel#analogPresetLabel {
-    color: #c1c8ce;
-    font-weight: 500;
-}
-
-QLabel#analogStatusOk {
-    color: #b8c0c7;
-    padding: 2px 4px;
-}
-
-QLabel#analogStatusWarning {
-    color: #ffb454;
+QLabel#sectionTitle {
     font-weight: 700;
-    padding: 2px 4px;
+}
+
+QLabel#converterLabel {
+    font-weight: 600;
+}
+
+/* Every text under a table, legend, note and status message. */
+QLabel#note, QLabel#noteMuted, QLabel#filterActive, QLabel#converterError {
+    font-size: 12px;
+}
+
+QLabel#chartTitle {
+    font-size: 17px;
+    font-weight: 700;
+}
+
+QFrame#sectionLine {
+    border: 0;
+    background: #4c535a;
 }
 
 QLineEdit {
     background: #16181a;
     border: 1px solid #4b5158;
     border-radius: 4px;
-    padding: 6px 8px;
+    padding: 5px 8px;
     selection-background-color: #0077aa;
-}
-
-QLineEdit#analogInputNarrow {
-    border: 1px solid #d5d8db;
-    min-height: 22px;
-    max-height: 30px;
-    padding: 3px 8px;
-}
-
-QLineEdit#analogInputWide {
-    border: 1px solid #d5d8db;
-    min-height: 22px;
-    max-height: 30px;
-    padding: 3px 8px;
-}
-
-QComboBox#analogInputMode {
-    border: 1px solid #d5d8db;
-    min-height: 22px;
-    max-height: 30px;
-    padding: 3px 8px;
 }
 
 QLineEdit:focus {
     border: 1px solid #6a737b;
 }
 
+/* Result boxes: border twice as thick, same height as the other fields. */
+QLineEdit#resultField, QLineEdit#converterResult,
+QLineEdit#resultField:focus, QLineEdit#converterResult:focus {
+    border-width: 2px;
+    padding: 4px 7px;
+}
+
+QLineEdit#converterResult {
+    font-weight: 700;
+}
+
+QLineEdit#searchInput {
+    min-width: 280px;
+}
+
 QPushButton {
     background: #4d5358;
     border: 1px solid #626970;
     border-radius: 4px;
-    padding: 5px 10px;
-    font-weight: 600;
+    padding: 5px 12px;
 }
 
-QPushButton#compactButton {
-    padding: 3px 8px;
-    min-height: 20px;
-    max-height: 34px;
-    font-weight: 500;
+QPushButton:hover {
+    background: #5c646b;
 }
 
-QPushButton#analogPresetButton {
-    padding: 0 8px;
-    min-height: 22px;
-    max-height: 30px;
-}
-
-QPushButton#scopeHint {
-    border-radius: 7px;
-    border-width: 1px;
-    padding: 0;
-    min-width: 12px;
-    max-width: 12px;
-    min-height: 12px;
-    max-height: 12px;
-    font-weight: 600;
+QPushButton:pressed {
+    background: #3d444a;
 }
 
 QPushButton#themeCycleButton {
@@ -199,12 +89,24 @@ QPushButton#themeCycleButton:hover {
     background: #fabd2f;
 }
 
-QPushButton:hover {
-    background: #5c646b;
+QTabWidget::pane {
+    border: 0;
 }
 
-QPushButton:pressed {
-    background: #3d444a;
+QTabWidget::tab-bar {
+    left: 0;
+}
+
+QTabBar::tab {
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    padding: 4px 12px;
+    margin-right: 4px;
+}
+
+QTabBar::tab:selected {
+    font-weight: 700;
 }
 
 QTableWidget {
@@ -216,47 +118,30 @@ QTableWidget {
     selection-color: #ffffff;
 }
 
-/* Room between a right-aligned number and the next left-aligned text. */
+/* Room before and after the text of every cell. */
 QTableWidget::item {
-    padding: 0 6px;
+    padding: 0 12px;
+}
+
+/* The Pontos Digitais table is one size below the base. */
+QTableWidget#rangesTable {
+    font-size: 13px;
 }
 
 QHeaderView::section {
     background: #2f3438;
     color: #f1f3f5;
     border: 0;
-    border-right: 1px solid #4c535a;
     border-bottom: 1px solid #4c535a;
-    padding: 3px 6px;
-    font-weight: 600;
-}
-
-QLineEdit#ptnoInput {
-    background: #121416;
-    border: 1px solid #5a6269;
-    min-height: 24px;
-    max-width: 10000px;
-    min-width: 220px;
-    padding: 4px 9px;
-}
-
-QLabel#ptnoResult {
-    background: #17191b;
-    border: 1px solid #2f353a;
-    border-radius: 4px;
-    color: #9aa3ab;
-    min-height: 18px;
-    max-width: 10000px;
-    min-width: 220px;
-    font-weight: 400;
     padding: 4px 12px;
+    font-weight: 700;
 }
 
-QLineEdit#searchInput {
-    min-height: 24px;
-    max-width: 10000px;
-    min-width: 280px;
-    padding: 4px 8px;
+/* Row numbers. */
+QHeaderView::section:vertical {
+    border-bottom: 0;
+    padding: 0 4px;
+    font-weight: 400;
 }
 
 QScrollBar:vertical, QScrollBar:horizontal {
