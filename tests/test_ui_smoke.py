@@ -93,12 +93,18 @@ def test_title_and_about_name_the_app_language_and_version(window):
         "Conversão BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5.",
     ]
     assert "Licença: GPL v2 ou posterior" in about
+    # Sobre as in the Rust app: the same lines in the same order, then the code links and OK.
     window.show_about()
-    text = window.about_dialog.findChild(QLabel, "aboutText")
-    assert text.openExternalLinks() and f"{version} - dev" in text.text()
-    for url in (SCADA_NMR5_tool.APP_URL, SCADA_NMR5_tool.APP_GITLAB_URL):
-        assert f'href="{url}"' in text.text()
-    window.about_dialog.close()
+    dialog = window.about_dialog
+    assert dialog.windowTitle() == "Sobre - NMR5 RTU BitByte"
+    labels = [label.text() for label in dialog.findChildren(QLabel)]
+    assert labels[:3] == about[:3] and labels[4:7] == ["Autor: Mauricio Menon", "Licença: GPL v2 ou posterior", "Código"]
+    assert labels[3].startswith("Python ") and labels[7] == "GitHub" and labels[9] == "GitLab"
+    links = dialog.findChildren(QLabel, "aboutLink")
+    for link, url in zip(links, (SCADA_NMR5_tool.APP_URL, SCADA_NMR5_tool.APP_GITLAB_URL), strict=True):
+        assert link.openExternalLinks() and f'href="{url}">{url}</a>' in link.text()
+    assert [button.text() for button in dialog.findChildren(QPushButton)] == ["OK"]
+    dialog.close()
 
 
 def test_build_label_is_the_full_commit_and_date_written_by_the_build(tmp_path):
@@ -126,9 +132,11 @@ def test_menus_tabs_and_their_shortcuts(window):
         assert window.current_table() is window.tables[index]
     assert list(actions_of(menus["Arquivo"])) == ["Limpar filtros/cálculos", "Sair"]
     assert list(actions_of(menus["Ajuda"])) == ["Guia NMR5", "Guia no navegador", "Sobre"]
-    assert list(actions_of(menus["Editar"])) == [
-        "Copiar valor", "Copiar linha", "Copiar linha com cabeçalho", "Copiar tabela", "Selecionar tudo",
-    ]  # fmt: skip
+    # Editar as in the Rust app, with its keys.
+    edit = actions_of(menus["Editar"])
+    assert {name: action.shortcut().toString() for name, action in edit.items()} == {
+        "Copiar": "Ctrl+C", "Copiar tabela": "Ctrl+Shift+C", "Selecionar tudo": "Ctrl+A",
+    }  # fmt: skip
     theme_menu = actions_of(menus["Configurações"])["Tema"].menu()
     # The six themes of the Java and C++ versions, then the one of the Rust app.
     assert list(actions_of(theme_menu)) == ["Gruvbox", "Escuro", "Claro", "Cinza", "Azul", "Dracula", "Rust"]
@@ -141,7 +149,7 @@ def test_guide_is_one_non_modal_window_and_the_main_window_stays_usable(window, 
     guide = window.guide_window
     assert guide.isVisible() and guide.isWindow() and guide.parent() is None
     assert guide.windowModality() == Qt.WindowModality.NonModal and QApplication.activeModalWidget() is None
-    assert guide.windowTitle() == "Guia NMR5"
+    assert guide.windowTitle() == "Guia NMR5 - NMR5 RTU BitByte"
     assert guide.browser.isReadOnly()
     # The main window still works with the guide open.
     type_in(window.analog_tab.fields["eng"], "12")
@@ -273,7 +281,7 @@ def test_calculator_table_marks_the_current_row_in_bold(window):
     assert [bool(table.item(0, column).textAlignment() & center) for column in range(6)] == [False] + [True] * 5
     assert table.item(0, 0).textAlignment() & left
     # Six rows and nothing else: the table takes the height of its rows.
-    assert table.height() == table.horizontalHeader().height() + 6 * 28 + 2 * table.frameWidth()
+    assert table.height() == table.horizontalHeader().height() + 6 * SCADA_NMR5_tool.ROW_14 + 2 * table.frameWidth()
     # An invalid value leaves the five points.
     type_in(tab.fields["int16"], "x")
     assert [row[0] for row in texts(table)] == ["0%", "25%", "50%", "75%", "100%"]
@@ -451,32 +459,42 @@ def test_copy_table_copies_the_header_and_the_rows_on_screen(window, qapp):
     lines = qapp.clipboard().text().splitlines()
     assert lines[0] == "UTR\tSOM\tLogic\tLink\tLocalização\tUnidade\tCota [m]\tEixo"
     assert len(lines) > 2 and all("\tGIS\t" in line for line in lines[1:])
-    menu = table_copy.context_menu(window.rtu_table, window.rtu_table.rect().center())
-    assert list(actions_of(menu)) == [
-        "Copiar valor", "Copiar linha", "Copiar linha com cabeçalho", "Copiar tabela", "Selecionar tudo",
-    ]  # fmt: skip
+    edit = actions_of(menus_of(window)["Editar"])
+    # Copiar: a focused text field copies its own text; else the selected cell; after Selecionar tudo, the table.
+    window.rtu_table.setFocus()
+    first = next(row for row in range(window.rtu_table.rowCount()) if not window.rtu_table.isRowHidden(row))
+    window.rtu_table.setCurrentCell(first, 0)
+    edit["Copiar"].trigger()
+    assert qapp.clipboard().text() == window.rtu_table.item(first, 0).text() == lines[1].split("\t")[0]
+    edit["Selecionar tudo"].trigger()
+    edit["Copiar"].trigger()
+    assert qapp.clipboard().text().splitlines() == lines
+    field = window.rtu_tab.search.input
+    field.setFocus()
+    qapp.processEvents()
+    if QApplication.focusWidget() is field:  # offscreen windows may not take the focus
+        edit["Copiar"].trigger()
+        assert qapp.clipboard().text() == "gis"
 
 
-def test_utr_and_channel_tabs_have_their_own_search_and_cables_has_none(window):
-    rtu, channels = window.rtu_tab.search, window.channel_tab.search
-    assert window.cable_tab.search is None and not window.cable_tab.findChildren(QLineEdit)
+def test_only_the_utr_tab_has_a_search(window):
+    rtu = window.rtu_tab.search
+    for tab in (window.channel_tab, window.cable_tab):
+        assert tab.search is None and not tab.findChildren(QLineEdit)
     assert not rtu.active.isVisibleTo(rtu)
     rtu.input.setText("forca")
     # Case and accents are ignored; only the table of the tab is filtered.
-    assert rtu.active.isVisibleTo(rtu) and not channels.active.isVisibleTo(channels)
+    assert rtu.active.isVisibleTo(rtu)
     shown = texts(window.rtu_table)
     assert 0 < len(shown) < 66 and all(row[4] == "Casa de Força" for row in shown)
     assert len(texts(window.channel_table)) == 66 and len(texts(window.cable_table)) == 42
-    channels.input.setText("104")
-    assert [row[0] for row in texts(window.channel_table)] == ["UTR506*", "UTR506-1*"]
     # "Ir" (or Enter) selects the matching cells of the rows on screen.
     rtu.input.setText("U9A")
     rtu.go.click()
     selected = window.rtu_table.selectedItems()
     assert selected and all("U9A" in item.text() for item in selected)
     window.reset_all()
-    assert [search.input.text() for search in (rtu, channels)] == ["", ""]
-    assert len(texts(window.rtu_table)) == 66 and not window.rtu_table.selectedItems()
+    assert rtu.input.text() == "" and len(texts(window.rtu_table)) == 66 and not window.rtu_table.selectedItems()
 
 
 def cable_rows(table):
@@ -580,6 +598,15 @@ def test_columns_are_spaced_by_their_centers():
     assert fit_widths([100, 300], 200) == [50, 150]
 
 
+def test_columns_need_what_the_rust_app_gives_them():
+    # 8 px per character and 28 px; a bold header counts 10% more characters and one more (main.rs column_widths).
+    assert SCADA_NMR5_tool.column_needs(["Tipo", "S_F"], [["Analógico", ""], ["Pseudoponto", "10000"]]) == [116, 68]
+    assert SCADA_NMR5_tool.column_needs(["Localização"], [["GIS"]]) == [13 * 8 + 28]
+    # Color block: square, 8 px and 7.5 px per character of the longest color name of the column.
+    assert SCADA_NMR5_tool.swatch_block(["Azul", "Vermelho", "-"]) == 10 + 8 + 8 * 7.5
+    assert SCADA_NMR5_tool.swatch_block(["Preto", "Branco", "-"]) == 10 + 8 + 6 * 7.5
+
+
 def test_table_columns_fill_the_table_and_no_text_is_cut(window, qapp):
     window.resize(1060, 760)
     window.show()
@@ -592,19 +619,44 @@ def test_table_columns_fill_the_table_and_no_text_is_cut(window, qapp):
         for column, width in enumerate(widths):
             longest = max(metrics.horizontalAdvance(row[column]) for row in texts(table))
             assert longest + 2 * SCADA_NMR5_tool.CELL_PADDING <= width, (index, column)
-    # Localização: eight columns of short texts, all the same width (the last takes the rounding leftovers).
+        # Rows and header as high as in the Rust app (the ranges table is one font size smaller).
+        row = SCADA_NMR5_tool.ROW_13 if index == 1 else SCADA_NMR5_tool.ROW_14
+        assert table.horizontalHeader().height() == row and table.rowHeight(0) == row, index
+    # Localização: the columns are spaced by their centers; only Localização needs more than its share.
+    headers = SCADA_NMR5_tool.RTU_HEADERS
+    need = SCADA_NMR5_tool.column_needs(headers, texts(window.rtu_table))
     widths = [window.rtu_table.columnWidth(column) for column in range(8)]
-    assert max(widths[:-1]) == min(widths[:-1]) and 0 <= widths[-1] - widths[0] < 8
+    expected = [int(w) for w in fit_widths(need, window.rtu_table.viewport().width())]
+    assert widths[:-1] == expected[:-1] and widths[4] > widths[0] == widths[1] == widths[7] - (widths[7] - expected[7])
+
+
+def test_menu_bar_and_window_titles_follow_the_rust_app(window, qapp):
+    window.show()
+    qapp.processEvents()
+    bar = window.menuBar()
+    assert bar.height() == SCADA_NMR5_tool.MENU_BAR_H
+    slots = [(bar.actionGeometry(action).x(), bar.actionGeometry(action).width()) for action in bar.actions()]
+    # Every menu in an 80 px slot from x = 8 (Configurações, longer, takes what its name needs).
+    assert [x for x, _ in slots[:4]] == [8, 88, 168, 248] and [w for _, w in slots[:3]] == [80, 80, 80]
+    assert slots[3][1] >= 80 and slots[4] == (248 + slots[3][1], 80)
+    # The theme button is a square (no round corners beyond the 2 px of the other squares).
+    assert "border-radius: 2px" in window.theme_button.styleSheet()
 
 
 def test_a_maximized_window_keeps_the_layout(window, qapp):
     window.resize(1900, 1100)
     window.show()
     qapp.processEvents()
-    assert window.tabs.width() == SCADA_NMR5_tool.MAX_W
-    # Centered: the same empty room on each side.
+    # As the Rust app: at most MAX_W wide with the 16 px margin, centered.
+    assert window.tabs.width() == SCADA_NMR5_tool.MAX_W - 32
     left = window.tabs.mapTo(window, window.tabs.rect().topLeft()).x()
     assert abs(left - (window.width() - window.tabs.width()) / 2) <= 1
+    # A normal window: 16 px on each side, not one more.
+    window.resize(1060, 760)
+    qapp.processEvents()
+    assert window.tabs.mapTo(window, window.tabs.rect().topLeft()).x() == 16 and window.tabs.width() == 1060 - 32
+    window.resize(1900, 1100)
+    qapp.processEvents()
     window.tabs.setCurrentIndex(1)
     qapp.processEvents()
     assert window.digital_tab.height() == SCADA_NMR5_tool.MAX_TAB_H
@@ -647,7 +699,7 @@ def test_display_warning_dialog_lines_copy_and_help(window, qapp):
     warning = display_mode.preview_warning('PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nID=debian')
     SCADA_NMR5_tool.show_display_warning(window, warning)
     dialog = window.display_warning
-    assert dialog.isVisible() and dialog.windowTitle().startswith("Modo de exibição")
+    assert dialog.isVisible() and dialog.windowTitle() == "Modo de exibição - NMR5 RTU BitByte"
     lines = [label.text() for label in dialog.findChildren(QLabel)]
     assert lines[:3] == [
         "X11 indisponível; usando Wayland.",

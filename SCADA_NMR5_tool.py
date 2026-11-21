@@ -16,6 +16,7 @@ from PyQt6.QtCore import (
     QCoreApplication,
     QRectF,
     QSettings,
+    QSize,
     Qt,
     QUrl,
 )
@@ -27,6 +28,7 @@ from PyQt6.QtGui import (
     QDesktopServices,
     QFont,
     QFontMetrics,
+    QFontMetricsF,
     QImage,
     QKeySequence,
     QPalette,
@@ -45,11 +47,13 @@ from PyQt6.QtWidgets import (
     QMainWindow,
     QMenu,
     QMenuBar,
+    QProxyStyle,
     QPushButton,
     QSizePolicy,
     QStyle,
     QStyledItemDelegate,
     QStyleOptionHeader,
+    QStyleOptionMenuItem,
     QStyleOptionViewItem,
     QTableWidget,
     QTableWidgetItem,
@@ -103,6 +107,8 @@ APP_GITLAB_URL = "https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_python"
 # Short window title, same pattern in every NMR5 RTU BitByte app; the details are in Ajuda > Sobre.
 APP_LANGUAGE = "Python"
 APP_WINDOW_TITLE = f"NMR5 RTU BitByte {APP_VERSION} - {APP_LANGUAGE}"
+# After the name of every other window ("Sobre - NMR5 RTU BitByte"), as in the Rust app.
+APP_SHORT_NAME = "NMR5 RTU BitByte"
 APP_FUNCTION = "Conversão BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5."
 # Written next to this file by the official build (scripts/python); absent in a source run ("dev").
 BUILD_INFO_PATH = Path(__file__).with_name("build_info.json")
@@ -126,6 +132,15 @@ CELL_PADDING = 12
 MAX_W = 1240
 MAX_TAB_H = 680
 FIELD_W = 140
+# Calculator field of the Rust app: the text line, 4 px above and below it and the border.
+FIELD_H = 33
+# Heights of the Rust app (GPUI lays a line of text out 1.618 times its font size high: 22.65 px for 14 px text).
+LINE_14, LINE_12 = 23, 19
+# Table rows: the text line, 4 px above and below it and the line under the row (31.65 and 30 px in the Rust app).
+ROW_14, ROW_13 = 32, 30
+# Menu bar of the Rust app: 28 px and the line under it; every menu in an 80 px slot, its name 12 px in.
+MENU_BAR_H = 28
+MENU_SLOT = 80
 # Menu order and names: the same six themes, with the same names, in the Java and C++ versions, then the theme of
 # the Rust app.
 THEME_NAMES = {
@@ -189,7 +204,7 @@ def theme_style(name):
 QTabWidget::pane {{ border-top: 1px solid {c["line"]}; }}
 QTabBar::tab:selected {{ border-bottom: 2px solid {c["primary"]}; }}
 QFrame#sectionLine {{ background: {c["line"]}; }}
-QLabel#fieldLabel, QLabel#noteMuted {{ color: {c["muted"]}; }}
+QLabel#fieldLabel, QLabel#noteMuted, QLabel#aboutMuted {{ color: {c["muted"]}; }}
 QLabel#statusOk {{ color: {c["ok"]}; }}
 QLabel#statusBad {{ color: {c["bad"]}; }}
 QLabel#converterError {{ color: {c["error"]}; }}
@@ -247,9 +262,10 @@ def section(title):
     box = QWidget()
     layout = QVBoxLayout(box)
     layout.setContentsMargins(0, 4, 0, 0)
-    layout.setSpacing(2)
+    layout.setSpacing(0)
     label = QLabel(title)
     label.setObjectName("sectionTitle")
+    label.setFixedHeight(LINE_14)
     line = QFrame()
     line.setObjectName("sectionLine")
     line.setFixedHeight(1)
@@ -269,8 +285,10 @@ def note_line(left="", right="", muted=False):
     name = "noteMuted" if muted else "note"
     first = QLabel(left or " ")
     first.setObjectName(name)
+    first.setMinimumHeight(LINE_12)
     second = QLabel(right)
     second.setObjectName(name)
+    second.setMinimumHeight(LINE_12)
     second.setWordWrap(True)
     second.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignTop)
     layout.addWidget(first, 0, Qt.AlignmentFlag.AlignTop)
@@ -287,18 +305,79 @@ def segment(text, checkable=True):
     return button
 
 
-def capped(widget, horizontal):
-    """`widget` inside a container: it grows up to its maximum size and the rest of the room stays empty (centered
-    when horizontal, below it when vertical)."""
+def capped(widget):
+    """`widget` inside a container: it grows up to its maximum height and the rest of the room stays empty below."""
     box = QWidget()
-    layout = QHBoxLayout(box) if horizontal else QVBoxLayout(box)
+    layout = QVBoxLayout(box)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(0)
-    if horizontal:
-        layout.addStretch(1)
     layout.addWidget(widget, 1000)
     layout.addStretch(1)
     return box
+
+
+class Centered(QWidget):
+    """Central area of the window: the line under the menu bar, then `child` with 16 px around it, at most MAX_W
+    wide (with that margin) and centered, as the Rust app: a maximized window keeps the layout."""
+
+    # Placed by hand: layout stretches would take 1 px each from a narrow window, and margins that grow with a
+    # maximized window would become its minimum size.
+    def __init__(self, child):
+        super().__init__()
+        self.line = QFrame(self)
+        self.line.setObjectName("sectionLine")
+        self.child = child
+        child.setParent(self)
+
+    def minimumSizeHint(self):
+        return self.child.minimumSizeHint() + QSize(32, 33)
+
+    def sizeHint(self):
+        return self.child.sizeHint() + QSize(32, 33)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        inner = min(self.width(), MAX_W) - 32
+        self.line.setGeometry(0, 0, self.width(), 1)
+        self.child.setGeometry((self.width() - inner) // 2, 17, inner, self.height() - 33)
+
+
+class MenuBarStyle(QProxyStyle):
+    """Menu bar of the Rust app: each menu in a MENU_SLOT px slot (wider for a longer name), its name 12 px in, the
+    bar MENU_BAR_H px high with 8 px before the first menu."""
+
+    def sizeFromContents(self, kind, option, size, widget=None):
+        if kind == QStyle.ContentsType.CT_MenuBarItem and isinstance(option, QStyleOptionMenuItem):
+            text = option.fontMetrics.horizontalAdvance(option.text.replace("&", ""))
+            return QSize(max(MENU_SLOT, text + 24), MENU_BAR_H)
+        return super().sizeFromContents(kind, option, size, widget)
+
+    def pixelMetric(self, metric, option=None, widget=None):
+        if metric == QStyle.PixelMetric.PM_MenuBarHMargin:
+            return 8
+        if metric in (
+            QStyle.PixelMetric.PM_MenuBarItemSpacing,
+            QStyle.PixelMetric.PM_MenuBarVMargin,
+            QStyle.PixelMetric.PM_MenuBarPanelWidth,
+        ):
+            return 0
+        return super().pixelMetric(metric, option, widget)
+
+    def drawControl(self, element, option, painter, widget=None):
+        if element != QStyle.ControlElement.CE_MenuBarItem or not isinstance(option, QStyleOptionMenuItem):
+            super().drawControl(element, option, painter, widget)
+            return
+        if painter is None:
+            return
+        text = option.palette.color(QPalette.ColorRole.ButtonText)
+        if option.state & (QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_Sunken):
+            # Hover and open menu: a light tint of the text color, readable in every theme.
+            tint = QColor(text)
+            tint.setAlpha(36 if option.state & QStyle.StateFlag.State_Sunken else 22)
+            painter.fillRect(option.rect, tint)
+        painter.setPen(text)
+        flags = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextShowMnemonic
+        painter.drawText(option.rect.adjusted(12, 0, 0, 0), int(flags), option.text)
 
 
 class GuideBrowser(QTextBrowser):
@@ -316,22 +395,43 @@ class GuideWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(GUIDE_TITLE)
+        self.setWindowTitle(f"{GUIDE_TITLE} - {APP_SHORT_NAME}")
         # Closing the main window still ends the app while the guide is open.
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
         self.browser = GuideBrowser()
         self.browser.setObjectName("guideBrowser")
         self.browser.setSearchPaths([str(GUIDE_DIR)])
-        # The guide is a fixed light page (scroll bars included), also under a dark app or Windows theme.
+        # The guide is a fixed light page (scroll bars and button included), also under a dark app or Windows theme.
         self.setStyleSheet(
-            "QMainWindow, QTextBrowser { background: #ffffff; color: #1d232b; border: 0; }"
+            "QMainWindow, QWidget, QTextBrowser { background: #ffffff; color: #1d232b; border: 0; font-size: 14px; }"
+            "QPushButton { border: 1px solid #a9b2bd; border-radius: 2px; padding: 6px 12px; }"
+            "QPushButton:hover { background: #e8edf3; }"
             "QScrollBar:vertical, QScrollBar:horizontal { background: #eef1f5; width: 12px; height: 12px; }"
             "QScrollBar::handle { background: #b4bcc6; border-radius: 4px; min-height: 24px; min-width: 24px; }"
             "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
         )
         self.browser.setSource(QUrl.fromLocalFile(str(GUIDE_DIR / "guia.html")))
-        self.setCentralWidget(self.browser)
-        self.resize(900, 760)
+        # As the Rust app: "Abrir no navegador" at the top right of the guide.
+        self.browser_button = QPushButton("Abrir no navegador")
+        self.browser_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.browser_button.clicked.connect(open_guide_in_browser)
+        bar = QHBoxLayout()
+        bar.setContentsMargins(24, 16, 24, 0)
+        bar.addStretch(1)
+        bar.addWidget(self.browser_button)
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addLayout(bar)
+        layout.addWidget(self.browser, 1)
+        self.setCentralWidget(page)
+        self.resize(840, 760)
+
+
+def open_guide_in_browser():
+    """The same guide in the default browser (Ajuda > Guia no navegador and the button of the guide window)."""
+    QDesktopServices.openUrl(QUrl.fromLocalFile(str(GUIDE_DIR / "guia.html")))
 
 
 THEME_STYLE_OVERRIDES = {
@@ -346,11 +446,15 @@ QTableWidget { background: #f7f8fa; alternate-background-color: #eceff4; selecti
 QHeaderView::section { background: #e5eaf2; color: #1f2a32; border-color: #c9d1db; }
 QScrollBar:vertical, QScrollBar:horizontal { background: #e5eaf2; }
 """,
-    # Colors of the Rust app (main.rs): white fields, buttons and tables on a light gray window.
+    # Colors of the Rust app (main.rs, input.rs): white menu bar, fields, buttons and tables on a light gray window.
     "rust": """
 QMainWindow, QDialog, QWidget { background: #f2f3f7; color: #1f2a32; }
+QDialog, QDialog QWidget { background: #ffffff; }
+QMenuBar { background: #ffffff; }
 QLabel { color: #1f2a32; }
-QLineEdit { background: #ffffff; color: #1f2a32; border-color: #9ca6b2; }
+QLineEdit { background: #ffffff; color: #1f2a32; border-color: #b8c0cc; }
+QLineEdit:focus { border-color: #2563eb; }
+QLineEdit[readOnly="true"] { background: #f6f7f9; }
 QPushButton { background: #ffffff; border-color: #a9b2bd; }
 QPushButton:hover { background: #e8edf3; }
 QTableWidget { background: #ffffff; alternate-background-color: #ffffff; selection-background-color: #dbe4f0; selection-color: #1f2a32; }
@@ -396,6 +500,22 @@ QTableWidget { background: #191a21; alternate-background-color: #21222c; gridlin
 QHeaderView::section { background: #343746; color: #f8f8f2; border-color: #6272a4; }
 """,
 }
+
+
+def column_needs(headers, rows):
+    """Width each column needs, by the rule of the Rust app (column_widths): 8 px per character of its longest text
+    and 28 px; a header counts 10% more characters and one more, as it is bold."""
+    chars = [len(header) * 11 // 10 + 1 for header in headers]
+    for row in rows:
+        chars = [max(count, len(cell)) for count, cell in zip(chars, row, strict=False)]
+    return [count * 8 + 28 for count in chars]
+
+
+def swatch_block(names):
+    """Width of the square-and-name block of a color column (Rust app: 7.5 px per character of its longest color
+    name): the same in the whole column, so the squares line up."""
+    longest = max((len(name) for name in names if name in COLOR_SWATCH), default=0)
+    return SwatchDelegate.SWATCH + SwatchDelegate.GAP + longest * 7.5
 
 
 def fit_widths(need, total):
@@ -493,7 +613,10 @@ class MathHeader(QHeaderView):
 
 
 class EquationDelegate(QStyledItemDelegate):
-    """A rule of the ranges table typeset as an equation: the variable d in italics."""
+    """A rule of the ranges table typeset as an equation, as the Rust app: every "=" of the column at the same place
+    (the left side right aligned in a 50 px box, 4 px on each side of "=") and the variable d in italics."""
+
+    LEFT_W = 50
 
     def paint(self, painter, option, index):
         style = option.widget.style() if option.widget is not None else None
@@ -505,24 +628,35 @@ class EquationDelegate(QStyledItemDelegate):
         style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, option.widget)
         selected = bool(opt.state & QStyle.StateFlag.State_Selected)
         role = QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text
+        color = opt.palette.color(role)
         rect = QRectF(option.rect).adjusted(CELL_PADDING, 0, -CELL_PADDING, 0)
-        draw_html(painter, rect, math_html(text), opt.font, opt.palette.color(role))
+        left, equals, right = text.partition(" = ")
+        if not equals:
+            draw_html(painter, rect, math_html(text), opt.font, color)
+            return
+        painter.save()
+        painter.setFont(opt.font)
+        painter.setPen(color)
+        middle = Qt.AlignmentFlag.AlignVCenter
+        painter.drawText(QRectF(rect.left(), rect.top(), self.LEFT_W, rect.height()), middle | Qt.AlignmentFlag.AlignRight, left)
+        x = rect.left() + self.LEFT_W + 4
+        painter.drawText(QRectF(x, rect.top(), rect.right() - x, rect.height()), middle | Qt.AlignmentFlag.AlignLeft, "=")
+        painter.restore()
+        x += QFontMetricsF(opt.font).horizontalAdvance("=") + 4
+        draw_html(painter, QRectF(x, rect.top(), rect.right() - x, rect.height()), math_html(right), opt.font, color)
 
 
 class SwatchDelegate(QStyledItemDelegate):
     """Cable color name after a small square of its (sober) color. Square and name form one block as wide as the
-    longest color name of the table, left aligned inside and centered in the cell, so the squares line up."""
+    longest color name of the column (swatch_block, set by DataTable.fit), left aligned inside and centered in the
+    cell, so the squares line up."""
 
     SWATCH = 10
     GAP = 8
 
-    def block_width(self, metrics):
-        return self.SWATCH + self.GAP + max(metrics.horizontalAdvance(name) for name in COLOR_SWATCH)
-
-    def sizeHint(self, option, index):
-        size = super().sizeHint(option, index)
-        size.setWidth(self.block_width(option.fontMetrics) + 24)
-        return size
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.block = swatch_block(COLOR_SWATCH)
 
     def paint(self, painter, option, index):
         style = option.widget.style() if option.widget is not None else None
@@ -541,7 +675,7 @@ class SwatchDelegate(QStyledItemDelegate):
         role = QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text
         text_color = opt.palette.color(role)
         cell = QRectF(option.rect)
-        left = cell.left() + (cell.width() - self.block_width(opt.fontMetrics)) / 2
+        left = cell.left() + (cell.width() - self.block) / 2
         square = QRectF(left, cell.center().y() - self.SWATCH / 2, self.SWATCH, self.SWATCH)
         painter.save()
         painter.setClipRect(cell)
@@ -562,7 +696,7 @@ class DataTable(QTableWidget):
     whenever the size, the rows or the font change. `scroll`: the table fills the height left and scrolls; else it
     takes the height of its rows."""
 
-    def __init__(self, headers, scroll=True, row_numbers=False):
+    def __init__(self, headers, scroll=True, row_height=ROW_14):
         super().__init__()
         self.scrolls = scroll
         self.setColumnCount(len(headers))
@@ -577,14 +711,16 @@ class DataTable(QTableWidget):
         header.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         header.setSectionsClickable(True)
         header.setHighlightSections(False)
+        # The header is one row of the table, as in the Rust app.
+        header.setFixedHeight(row_height)
         for column, text in enumerate(headers):
             if "ENG" in text:
                 cast(QTableWidgetItem, self.horizontalHeaderItem(column)).setToolTip(ENG_TIP)
         vertical = cast(QHeaderView, self.verticalHeader())
-        vertical.setDefaultSectionSize(28)
-        vertical.setVisible(row_numbers)
-        if row_numbers:
-            vertical.setFixedWidth(28)
+        vertical.setMinimumSectionSize(row_height)
+        vertical.setDefaultSectionSize(row_height)
+        # No row numbers, as in the Rust app.
+        vertical.setVisible(False)
         if not scroll:
             self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -641,21 +777,26 @@ class DataTable(QTableWidget):
         viewport = self.viewport()
         if viewport is None or not self.columnCount():
             return
-        # Measured here, in bold (headers and the "Atual" row), with the cell padding of style.qss on each side and
-        # room for the sort arrow: the view's own size hints miss the padding and cut the longest texts.
+        headers = [cast(QTableWidgetItem, self.horizontalHeaderItem(c)).text() for c in range(self.columnCount())]
+        rows = [
+            [table_copy.clean_cell(item.text()) if (item := self.item(r, c)) is not None else "" for c in range(len(headers))]
+            for r in range(self.rowCount())
+        ]
+        need = column_needs(headers, rows)
+        # Never less than the text measured in bold (headers, the "Atual" row) with the cell padding on each side.
         bold = QFont(self.font())
         bold.setBold(True)
         metrics = QFontMetrics(bold)
-        extra = 2 * CELL_PADDING + (16 if self.isSortingEnabled() else 4)
-        need = []
-        for column in range(self.columnCount()):
-            texts = [cast(QTableWidgetItem, self.horizontalHeaderItem(column)).text()]
-            texts += [item.text() for row in range(self.rowCount()) if (item := self.item(row, column)) is not None]
-            width = max(metrics.horizontalAdvance(text) for text in texts)
+        for column, header_text in enumerate(headers):
+            measured = max(metrics.horizontalAdvance(text) for text in [header_text, *(row[column] for row in rows)])
+            need[column] = max(need[column], measured + 2 * CELL_PADDING + 4)
             delegate = self.itemDelegateForColumn(column)
             if isinstance(delegate, SwatchDelegate):
-                width = max(width, delegate.block_width(metrics))
-            need.append(width + extra)
+                delegate.block = swatch_block([row[column] for row in rows])
+            # Open/close mark of a cable group on its pair number.
+            if any(item is not None and item.text().startswith(table_copy.GROUP_MARKS) for item in
+                   (self.item(r, column) for r in range(self.rowCount()))):
+                need[column] += 16
         widths = [int(w) for w in fit_widths(need, viewport.width())]
         # The rounding leftovers go to the last column, so the columns end at the border.
         widths[-1] += max(viewport.width() - sum(widths), 0)
@@ -679,7 +820,7 @@ class CableTable(DataTable):
     """
 
     def __init__(self, headers):
-        super().__init__(headers, row_numbers=True)
+        super().__init__(headers)
         self.setMouseTracking(True)
 
     def mouseMoveEvent(self, e):
@@ -798,12 +939,13 @@ class AnalogTab(QWidget):
         left_layout.setSpacing(8)
         left_layout.addWidget(section("Escala (UTR → SCADA)"))
         left_layout.addLayout(self.field_row(("min", "max", "bias", "scale")))
-        left_layout.addSpacing(8)
+        # Escala and Valor 16 px apart (the Rust app's 22.65 px text lines round up here: 6 + 8 measures the same).
+        left_layout.addSpacing(6)
         left_layout.addWidget(section("Valor"))
         left_layout.addLayout(self.field_row(("eng", "ma", "int16", "hex16")))
         # One line of fixed height: a message coming or going never moves the rest of the tab.
         self.status = QLabel()
-        self.status.setFixedHeight(20)
+        self.status.setFixedHeight(LINE_14)
         make_selectable(self.status)
         left_layout.addWidget(self.status)
         left_layout.addStretch(1)
@@ -822,6 +964,7 @@ class AnalogTab(QWidget):
         for text in ANALOG_NOTE:
             note = QLabel(text)
             note.setObjectName("note")
+            note.setMinimumHeight(LINE_12)
             legend.addWidget(note)
         legend.addStretch(1)
         block = QVBoxLayout()
@@ -840,11 +983,12 @@ class AnalogTab(QWidget):
         for name in names:
             label = QLabel(FIELD_LABELS[name])
             label.setObjectName("fieldLabel")
+            label.setFixedHeight(LINE_14)
             if "ENG" in FIELD_LABELS[name]:
                 label.setToolTip(ENG_TIP)
             field = self.fields[name] = QLineEdit(self.calc.text[name])
             field.setAccessibleName(FIELD_LABELS[name])
-            field.setFixedWidth(FIELD_W)
+            field.setFixedSize(FIELD_W, FIELD_H)
             # BIAS and SCALE are the result of the scale (what goes to the database): result box.
             if name in ("bias", "scale"):
                 field.setObjectName("resultField")
@@ -930,7 +1074,7 @@ class DigitalTab(QWidget):
         # The ranges sit halfway between the converter and the reference, which is at the bottom.
         layout.addStretch(1)
         layout.addWidget(section(bitbyte_logic.RANGE_TITLE))
-        self.table = DataTable(bitbyte_logic.RANGE_HEADERS, scroll=False)
+        self.table = DataTable(bitbyte_logic.RANGE_HEADERS, scroll=False, row_height=ROW_13)
         self.table.setObjectName("rangesTable")
         self.table.setItemDelegateForColumn(len(bitbyte_logic.RANGE_HEADERS) - 1, EquationDelegate(self.table))
         table_copy.install(self.table)
@@ -943,6 +1087,7 @@ class DigitalTab(QWidget):
             note = QLabel(math_html(text))
             note.setTextFormat(Qt.TextFormat.RichText)
             note.setObjectName("note")
+            note.setMinimumHeight(LINE_12)
             legend.addWidget(note)
             self.legend.append(note)
         legend.addStretch(1)
@@ -1055,8 +1200,8 @@ class App(QMainWindow):
 
         self.analog_tab = AnalogTab()
         self.digital_tab = DigitalTab()
-        self.rtu_table = DataTable(RTU_HEADERS, row_numbers=True)
-        self.channel_table = DataTable(RTU_CHANNEL_HEADERS[:RTU_CHANNEL_SHOWN], row_numbers=True)
+        self.rtu_table = DataTable(RTU_HEADERS)
+        self.channel_table = DataTable(RTU_CHANNEL_HEADERS[:RTU_CHANNEL_SHOWN])
         self.cable_table = CableTable(CABLE_HEADERS)
         for table in (self.rtu_table, self.cable_table):
             table_copy.install(table)
@@ -1072,7 +1217,7 @@ class App(QMainWindow):
             cast(QHeaderView, table.horizontalHeader()).setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
             table.setSortingEnabled(True)
         self.rtu_tab = TableTab(self.rtu_table)
-        self.channel_tab = TableTab(self.channel_table, notes=RTU_CHANNEL_NOTES)
+        self.channel_tab = TableTab(self.channel_table, notes=RTU_CHANNEL_NOTES, search=False)
         self.cable_tab = TableTab(self.cable_table, CABLE_TITLE, search=False)
         # Table of each tab, in tab order: the Editar menu copies from the one on screen.
         self.tables = (
@@ -1086,7 +1231,7 @@ class App(QMainWindow):
         self.tabs = QTabWidget()
         pages = (
             self.analog_tab,
-            capped(self.digital_tab, horizontal=False),
+            capped(self.digital_tab),
             self.rtu_tab,
             self.channel_tab,
             self.cable_tab,
@@ -1104,10 +1249,7 @@ class App(QMainWindow):
         corner_layout.setContentsMargins(8, 0, 4, 6)
         corner_layout.addWidget(theme_button)
         self.tabs.setCornerWidget(corner, Qt.Corner.TopRightCorner)
-        self.tabs.setMaximumWidth(MAX_W)
-        central = capped(self.tabs, horizontal=True)
-        cast(QHBoxLayout, central.layout()).setContentsMargins(16, 16, 16, 16)
-        self.setCentralWidget(central)
+        self.setCentralWidget(Centered(self.tabs))
 
         self._setup_menus()
         self.apply_theme(self.current_theme)
@@ -1115,14 +1257,19 @@ class App(QMainWindow):
 
     def _setup_menus(self):
         menu_bar = cast(QMenuBar, self.menuBar())
+        # A widget does not own its style: the application does, so the style outlives the menu bar.
+        menu_style = MenuBarStyle()
+        menu_style.setParent(QApplication.instance())
+        menu_bar.setStyle(menu_style)
         file_menu = cast(QMenu, menu_bar.addMenu("Arquivo"))
         file_menu.addAction("Limpar filtros/cálculos", self.reset_all)
         file_menu.addAction("Sair", QKeySequence("Ctrl+Q"), self.close)
 
-        # Same actions as the right-click menu of the tables, for keyboard and screen-reader users.
-        # No shortcut here: a window shortcut would take Ctrl+C away from the text fields.
+        # As the Rust app. A focused text field keeps its own Ctrl+C and Ctrl+A (Qt lets it override the shortcut).
         edit_menu = cast(QMenu, menu_bar.addMenu("Editar"))
-        table_copy.fill_menu(edit_menu, self.current_table, show_shortcuts=False)
+        edit_menu.addAction("Copiar", QKeySequence("Ctrl+C"), self.copy_selection)
+        edit_menu.addAction("Copiar tabela", QKeySequence("Ctrl+Shift+C"), lambda: table_copy.copy_table(self.current_table()))
+        edit_menu.addAction("Selecionar tudo", QKeySequence("Ctrl+A"), self.select_all)
 
         view_menu = cast(QMenu, menu_bar.addMenu("Exibir"))
         for index, name in enumerate(TAB_NAMES):
@@ -1145,12 +1292,29 @@ class App(QMainWindow):
 
         help_menu = cast(QMenu, menu_bar.addMenu("Ajuda"))
         help_menu.addAction(GUIDE_TITLE, QKeySequence("F1"), self.show_guide)
-        help_menu.addAction("Guia no navegador", self.show_guide_in_browser)
+        help_menu.addAction("Guia no navegador", open_guide_in_browser)
         help_menu.addAction("Sobre", self.show_about)
 
     def current_table(self):
         """Table the Editar menu copies from: the one of the tab on screen."""
         return self.tables[self.tabs.currentIndex()]
+
+    def copy_selection(self):
+        """Editar > Copiar: the focused field's selection (or its whole text), else the selected cells of the tab's
+        table (the whole table after Selecionar tudo)."""
+        focus = QApplication.focusWidget()
+        if isinstance(focus, QLineEdit):
+            table_copy.copy_text(focus.selectedText() or focus.text())
+        else:
+            table_copy.copy_selection(self.current_table())
+
+    def select_all(self):
+        """Editar > Selecionar tudo: the focused field's text, else the table of the tab."""
+        focus = QApplication.focusWidget()
+        if isinstance(focus, QLineEdit):
+            focus.selectAll()
+        else:
+            self.current_table().selectAll()
 
     def apply_theme(self, theme_name, _checked=False):
         theme_name = theme_name.lower()
@@ -1165,7 +1329,7 @@ class App(QMainWindow):
 QPushButton#themeCycleButton {{
     background: {accent};
     border: 0;
-    border-radius: 7px;
+    border-radius: 2px;
     padding: 0;
     min-width: 14px;
     max-width: 14px;
@@ -1202,29 +1366,9 @@ QPushButton#themeCycleButton:hover {{
         ]
         return "\n".join(lines)
 
-    def about_html(self):
-        versions = self.about_versions
+    def about_link(self, url):
         accent = THEME_ACCENTS[self.current_theme][0]
-        link = f'style="color: {accent}; text-decoration: none;"'
-        rows = (
-            ("Versão", f"{APP_VERSION} - {build_label()}"),
-            ("Linguagem", f"Python {versions['python']}"),
-            ("Interface", f"PyQt6 {versions['pyqt6']}, Qt {versions['qt']}"),
-            ("Autor", APP_AUTHOR),
-            ("Licença", APP_LICENSE),
-            ("GitHub", f'<a {link} href="{APP_URL}">{APP_URL.removeprefix("https://")}</a>'),
-            ("GitLab", f'<a {link} href="{APP_GITLAB_URL}">{APP_GITLAB_URL.removeprefix("https://")}</a>'),
-        )
-        table = "".join(
-            f'<tr><td style="padding: 3px 14px 3px 0;"><b>{name}</b></td><td style="padding: 3px 0;">{value}</td></tr>'
-            for name, value in rows
-        )
-        return (
-            f'<p style="font-size: 17pt; font-weight: 600; margin: 0;">NMR5 RTU BitByte</p>'
-            f'<p style="font-size: 11pt; margin: 2px 0 10px 0; color: {accent};">{APP_TITLE}</p>'
-            f'<p style="margin: 0 0 10px 0;">{APP_FUNCTION}</p>'
-            f"<table>{table}</table>"
-        )
+        return f'<a style="color: {accent};" href="{url}">{url}</a>'
 
     def show_guide(self):
         """One guide window: opening it again brings it back (also from minimized) to the front."""
@@ -1239,29 +1383,63 @@ QPushButton#themeCycleButton:hover {{
         guide.raise_()
         guide.activateWindow()
 
-    def show_guide_in_browser(self):
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(GUIDE_DIR / "guia.html")))
-
     def show_about(self):
+        """Sobre, laid out as in the Rust app: name, version, function, versions, author, license, then the code
+        links and OK."""
+        versions = self.about_versions
         dialog = QDialog(self)
-        dialog.setWindowTitle("Sobre")
+        dialog.setWindowTitle(f"Sobre - {APP_SHORT_NAME}")
+        dialog.setFixedSize(560, 412)
         layout = QVBoxLayout(dialog)
-        layout.setContentsMargins(22, 18, 22, 14)
-        text = QLabel(self.about_html())
-        text.setObjectName("aboutText")
-        text.setTextFormat(Qt.TextFormat.RichText)
-        # Links open in the browser; the rest can be selected and copied.
-        text.setOpenExternalLinks(True)
-        text.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextBrowserInteraction | Qt.TextInteractionFlag.TextSelectableByKeyboard
-        )
-        layout.addWidget(text)
-        close = QPushButton("Fechar")
-        close.clicked.connect(dialog.accept)
-        close_row = QHBoxLayout()
-        close_row.addStretch(1)
-        close_row.addWidget(close)
-        layout.addLayout(close_row)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(8)
+
+        def line(text, name="", top=0):
+            label = QLabel(text)
+            label.setObjectName(name)
+            label.setMinimumHeight(LINE_14)
+            # Every text can be selected and copied.
+            make_selectable(label)
+            if top:
+                layout.addSpacing(top)
+            layout.addWidget(label)
+            return label
+
+        line(APP_TITLE, "aboutTitle")
+        line(f"Versão {APP_VERSION} - {build_label()}", "aboutVersion")
+        line(APP_FUNCTION, "aboutMuted")
+        line(f"Python {versions['python']}, PyQt6 {versions['pyqt6']} (Qt {versions['qt']})", top=8)
+        line(f"Autor: {APP_AUTHOR}")
+        line(f"Licença: {APP_LICENSE}")
+        layout.addSpacing(8)
+        rule = QFrame()
+        rule.setObjectName("sectionLine")
+        rule.setFixedHeight(1)
+        layout.addWidget(rule)
+        line("Código")
+        for name, url in (("GitHub", APP_URL), ("GitLab", APP_GITLAB_URL)):
+            row = QHBoxLayout()
+            row.setSpacing(8)
+            label = QLabel(name)
+            label.setObjectName("aboutMuted")
+            label.setFixedWidth(60)
+            link = QLabel(self.about_link(url))
+            link.setObjectName("aboutLink")
+            link.setTextFormat(Qt.TextFormat.RichText)
+            link.setOpenExternalLinks(True)
+            link.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+            row.addWidget(label)
+            row.addWidget(link, 1)
+            layout.addLayout(row)
+        layout.addStretch(1)
+        ok = QPushButton("OK")
+        ok.setObjectName("primaryButton")
+        ok.setDefault(True)
+        ok.clicked.connect(dialog.accept)
+        ok_row = QHBoxLayout()
+        ok_row.addStretch(1)
+        ok_row.addWidget(ok)
+        layout.addLayout(ok_row)
         self.about_dialog = dialog
         # Window-modal without a nested event loop: the main window stays responsive to automation.
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -1359,7 +1537,7 @@ class DisplayWarningDialog(QDialog):
 
     def __init__(self, parent, warning, accent):
         super().__init__(parent)
-        self.setWindowTitle(display_mode.TITLE)
+        self.setWindowTitle(f"{display_mode.TITLE} - {APP_SHORT_NAME}")
         # Room for the usual command (xwayland); a long package list scrolls inside its field.
         self.setMinimumWidth(620)
         layout = QVBoxLayout(self)
@@ -1425,9 +1603,8 @@ def main():
     # Exact scale factors (125%, 150%): Qt draws text and widgets at the real DPI, no rounding nor bitmap stretch.
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
+    # No application display name: Qt would append it to every window title; each title is set in full instead.
     app.setApplicationName(APP_NAME)
-    # Qt appends the display name to a window title that does not end with it, so it carries the version too.
-    app.setApplicationDisplayName(APP_WINDOW_TITLE)
     window = App()
     saved_theme = window.current_theme
     if argument("--theme") in THEME_NAMES:

@@ -105,32 +105,34 @@ PNTNO 0-2046 par e lido como 2WAY sem timestamp.
   linhas Laranja e Violeta sao grupos, e um clique na linha (ou Enter/Espaco nela) abre e fecha os 9 condutores.
 - As linhas ficam na ordem dos dados; clique no titulo de uma coluna para ordenar (numeros em ordem numerica).
   As colunas tem a mesma largura e nenhuma fica cortada.
-- Busca: as abas `Localizacao das UTRs` e `Canais e Protocolos` tem o campo `Buscar na tabela`, que filtra a
-  tabela da aba enquanto se digita, por qualquer coluna, sem diferenciar maiusculas nem acentos (`forca` acha
-  `Casa de Força`). Aparece "Filtro ativo"; o `x` do campo limpa. `Ir` (ou Enter) tambem seleciona as celulas
-  encontradas. A aba `Cabos` nao tem busca.
-- Copiar: clique direito na tabela > `Copiar valor` (Ctrl+C), `Copiar linha` (Ctrl+Shift+C),
-  `Copiar linha com cabecalho`, `Copiar tabela` (cabecalho e linhas na tela) ou `Selecionar tudo` (Ctrl+A); duplo
-  clique copia a celula. Os atalhos valem com a tabela em foco. Os valores vao separados por TAB (colam no Excel
-  uma coluna por valor). Vale tambem para a tabela da calculadora e a das faixas.
+- Busca: so a aba `Localizacao das UTRs` tem o campo `Buscar na tabela`, que filtra a tabela enquanto se digita,
+  por qualquer coluna, sem diferenciar maiusculas nem acentos (`forca` acha `Casa de Força`). Aparece "Filtro
+  ativo"; o `x` do campo limpa. `Ir` (ou Enter) tambem seleciona as celulas encontradas.
+- Copiar, como no app Rust: clique direito numa celula > `Copiar valor`, `Copiar linha` ou `Copiar tabela`
+  (cabecalho e linhas na tela); clique direito no cabecalho > `Copiar cabecalho` ou `Copiar tabela`. Duplo clique
+  copia a celula. Os valores vao separados por TAB (colam no Excel uma coluna por valor). Vale tambem para a tabela
+  da calculadora e a das faixas.
 
 ### Menus
 
 - `Arquivo > Limpar filtros/calculos`: limpa o conversor, a calculadora (volta a 4-20 mA, 0..100, valor 0), as
   buscas e as selecoes. `Arquivo > Sair` (`Ctrl+Q`).
-- `Editar`: as mesmas acoes de copiar do clique direito, sobre a tabela da aba aberta.
+- `Editar`, como no app Rust: `Copiar` (`Ctrl+C`: o texto do campo em foco, senao as celulas selecionadas, ou a
+  tabela inteira depois de `Selecionar tudo`), `Copiar tabela` (`Ctrl+Shift+C`, a tabela da aba aberta) e
+  `Selecionar tudo` (`Ctrl+A`: o texto do campo em foco, senao a tabela da aba).
 - `Exibir`: as cinco abas (`Ctrl+1` a `Ctrl+5`) e `Grafico da escala` (`Ctrl+G`).
 - `Configuracoes > Tema`: Gruvbox (padrao), Escuro, Claro, Cinza, Azul e Dracula (mesmos nomes nas versoes Java e
   C++) e Rust (as cores do app Rust). O tema fica gravado em `%APPDATA%\NMR5\nmr5-rtu-bitbyte-python.ini` (Windows) ou
-  `~/.config/NMR5/nmr5-rtu-bitbyte-python.ini` (Linux) e volta na proxima vez. A bolinha colorida a direita das
-  abas tambem troca o tema.
+  `~/.config/NMR5/nmr5-rtu-bitbyte-python.ini` (Linux) e volta na proxima vez. O quadradinho colorido a direita
+  das abas tambem troca o tema.
 - `Ajuda > Guia NMR5` (`F1`): janela propria, nao modal (minimizar, maximizar, fechar), com o guia de pontos
   analogicos e digitais do SCADA NMR5 (mesmo texto nos 5 apps, pasta `guia/`). A janela principal continua usavel;
-  abrir de novo traz a mesma janela para frente. `Ajuda > Guia no navegador` abre o mesmo guia no navegador padrao.
-- `Ajuda > Sobre`: nome, versao, commit e data do build ("dev" fora do build oficial), funcao, versoes de
-  Python/PyQt6/Qt, autor, licenca e links clicaveis do codigo no GitHub e no GitLab. O titulo da janela e curto
-  (`NMR5 RTU BitByte 2.0.0 - Python`); o nome do pacote e da pasta de instalacao continua
-  `NMR5 RTU BitByte (Python)`.
+  abrir de novo traz a mesma janela para frente. `Ajuda > Guia no navegador`, ou o botao `Abrir no navegador` no
+  alto da janela do guia, abre o mesmo guia no navegador padrao.
+- `Ajuda > Sobre`: como no app Rust, nome, versao, commit e data do build ("dev" fora do build oficial), funcao,
+  versoes de Python/PyQt6/Qt, autor, licenca e, em `Codigo`, os links clicaveis do GitHub e do GitLab. O titulo da
+  janela principal e curto (`NMR5 RTU BitByte 2.0.0 - Python`); as outras terminam em `- NMR5 RTU BitByte`
+  (`Sobre - NMR5 RTU BitByte`). O nome do pacote e da pasta de instalacao continua `NMR5 RTU BitByte (Python)`.
 
 ### CSV externo (opcional)
 

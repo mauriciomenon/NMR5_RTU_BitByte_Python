@@ -1,11 +1,10 @@
-"""Copy value / copy row and the text filter shared by every table of the app."""
+"""Copy value / row / table and the text filter shared by every table of the app."""
 
 import re
 import unicodedata
 from functools import partial
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import QApplication, QMenu
 
 # Open/closed marks of a cable group row: decoration, never part of the copied value.
@@ -62,12 +61,10 @@ def _headers(table):
     return [item.text() if item is not None else "" for item in items]
 
 
-def rows_text(table, with_header=False):
+def rows_text(table):
     """Every column of each row that has a selected cell, in the order shown."""
     rows = sorted({item.row() for item in _selected_items(table)})
-    if not rows:
-        return ""
-    return rows_to_text([_row_cells(table, row) for row in rows], _headers(table) if with_header else None)
+    return rows_to_text([_row_cells(table, row) for row in rows]) if rows else ""
 
 
 def table_text(table):
@@ -76,7 +73,7 @@ def table_text(table):
     return rows_to_text([_row_cells(table, row) for row in rows], _headers(table))
 
 
-def _copy(text):
+def copy_text(text):
     clipboard = QApplication.clipboard()
     # Nothing selected: keep what the clipboard already has.
     if text and clipboard is not None:
@@ -84,76 +81,69 @@ def _copy(text):
 
 
 def copy_value(table):
-    _copy(value_text(table))
+    copy_text(value_text(table))
 
 
 def copy_rows(table):
-    _copy(rows_text(table))
-
-
-def copy_rows_with_header(table):
-    _copy(rows_text(table, with_header=True))
+    copy_text(rows_text(table))
 
 
 def copy_table(table):
-    _copy(table_text(table))
+    copy_text(table_text(table))
 
 
-# Label, shortcut on the table (None: menu only), action.
-COPY_ACTIONS = (
-    ("Copiar valor", "Ctrl+C", copy_value),
-    ("Copiar linha", "Ctrl+Shift+C", copy_rows),
-    ("Copiar linha com cabeçalho", None, copy_rows_with_header),
-    ("Copiar tabela", None, copy_table),
-)
+def copy_selection(table):
+    """Editar > Copiar on a table: the selected cells, or the whole table with its header after Selecionar tudo."""
+    shown = [row for row in range(table.rowCount()) if not table.isRowHidden(row)]
+    if shown and len(_selected_items(table)) == len(shown) * table.columnCount():
+        copy_table(table)
+    else:
+        copy_value(table)
 
 
-def fill_menu(menu, get_table, show_shortcuts=True):
-    """Add the copy actions to a menu; get_table() gives the table they act on when triggered."""
-    for label, keys, action in COPY_ACTIONS:
-        entry = menu.addAction(label)
-        entry.triggered.connect(lambda _checked=False, action=action: action(get_table()))
-        # Shown as a hint only: the working shortcut is the QShortcut of the table (see install).
-        if keys and show_shortcuts:
-            entry.setShortcut(QKeySequence(keys))
-    menu.addSeparator()
-    # Ctrl+A is the table's own key; the hint is only shown where it works (context menu).
-    select_all = menu.addAction("Selecionar tudo")
-    select_all.triggered.connect(lambda _checked=False: get_table().selectAll())
-    if show_shortcuts:
-        select_all.setShortcut(QKeySequence("Ctrl+A"))
+def _add(menu, label, action):
+    menu.addAction(label).triggered.connect(lambda _checked=False: action())
 
 
 def context_menu(table, pos, extra=None):
-    """Context menu for a right click at pos; a click outside the selection moves the selection there.
+    """Right click on a cell, as in the Rust app: the cell is selected and the menu copies it, its row or the table.
     extra(menu, item) may add entries for the cell under the mouse (item is None outside the rows)."""
     item = table.itemAt(pos)
-    if item is not None and not item.isSelected():
+    if item is not None:
         table.setCurrentItem(item)
     menu = QMenu(table)
-    fill_menu(menu, lambda: table)
+    _add(menu, "Copiar valor", partial(copy_value, table))
+    _add(menu, "Copiar linha", partial(copy_rows, table))
+    _add(menu, "Copiar tabela", partial(copy_table, table))
     if extra is not None:
         extra(menu, item)
     return menu
 
 
-def _show_context_menu(table, extra, pos):
-    menu = context_menu(table, pos, extra)
-    menu.exec(table.viewport().mapToGlobal(pos))
+def header_menu(table):
+    """Right click on the header, as in the Rust app: copy the header or the table."""
+    menu = QMenu(table)
+    _add(menu, "Copiar cabeçalho", lambda: copy_text(rows_to_text([_headers(table)])))
+    _add(menu, "Copiar tabela", partial(copy_table, table))
+    return menu
+
+
+def _show(menu, at):
+    menu.exec(at)
     menu.deleteLater()
 
 
 def install(table, extra=None):
-    """Right-click copy menu, copy shortcuts and double-click copy on a QTableWidget."""
+    """Right-click menus on the cells and on the header, and double-click copy, on a QTableWidget. Ctrl+C and the
+    other keys are the shortcuts of the window's Editar menu."""
     table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-    table.customContextMenuRequested.connect(partial(_show_context_menu, table, extra))
+    table.customContextMenuRequested.connect(
+        lambda pos: _show(context_menu(table, pos, extra), table.viewport().mapToGlobal(pos))
+    )
+    header = table.horizontalHeader()
+    header.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+    header.customContextMenuRequested.connect(lambda pos: _show(header_menu(table), header.mapToGlobal(pos)))
     table.itemDoubleClicked.connect(lambda _item: copy_value(table))
-    for _label, keys, action in COPY_ACTIONS:
-        if keys:
-            shortcut = QShortcut(QKeySequence(keys), table)
-            # Only while the table has the focus: Ctrl+C in a text field keeps copying the field.
-            shortcut.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-            shortcut.activated.connect(partial(action, table))
 
 
 def filter_rows(table, text, extra_cells=None):

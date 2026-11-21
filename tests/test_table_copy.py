@@ -92,7 +92,7 @@ def test_copy_value_copies_the_current_cell_or_the_selected_cells(table, qapp):
     assert table_copy.value_text(table) == "UTR101\t108\nSEMD1"
 
 
-def test_copy_rows_copies_every_selected_row_with_or_without_header(table, qapp):
+def test_copy_rows_copies_every_selected_row(table, qapp):
     table.setCurrentCell(0, 2)
     table_copy.copy_rows(table)
     assert qapp.clipboard().text() == "UTR101\tCasa de Forca\t108"
@@ -100,10 +100,18 @@ def test_copy_rows_copies_every_selected_row_with_or_without_header(table, qapp)
     table.item(2, 1).setSelected(True)
     table_copy.copy_rows(table)
     assert qapp.clipboard().text() == "UTR101\tCasa de Forca\t108\nSEMD1\tlinha 1 linha 2\t-"
-    table_copy.copy_rows_with_header(table)
+
+
+def test_copy_selection_is_the_cells_or_the_whole_table_after_select_all(table, qapp):
+    table.setCurrentCell(1, 2)
+    table_copy.copy_selection(table)
+    assert qapp.clipboard().text() == "127,6"
+    table.selectAll()
+    table_copy.copy_selection(table)
     assert qapp.clipboard().text().split("\n") == [
         "UTR\tLocal\tCota [m]",
         "UTR101\tCasa de Forca\t108",
+        "UTR202\tGIS 500 kV\t127,6",
         "SEMD1\tlinha 1 linha 2\t-",
     ]
 
@@ -125,39 +133,36 @@ def test_filter_hides_rows_and_hidden_rows_are_not_copied(table):
     assert not any(table.isRowHidden(row) for row in range(3))
 
 
-def test_install_adds_context_menu_and_shortcuts(table, qapp):
+def test_right_click_menus_are_the_ones_of_the_rust_app(table, qapp):
     assert table.contextMenuPolicy() == Qt.ContextMenuPolicy.CustomContextMenu
-    shortcuts = {shortcut.key().toString(): shortcut for shortcut in table.findChildren(QShortcut)}
-    assert sorted(shortcuts) == ["Ctrl+C", "Ctrl+Shift+C"]
-    assert all(
-        shortcut.context() == Qt.ShortcutContext.WidgetWithChildrenShortcut for shortcut in shortcuts.values()
-    )
-    table.setCurrentCell(0, 0)
-    shortcuts["Ctrl+Shift+C"].activated.emit()
-    assert qapp.clipboard().text() == "UTR101\tCasa de Forca\t108"
-    shortcuts["Ctrl+C"].activated.emit()
-    assert qapp.clipboard().text() == "UTR101"
+    assert table.horizontalHeader().contextMenuPolicy() == Qt.ContextMenuPolicy.CustomContextMenu
+    # No shortcut of its own: Ctrl+C and the other keys belong to the window's Editar menu.
+    assert not table.findChildren(QShortcut)
 
-    # Right click on a cell outside the selection: the menu acts on the clicked cell.
+    # Right click on a cell: only that cell is selected and the menu copies it, its row or the table.
+    table.selectAll()
     pos = table.visualItemRect(table.item(1, 2)).center()
     menu = table_copy.context_menu(table, pos)
     actions = {action.text(): action for action in menu.actions()}
-    assert list(actions) == [
-        "Copiar valor", "Copiar linha", "Copiar linha com cabeçalho", "Copiar tabela", "", "Selecionar tudo",
-    ]  # fmt: skip
+    assert list(actions) == ["Copiar valor", "Copiar linha", "Copiar tabela"]
+    assert [item.text() for item in table.selectedItems()] == ["127,6"]
     actions["Copiar valor"].trigger()
     assert qapp.clipboard().text() == "127,6"
-    actions["Copiar linha com cabeçalho"].trigger()
-    assert qapp.clipboard().text() == "UTR\tLocal\tCota [m]\nUTR202\tGIS 500 kV\t127,6"
+    actions["Copiar linha"].trigger()
+    assert qapp.clipboard().text() == "UTR202\tGIS 500 kV\t127,6"
     actions["Copiar tabela"].trigger()
     assert qapp.clipboard().text().splitlines()[:2] == ["UTR\tLocal\tCota [m]", "UTR101\tCasa de Forca\t108"]
     assert len(qapp.clipboard().text().splitlines()) == 4
     # An extra entry for the cell under the mouse (the channel table's "Copiar IP e porta").
     seen = []
     table_copy.context_menu(table, pos, lambda menu, item: seen.append((menu.actions()[-1].text(), item.text())))
-    assert seen == [("Selecionar tudo", "127,6")]
-    actions["Selecionar tudo"].trigger()
-    assert len(table.selectedItems()) == 9
+    assert seen == [("Copiar tabela", "127,6")]
+
+    # Right click on the header.
+    header = {action.text(): action for action in table_copy.header_menu(table).actions()}
+    assert list(header) == ["Copiar cabeçalho", "Copiar tabela"]
+    header["Copiar cabeçalho"].trigger()
+    assert qapp.clipboard().text() == "UTR\tLocal\tCota [m]"
 
     # Double click on a cell copies its value.
     table.clearSelection()

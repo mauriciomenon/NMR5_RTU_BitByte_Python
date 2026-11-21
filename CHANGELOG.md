@@ -31,8 +31,16 @@ Interface nova, a mesma do app Rust 1.0.0.
 - Canais e Protocolos virou aba (era uma janela do menu Tabelas). IP e Porta sairam das colunas: aparecem na dica
   da linha e em "Copiar IP e porta" do menu de contexto; UTR506 e UTR506-1 tem "*" explicado na nota.
 - Cabos: quadradinho da cor ao lado do nome em Cor, P&B e Cor Anilha.
-- Busca: um campo por tabela, nas abas Localizacao das UTRs e Canais e Protocolos; a tabela de cabos nao tem mais
-  busca.
+- Busca so na aba Localizacao das UTRs; as tabelas de canais e de cabos nao tem mais busca.
+- Medidas iguais as do app Rust: altura das linhas das tabelas e dos cabecalhos, espacos entre blocos, largura das
+  colunas pela mesma regra, menus em blocos de 80 px, margem de 16 px e conteudo de no maximo 1240 px.
+- Sobre no formato do app Rust; titulos das janelas terminam em "- NMR5 RTU BitByte".
+- O botao de trocar o tema virou um quadradinho.
+- Tabelas sem a coluna de numero da linha, como no app Rust.
+- Copia como no app Rust: menu Editar com `Copiar` (`Ctrl+C`), `Copiar tabela` (`Ctrl+Shift+C`) e `Selecionar tudo`
+  (`Ctrl+A`); clique direito na celula com `Copiar valor`, `Copiar linha` e `Copiar tabela`; clique direito no
+  cabecalho com `Copiar cabecalho` e `Copiar tabela`. Sai `Copiar linha com cabecalho`.
+- Janela do Guia NMR5 com o botao `Abrir no navegador`, como no app Rust.
 - Copia: nova entrada "Copiar tabela" (cabecalho e linhas na tela) no menu Editar e no menu de contexto.
 - Temas: os seis continuam e ha um setimo, Rust, com as cores do app Rust; cada tema tem seu par de cores para
   dentro e fora da escala.
