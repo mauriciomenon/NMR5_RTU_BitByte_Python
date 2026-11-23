@@ -501,7 +501,7 @@ QLabel { color: #fbf1c7; }
 QLineEdit { background: #1d2021; color: #fbf1c7; border-color: #928374; }
 QPushButton { background: #3c3836; border-color: #665c54; }
 QPushButton:hover { background: #504945; }
-QTableWidget { background: #1d2021; alternate-background-color: #282828; selection-background-color: #665c54; selection-color: #fabd2f; }
+QTableWidget { background: #1d2021; alternate-background-color: #282828; selection-background-color: #504945; selection-color: #fabd2f; }
 QHeaderView::section { background: #3c3836; color: #fbf1c7; }
 """,
     # Colors of the C++ Dracula theme (qml/Theme.qml).

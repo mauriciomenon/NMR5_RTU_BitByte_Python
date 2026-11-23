@@ -231,12 +231,12 @@ def test_every_theme_has_its_readable_pair_of_scale_colors_and_no_loud_fill(wind
         text = QColor(text.group(1) if text else "#f1f3f5")
         assert colors["found"] != text.name(), name
         assert contrast_ratio(text, background) >= 4.5, (name, "text")
-        # The selected cell (Gruvbox's own yellow on its selection is 3.8:1).
+        # The selected cell.
         selection = re.search(
             r"selection-background-color: (#\w+); selection-color: (#\w+)", SCADA_NMR5_tool.THEME_STYLE_OVERRIDES[name]
         )
         fill, selected_text = selection.groups() if selection else ("#005f88", "#ffffff")
-        assert contrast_ratio(QColor(selected_text), QColor(fill)) >= 3, (name, "selection")
+        assert contrast_ratio(QColor(selected_text), QColor(fill)) >= 4.5, (name, "selection")
         # The loud accent of a theme (Gruvbox orange) stays where it already was: the theme button and the links.
         accent = SCADA_NMR5_tool.THEME_ACCENTS[name][0]
         assert name in ("light", "gray", "rust") or accent not in SCADA_NMR5_tool.theme_style(name), name
