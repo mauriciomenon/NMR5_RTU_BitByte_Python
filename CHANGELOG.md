@@ -41,6 +41,7 @@ Interface nova, a mesma do app Rust 1.0.0.
   do tema. Botoes sem o cinza escuro ao pressionar.
 - Grupos de cabos: a dica muda com o estado ("Abrir os 9 condutores do grupo" / "Fechar o grupo").
 - `Copiar` sem nada selecionado nao copia mais uma celula invisivel; `Limpar` tira a selecao de todas as tabelas.
+- Linux: a coluna UTR de Canais e Protocolos cortava o "*" de UTR506-1 (a largura nao contava o "*").
 - Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no instalador, no menu do Linux e na janela.
 - Medidas iguais as do app Rust: altura das linhas das tabelas e dos cabecalhos, espacos entre blocos, largura das
   colunas pela mesma regra, menus em blocos de 80 px, margem de 16 px e conteudo de no maximo 1240 px.

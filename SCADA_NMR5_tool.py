@@ -818,17 +818,19 @@ class DataTable(QTableWidget):
         if viewport is None or not self.columnCount():
             return
         headers = [cast(QTableWidgetItem, self.horizontalHeaderItem(c)).text() for c in range(self.columnCount())]
-        rows = [
-            [table_copy.clean_cell(item.text()) if (item := self.item(r, c)) is not None else "" for c in range(len(headers))]
+        shown = [
+            [item.text() if (item := self.item(r, c)) is not None else "" for c in range(len(headers))]
             for r in range(self.rowCount())
         ]
+        rows = [[table_copy.clean_cell(text) for text in row] for row in shown]
         need = column_needs(headers, rows)
-        # Never less than the text measured in bold (headers, the "Atual" row) with the cell padding on each side.
+        # Never less than the text as shown ("*" and group marks included), measured in bold (headers, the "Atual"
+        # row), with the cell padding on each side: wider Linux fonts would cut it.
         bold = QFont(self.font())
         bold.setBold(True)
         metrics = QFontMetrics(bold)
         for column, header_text in enumerate(headers):
-            measured = max(metrics.horizontalAdvance(text) for text in [header_text, *(row[column] for row in rows)])
+            measured = max(metrics.horizontalAdvance(text) for text in [header_text, *(row[column] for row in shown)])
             need[column] = max(need[column], measured + 2 * CELL_PADDING + 4)
             delegate = self.itemDelegateForColumn(column)
             if isinstance(delegate, SwatchDelegate):
