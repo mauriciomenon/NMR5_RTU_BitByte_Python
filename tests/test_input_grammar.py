@@ -59,23 +59,17 @@ def test_every_number_field_rejects(text: str) -> None:
         parse_finite_float(text, "Valor")
 
 
-@pytest.mark.parametrize(("text", "expected"), [("1,5", 1.5), ("-1.5", -1.5), (" +,5 ", 0.5), ("5.", 5.0)])
-def test_decimal_separator_is_unchanged(text: str, expected: float) -> None:
-    assert parse_finite_float(text, "Valor") == expected
+def test_decimal_field_takes_one_comma_or_point_and_nothing_else() -> None:
+    for text, expected in (("1,5", 1.5), ("-1.5", -1.5), (" +,5 ", 0.5), ("5.", 5.0)):
+        assert parse_finite_float(text, "Valor") == expected
+    for text in ("1e3", "inf", "nan", "0x10", "1.2.3", "1,2,3", ".", "１,5", "1.٥", "1_0.5"):
+        with pytest.raises(ValueError, match="^Corrente \\(mA\\) inválida.$"):
+            parse_finite_float(text, "Corrente (mA)")
 
 
-@pytest.mark.parametrize("text", ["1e3", "inf", "nan", "0x10", "1.2.3", "1,2,3", ".", "\uff11,5", "1.\u0665"])
-def test_decimal_field_rejects_letters_and_extra_separators(text: str) -> None:
-    with pytest.raises(ValueError, match="^Corrente \\(mA\\) inválida.$"):
-        parse_finite_float(text, "Corrente (mA)")
-
-
-@pytest.mark.parametrize(("text", "expected"), [("0xFF", 255), ("ff", 255), (" 0X7fff ", 32767), ("+8000", -32768)])
-def test_hex_field_accepts_ascii_hex_digits(text: str, expected: int) -> None:
-    assert parse_hex16_to_int(text) == expected
-
-
-@pytest.mark.parametrize("text", ["0x", "0x0x10", "0x+ff", "f f", "\uff46\uff46", "0x\u0661", "fg"])
-def test_hex_field_rejects_everything_else(text: str) -> None:
-    with pytest.raises(ValueError, match="^HEX16 fora de"):
-        parse_hex16_to_int(text)
+def test_hex_field_takes_ascii_hex_digits_and_nothing_else() -> None:
+    for text, expected in (("0xFF", 255), ("ff", 255), (" 0X7fff ", 32767), ("+8000", -32768)):
+        assert parse_hex16_to_int(text) == expected
+    for text in ("0x", "0x0x10", "0x+ff", "f f", "ｆｆ", "0x١", "fg", "0x1_0"):
+        with pytest.raises(ValueError, match="^HEX16 fora de"):
+            parse_hex16_to_int(text)

@@ -55,6 +55,13 @@ def test_pntno_to_bitbyt_vectors(pntno, expected):
     assert ptno_from_bitbyte(str(pntno)) == expected
 
 
+def test_java_compatible_collision_and_trimmed_or_missing_input():
+    # BITBYT 100 and 10050 both give PNTNO 100; back, 100 gives 10050 (the Java rule, kept on purpose).
+    assert bitbyte_from_ptno("100") == bitbyte_from_ptno("10050") == 100 and ptno_from_bitbyte("100") == 10050
+    assert bitbyte_from_ptno(" 15100 ") == 2248 and ptno_from_bitbyte("\t2248\n") == 15100
+    assert bitbyte_from_ptno(None) == ptno_from_bitbyte(None) == -1
+
+
 def test_round_trip_of_the_3072_addresses_without_a_repeated_pntno():
     seen = {}
     for bitbyt in range(10000, 36256):

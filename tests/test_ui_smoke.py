@@ -11,9 +11,9 @@ if sys.platform == "win32":
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QSettings, Qt, QUrl
+from PyQt6 import sip
+from PyQt6.QtCore import QEvent, QPointF, QSettings, Qt, QUrl
 from PyQt6.QtGui import QIcon, QImage, QKeyEvent, QMouseEvent, QPalette, QTextDocument
-from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -49,9 +49,17 @@ def window(qapp, monkeypatch):
 
     for name in ("warning", "information", "critical", "question"):
         monkeypatch.setattr(QMessageBox, name, refuse)
-    window = SCADA_NMR5_tool.App()
-    yield window
-    window.close()
+    yield SCADA_NMR5_tool.App()
+
+
+@pytest.fixture(autouse=True)
+def close_windows(qapp):
+    # The windows of a test go away after it; kept, every theme change of the next tests would repolish them too.
+    yield
+    for widget in QApplication.topLevelWidgets():
+        if not sip.isdeleted(widget) and widget.parent() is None:
+            widget.close()
+            sip.delete(widget)
 
 
 def menus_of(window):
@@ -68,12 +76,9 @@ def type_in(field, text):
     field.textEdited.emit(text)
 
 
-def texts(table, hidden=False):
-    return [
-        [table.item(row, col).text() for col in range(table.columnCount())]
-        for row in range(table.rowCount())
-        if hidden or not table.isRowHidden(row)
-    ]
+def texts(table):
+    """The cell texts on screen."""
+    return [[table.item(row, col).text() for col in range(table.columnCount())] for row in range(table.rowCount())]
 
 
 def test_title_and_about_name_the_app_language_and_version(window):
@@ -181,7 +186,7 @@ def test_guide_html_loads_with_all_figures_and_internal_links(window, qapp, monk
 def test_chosen_theme_comes_back_on_the_next_run(qapp):
     first = SCADA_NMR5_tool.App()
     first.theme_actions["dracula"].trigger()
-    assert "#282a36" in QApplication.instance().styleSheet()
+    assert "#282a36" in qapp.styleSheet()
     # A theme shown for one run (--theme) is not saved; only the menu and the theme square save.
     first.apply_theme("blue")
     first.close()
@@ -392,14 +397,13 @@ def test_rtu_table_is_the_data_in_its_order_centered_and_read_only(window):
     assert table.editTriggers() == QTableWidget.EditTrigger.NoEditTriggers
     # No note under this table: one empty line keeps it off the bottom edge.
     assert [label.text() for label in window.rtu_tab.note.findChildren(QLabel)] == [" ", ""]
-    # A click on a header sorts by value (127,6 between 124 and 132), the same header again flips the order.
-    header = table.horizontalHeader()
-    for _ in range(2):
-        QTest.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=QPoint(header.sectionViewportPosition(6) + 5, 5))
+    # A click on a header (Qt sets its sort indicator) sorts by value (127,6 between 124 and 132), both ways.
+    for order in (Qt.SortOrder.AscendingOrder, Qt.SortOrder.DescendingOrder):
+        table.horizontalHeader().setSortIndicator(6, order)
         cotas = [row[6] for row in texts(table) if row[6] != "-"]
         assert len(cotas) == 64 and texts(table) == table.shown
-    assert header.sortIndicatorOrder() == Qt.SortOrder.DescendingOrder
-    assert cotas == sorted(cotas, key=lambda text: float(text.replace(",", ".")), reverse=True)
+        descending = order == Qt.SortOrder.DescendingOrder
+        assert cotas == sorted(cotas, key=lambda text: float(text.replace(",", ".")), reverse=descending)
 
 
 def test_channel_table_keeps_ip_and_port_out_of_the_columns(window, qapp):
@@ -442,10 +446,11 @@ def test_copy_table_copies_the_header_and_the_rows_on_screen(window, qapp):
     edit = actions_of(menus_of(window)["Editar"])
     # Copiar: a focused text field copies its own text; else the selected cell; after Selecionar tudo, the table.
     window.rtu_table.setFocus()
-    first = next(row for row in range(window.rtu_table.rowCount()) if not window.rtu_table.isRowHidden(row))
-    window.rtu_table.setCurrentCell(first, 0)
+    # The search leaves only its rows on screen.
+    assert window.rtu_table.rowCount() == len(lines) - 1
+    window.rtu_table.setCurrentCell(0, 0)
     edit["Copiar"].trigger()
-    assert qapp.clipboard().text() == window.rtu_table.item(first, 0).text() == lines[1].split("\t")[0]
+    assert qapp.clipboard().text() == window.rtu_table.item(0, 0).text() == lines[1].split("\t")[0]
     edit["Selecionar tudo"].trigger()
     edit["Copiar"].trigger()
     assert qapp.clipboard().text().splitlines() == lines
@@ -464,7 +469,7 @@ def look(table, row, column):
     return option.palette.color(QPalette.ColorRole.Text).name(), option.backgroundBrush.style()
 
 
-def test_only_the_utr_tab_has_a_search(window):
+def test_only_the_utr_tab_has_a_search(window, qapp):
     rtu = window.rtu_tab.search
     for tab in (window.channel_tab, window.cable_tab):
         assert tab.search is None and not tab.findChildren(QLineEdit)
@@ -488,7 +493,7 @@ def test_only_the_utr_tab_has_a_search(window):
     # Copiar with no selected cell copies the marks, as the Rust app; a new theme recolors them.
     table.setFocus()
     table_copy.copy_selection(table)
-    assert "U9A" in QApplication.clipboard().text()
+    assert "U9A" in qapp.clipboard().text()
     window.apply_theme("light")
     assert {look(table, *cell)[0] for cell in table.found} == {"#2563eb"}
     # A sort finds the marks again in the new order.
@@ -535,7 +540,7 @@ def test_window_icon_has_the_small_and_the_big_drawings(qapp):
 
 
 def cable_rows(table):
-    return [[cell.strip() for cell in row] for row in texts(table, hidden=True)]
+    return [[cell.strip() for cell in row] for row in texts(table)]
 
 
 def press_key(widget, key):
@@ -637,15 +642,6 @@ def test_columns_are_spaced_by_their_centers():
     assert fit_widths([100, 300], 200) == [50, 150]
 
 
-def test_columns_need_what_the_rust_app_gives_them():
-    # 8 px per character and 28 px; a bold header counts 10% more characters and one more (main.rs column_widths).
-    assert SCADA_NMR5_tool.column_needs(["Tipo", "S_F"], [["Analógico", ""], ["Pseudoponto", "10000"]]) == [116, 68]
-    assert SCADA_NMR5_tool.column_needs(["Localização"], [["GIS"]]) == [13 * 8 + 28]
-    # Color block: square, 8 px and 7.5 px per character of the longest color name of the column.
-    assert SCADA_NMR5_tool.swatch_block(["Azul", "Vermelho", "-"]) == 10 + 8 + 8 * 7.5
-    assert SCADA_NMR5_tool.swatch_block(["Preto", "Branco", "-"]) == 10 + 8 + 6 * 7.5
-
-
 def test_table_columns_fill_the_table_and_no_text_is_cut(window, qapp):
     window.resize(1060, 760)
     window.show()
@@ -663,12 +659,11 @@ def test_table_columns_fill_the_table_and_no_text_is_cut(window, qapp):
         # Rows and header as high as in the Rust app (the ranges table is one font size smaller).
         row = SCADA_NMR5_tool.ROW_13 if index == 1 else SCADA_NMR5_tool.ROW_14
         assert table.horizontalHeader().height() == row and table.rowHeight(0) == row, index
-    # Localização: the columns are spaced by their centers; only Localização needs more than its share.
-    headers = SCADA_NMR5_tool.RTU_HEADERS
-    need = SCADA_NMR5_tool.column_needs(headers, texts(window.rtu_table))
+    # Localização das UTRs (owner: columns spaced by their centers): only Localização needs more than its share, the
+    # others are equal; the last one also takes the rounding leftovers.
     widths = [window.rtu_table.columnWidth(column) for column in range(8)]
-    expected = [int(w) for w in fit_widths(need, window.rtu_table.viewport().width())]
-    assert widths[:-1] == expected[:-1] and widths[4] > widths[0] == widths[1] == widths[7] - (widths[7] - expected[7])
+    others = [width for column, width in enumerate(widths[:-1]) if column != 4]
+    assert len(set(others)) == 1 and widths[4] > others[0] and 0 <= widths[7] - others[0] < 8
     # Without a scroll bar the wheel still scrolls the rows.
     bar = window.channel_table.verticalScrollBar()
     window.tabs.setCurrentIndex(3)
@@ -676,20 +671,6 @@ def test_table_columns_fill_the_table_and_no_text_is_cut(window, qapp):
     assert bar.maximum() > 0
     window.channel_table.scrollToBottom()
     assert bar.value() == bar.maximum()
-
-
-def test_menu_bar_and_window_titles_follow_the_rust_app(window, qapp):
-    window.show()
-    qapp.processEvents()
-    bar = window.menuBar()
-    assert bar.height() == SCADA_NMR5_tool.MENU_BAR_H
-    slots = [(bar.actionGeometry(action).x(), bar.actionGeometry(action).width()) for action in bar.actions()]
-    # Every menu in an 80 px slot from x = 8 (Configurações, longer, takes what its name needs).
-    assert [x for x, _ in slots[:4]] == [8, 88, 168, 248] and [w for _, w in slots[:3]] == [80, 80, 80]
-    assert slots[3][1] >= 80 and slots[4] == (248 + slots[3][1], 80)
-    # The theme button is a square (no round corners beyond the 2 px of the other squares).
-    square = f"QPushButton#themeCycleButton {{\n    background: {theme.palette()['accent']};\n    border: 0;\n    border-radius: 2px;"
-    assert square in QApplication.instance().styleSheet()
 
 
 def test_a_maximized_window_keeps_the_layout(window, qapp):

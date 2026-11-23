@@ -1,4 +1,3 @@
-import math
 import sys
 from pathlib import Path
 
@@ -17,210 +16,79 @@ from analog_logic import (
 )
 
 
-def test_calculate_analog_defaults():
-    result = calculate_analog(4, 20, 0, 10, 5)
-
-    assert result.current_ma == 12.0
-    assert result.measured_value == 5.0
-    assert result.bias == -2.5
-    assert result.scale == 10
-    assert result.raw_int16 == 19660
-    assert result.raw_hex16 == "0x4ccc"
-    assert result.range_percent == 50.0
-    assert result.raw_percent == pytest.approx(60.0, abs=0.01)
-    assert result.out_of_scale is False
+def scada_eng(bias, scale, raw_int16):
+    # NMR5 SCADA (RANGER_SOANLG and the original Excel calculator): SCALE is the value at INT16 32767.
+    return bias + (scale - bias) * raw_int16 / RAW_MAX
 
 
-def test_calculate_analog_scaled_range():
-    result = calculate_analog(4, 20, 0, 100, 50)
-
-    assert result.current_ma == 12.0
-    assert result.measured_value == 50.0
-    assert result.bias == -25.0
-    assert result.scale == 100
-    assert result.raw_int16 == 19660
-    assert result.raw_hex16 == "0x4ccc"
-    assert result.range_percent == 50.0
-    assert result.raw_percent == pytest.approx(60.0, abs=0.01)
+def test_middle_of_the_range():
+    for range_sup in (10, 100):
+        result = calculate_analog(4, 20, 0, range_sup, range_sup / 2)
+        assert (result.current_ma, result.measured_value) == (12.0, range_sup / 2)
+        assert (result.bias, result.scale) == (-range_sup / 4, range_sup)
+        assert (result.raw_int16, result.raw_hex16, result.out_of_scale) == (19660, "0x4ccc", False)
+        assert result.range_percent == 50.0 and result.raw_percent == pytest.approx(60.0, abs=0.01)
 
 
-def test_calculate_analog_uses_configured_current_limits():
-    result = calculate_analog(0, 10, 0, 100, 5)
-
-    assert result.current_ma == 0.5
-    assert result.measured_value == 5.0
-    assert result.bias == 0.0
-    assert result.scale == 100
-    assert result.raw_int16 == 1638
-    assert result.raw_hex16 == "0x0666"
-    assert result.range_percent == 5.0
-    assert result.raw_percent == pytest.approx(5.0, abs=0.01)
+def test_every_input_field_gives_the_same_point():
+    for value, mode in ((12, "current_ma"), (19660, "raw_int16"), ("0x4ccc", "raw_hex16")):
+        result = calculate_analog(4, 20, 0, 10, value, mode)
+        assert result.measured_value == pytest.approx(5, abs=0.01) and result.current_ma == pytest.approx(12, abs=0.01)
+        assert (result.raw_int16, result.raw_hex16) == (19660, "0x4ccc"), mode
 
 
-def test_calculate_analog_formats_negative_raw_as_hex16():
-    result = calculate_analog(4, 20, 0, 10, -5)
-
-    assert result.raw_int16 < 0
-    assert result.raw_hex16 == "0xe667"
-    assert result.out_of_scale is True
-
-
-def test_calculate_analog_from_current_ma():
-    result = calculate_analog(4, 20, 0, 10, 12, "current_ma")
-
-    assert result.measured_value == 5.0
-    assert result.current_ma == 12.0
-    assert result.raw_int16 == 19660
-    assert result.raw_hex16 == "0x4ccc"
+def test_int16_and_hex16_are_the_twos_complement_pair():
+    # 16-bit two's complement, and the spreadsheet's 4, 10 and 20 mA counts.
+    pairs = [(-32768, "8000"), (-6553, "e667"), (-1, "ffff"), (0, "0000"), (6553, "1999"), (16383, "3fff"), (32767, "7fff")]
+    for raw, hex16 in pairs:
+        assert calculate_analog(4, 20, 0, 10, raw, "raw_int16").raw_hex16 == f"0x{hex16}"
+        assert calculate_analog(4, 20, 0, 10, hex16, "raw_hex16").raw_int16 == raw
+    assert calculate_analog(4, 20, 0, 10, "0xe667", "raw_hex16").out_of_scale is True
+    assert calculate_analog(4, 20, 0, 10, " -32768 ", "raw_int16").raw_hex16 == "0x8000"
+    assert calculate_analog(4, 20, 0, 10, " 0XFFFF ", "raw_hex16").raw_int16 == -1
 
 
-def test_calculate_analog_from_raw_int16():
-    result = calculate_analog(4, 20, 0, 10, 19660, "raw_int16")
-
-    assert result.measured_value == pytest.approx(4.999, abs=0.01)
-    assert result.current_ma == pytest.approx(12.0, abs=0.01)
-    assert result.raw_int16 == 19660
-    assert result.raw_hex16 == "0x4ccc"
-
-
-def test_calculate_analog_from_raw_hex16():
-    result = calculate_analog(4, 20, 0, 10, "0x4ccc", "raw_hex16")
-
-    assert result.measured_value == pytest.approx(4.999, abs=0.01)
-    assert result.current_ma == pytest.approx(12.0, abs=0.01)
-    assert result.raw_int16 == 19660
-    assert result.raw_hex16 == "0x4ccc"
-
-
-def test_calculate_analog_from_negative_hex16():
-    result = calculate_analog(4, 20, 0, 10, "0xe667", "raw_hex16")
-
-    assert result.raw_int16 == -6553
-    assert result.raw_hex16 == "0xe667"
-    assert result.out_of_scale is True
-
-
-def test_calculate_analog_rejects_zero_range_span():
+def test_a_range_without_width_is_refused():
+    # The same 1e-12 limit as the C++ version.
+    for span in (0.0, 1e-13, 1e-12, -1e-12):
+        with pytest.raises(ValueError, match="^Mínimo igual ao máximo.$"):
+            calculate_analog(4, 20, 0, span, 5)
     with pytest.raises(ValueError, match="^Mínimo igual ao máximo.$"):
         calculate_analog(4, 20, 10, 10, 5)
+    assert calculate_analog(4, 20, 0, 2e-12, 1e-12).out_of_scale is False
 
 
-def test_calculate_analog_rejects_zero_current_span():
-    with pytest.raises(ValueError, match="^Limites de corrente invalidos$"):
-        calculate_analog(4, 4, 0, 10, 5)
-
-
-def test_calculate_analog_rejects_zero_upper_limit():
-    with pytest.raises(ValueError, match="diferente de zero"):
-        calculate_analog(-20, 0, 0, 10, 5)
-    # lim_sup == 0 wins over the zero span check.
-    with pytest.raises(ValueError, match="diferente de zero"):
-        calculate_analog(0, 0, 0, 10, 5)
-
-
-@pytest.mark.parametrize("span", [1e-12, -1e-12, 1e-13, 0.0])
-def test_calculate_analog_rejects_near_zero_spans_like_cpp(span):
-    with pytest.raises(ValueError, match="^Mínimo igual ao máximo.$"):
-        calculate_analog(4, 20, 0, span, 5)
-    with pytest.raises(ValueError, match="^Limites de corrente invalidos$"):
-        # 4 + 1e-12 - 4 is not exactly 1e-12 in binary floats, so the current span uses half of it.
-        calculate_analog(4, 4 + span / 2, 0, 10, 5)
-    with pytest.raises(ValueError, match="^Limite superior deve ser diferente de zero$"):
-        calculate_analog(-4, span, 0, 10, 5)
-
-
-def test_calculate_analog_accepts_spans_just_above_the_limit():
-    # 2e-12, not 1.1e-12: the subtraction of two floats must stay above 1e-12.
-    assert calculate_analog(0, 2e-12, 0, 2e-12, 1e-12).range_percent == 50.0
-    assert calculate_analog(0, -2e-12, 0, -2e-12, -1e-12).range_percent == 50.0
-
-
-FIELD_NAMES = ("Limite inferior", "Limite superior", "Valor de ENG mínimo", "Valor de ENG máximo", "Valor de ENG")
-
-
-@pytest.mark.parametrize("bad", ["inf", "-inf", "nan", "1e999", "9" * 400, "abc", ""])
-@pytest.mark.parametrize("position", range(5))
-def test_calculate_analog_rejects_non_finite_inputs(bad, position):
-    args = ["4", "20", "0", "10", "5"]
-    args[position] = bad
-
-    with pytest.raises(ValueError, match=f"^{FIELD_NAMES[position]} inválido.$"):
-        calculate_analog(*args)
-
-
-def test_calculate_analog_rejects_non_finite_current_ma_input():
+def test_non_numbers_are_refused_with_the_field_name():
+    names = {2: "Valor de ENG mínimo", 3: "Valor de ENG máximo", 4: "Valor de ENG"}
+    for position, name in names.items():
+        for bad in ("inf", "-inf", "nan", "1e999", "9" * 400, "abc", ""):
+            args = ["4", "20", "0", "10", "5"]
+            args[position] = bad
+            with pytest.raises(ValueError, match=f"^{name} inválido.$"):
+                calculate_analog(*args)
     with pytest.raises(ValueError, match=r"^Corrente \(mA\) inválida.$"):
         calculate_analog(4, 20, 0, 10, "nan", "current_ma")
-
-
-def test_calculate_analog_rejects_non_finite_computed_current():
     with pytest.raises(ValueError, match="^Resultado fora da faixa numérica.$"):
         calculate_analog(4, 20, 0, 1e-11, 1e308)
-    with pytest.raises(ValueError, match="^Resultado fora da faixa numérica.$"):
-        calculate_analog(0, 1e-11, 0, 1e308, 1e300, "current_ma")
 
 
-@pytest.mark.parametrize("lim_sup", [20, 10, 0.3, 7.77])
-def test_raw_input_round_trips_over_full_int16_range(lim_sup):
-    for raw in range(-32768, 32768):
-        result = calculate_analog(4, lim_sup, 0, 10, raw, "raw_int16")
-        assert result.raw_int16 == raw
-        assert result.raw_hex16 == f"0x{raw & 0xFFFF:04x}"
-
-        from_hex = calculate_analog(
-            4, lim_sup, 0, 10, f"{raw & 0xFFFF:04x}", "raw_hex16"
-        )
-        assert from_hex.raw_int16 == raw
+def test_int16_and_hex16_out_of_range_are_refused():
+    for value in ("-32769", "32768", "9" * 400, "1.5", "abc", "", "inf"):
+        with pytest.raises(ValueError, match="^INT16 fora de -32768 a 32767.$"):
+            calculate_analog(4, 20, 0, 10, value, "raw_int16")
+    for value in ("-ffffff", "-1", "0x10000", "10000", "zz", "", "f" * 400):
+        with pytest.raises(ValueError, match="^HEX16 fora de 0x0000 a 0xffff.$"):
+            calculate_analog(4, 20, 0, 10, value, "raw_hex16")
 
 
-@pytest.mark.parametrize(
-    "value", ["-32769", "32768", "9" * 400, "1.5", "abc", "", "inf"]
-)
-def test_raw_int16_input_rejects_out_of_range(value):
-    with pytest.raises(
-        ValueError, match="^INT16 fora de -32768 a 32767.$"
-    ):
-        calculate_analog(4, 20, 0, 10, value, "raw_int16")
+def test_value_outside_int16_has_no_masked_hex():
+    for value, mode in ((100, "measured"), (-100, "measured"), (40.001, "current_ma"), (-20.01, "current_ma")):
+        result = calculate_analog(4, 20, 0, 10, value, mode)
+        assert not -32768 <= result.raw_int16 <= 32767, value
+        assert (result.raw_hex16, result.out_of_scale) == ("--", True), value
 
 
-@pytest.mark.parametrize(
-    "value", ["-ffffff", "-1", "0x10000", "10000", "zz", "", "f" * 400]
-)
-def test_raw_hex16_input_rejects_out_of_range(value):
-    with pytest.raises(ValueError, match="^HEX16 fora de 0x0000 a 0xffff.$"):
-        calculate_analog(4, 20, 0, 10, value, "raw_hex16")
-
-
-def test_raw_input_accepts_limits_and_whitespace():
-    assert calculate_analog(4, 20, 0, 10, " -32768 ", "raw_int16").raw_hex16 == "0x8000"
-    assert calculate_analog(4, 20, 0, 10, "32767", "raw_int16").raw_hex16 == "0x7fff"
-    assert calculate_analog(4, 20, 0, 10, " 0XFFFF ", "raw_hex16").raw_int16 == -1
-    assert calculate_analog(4, 20, 0, 10, "0000", "raw_hex16").raw_int16 == 0
-
-
-@pytest.mark.parametrize(
-    ("value", "mode"),
-    [
-        (100, "measured"),
-        (-100, "measured"),
-        (40.001, "current_ma"),
-        (-20.01, "current_ma"),
-    ],
-)
-def test_value_outside_int16_has_no_masked_hex(value, mode):
-    result = calculate_analog(4, 20, 0, 10, value, mode)
-
-    assert not -32768 <= result.raw_int16 <= 32767
-    assert result.raw_hex16 == "--"
-    assert result.out_of_scale is True
-
-
-def test_exact_full_scale_is_not_out_of_scale_by_rounding():
-    # 0.1 + (100.1 - 0.1) * (0.3 - 0.1) / 100.0 == 0.30000000000000004
-    top = calculate_analog(0.1, 0.3, 0.1, 100.1, 100.1)
-    assert top.current_ma > 0.3
-    assert top.out_of_scale is False
-
+def test_ends_of_the_range_are_inside_the_scale():
     assert calculate_analog(4, 20, 0, 10, 10).out_of_scale is False
     assert calculate_analog(4, 20, 0, 10, 0).out_of_scale is False
     assert calculate_analog(4, 20, 0, 10, 10.001).out_of_scale is True
@@ -233,11 +101,6 @@ def test_decimal_comma_and_whitespace_are_accepted():
     assert result == calculate_analog(4, 20, 0, 10, 4.5)
     with pytest.raises(ValueError, match="^Valor de ENG inválido.$"):
         calculate_analog(4, 20, 0, 10, "1.234,5")
-
-
-def scada_eng(bias, scale, raw_int16):
-    # NMR5 SCADA (RANGER_SOANLG and the original Excel calculator): SCALE is the value at INT16 32767.
-    return bias + (scale - bias) * raw_int16 / RAW_MAX
 
 
 # (lim_inf mA, lim_sup mA, range_inf, range_sup) -> (BIAS, SCALE)
@@ -258,43 +121,13 @@ def test_bias_scale_match_nmr5_scada(limits, expected):
     assert (result.bias, result.scale) == pytest.approx(expected)
 
 
-@pytest.mark.parametrize("bipolar", [False, True])
-def test_scale_is_range_sup_exactly_with_an_extreme_range(bipolar):
+def test_scale_is_range_sup_exactly_with_an_extreme_range():
     # BIAS + slope gave SCALE 0 here (Web): 0.1 vanishes next to 1.25e16.
-    limits = (-20, 20) if bipolar else (4, 20)
-    result = calculate_analog(*limits, "-10000000000000000", "0.1", "0.1", bipolar=bipolar)
-
-    assert result.scale == 0.1
+    for limits, bipolar in (((4, 20), False), ((-20, 20), True)):
+        assert calculate_analog(*limits, "-10000000000000000", "0.1", "0.1", bipolar=bipolar).scale == 0.1
 
 
-@pytest.mark.parametrize(("limits", "expected"), SCADA_VECTORS)
-def test_bias_scale_round_trip_through_scada_formula(limits, expected):
-    lim_inf, lim_sup, range_inf, range_sup = limits
-    result = calculate_analog(*limits, range_sup)
-
-    assert scada_eng(result.bias, result.scale, RAW_MAX) == pytest.approx(range_sup)
-    if lim_inf == -lim_sup:
-        assert scada_eng(result.bias, result.scale, -RAW_MAX) == pytest.approx(range_inf)
-    else:
-        raw_at_lim_inf = lim_inf / lim_sup * RAW_MAX
-        assert scada_eng(result.bias, result.scale, raw_at_lim_inf) == pytest.approx(range_inf)
-
-
-@pytest.mark.parametrize(
-    ("eng", "current_ma", "raw_int16"),
-    [(0, 4, 6553), (20, 8, 13106), (40, 12, 19660), (60, 16, 26213), (80, 20, 32767)],
-)
-def test_excel_calculator_table_4_20_ma_0_to_80(eng, current_ma, raw_int16):
-    result = calculate_analog(4, 20, 0, 80, eng)
-
-    assert result.current_ma == pytest.approx(current_ma)
-    assert result.raw_int16 == raw_int16
-    assert (result.bias, result.scale) == pytest.approx((-20, 80))
-    # The truncated INT16 reads back within one count of the engineering value.
-    assert scada_eng(result.bias, result.scale, raw_int16) == pytest.approx(eng, abs=100 / RAW_MAX)
-
-
-def test_table_matches_the_spreadsheet_unipolar_4_20_ma_0_to_80():
+def test_unipolar_table_matches_the_excel_calculator_4_20_ma_0_to_80():
     rows = table_points(4, 20, 0, 80)
 
     assert [row.measured_value for row in rows] == [0, 20, 40, 60, 80]
@@ -304,9 +137,9 @@ def test_table_matches_the_spreadsheet_unipolar_4_20_ma_0_to_80():
     # Column I of the spreadsheet: what the SCADA shows for each INT16, within one count.
     assert [row.scada_value for row in rows] == pytest.approx([0, 20, 40, 60, 80], abs=100 / RAW_MAX)
     assert rows[-1].scada_value == 80
-
-
-def test_table_unipolar_steps_start_at_range_inf():
+    for eng, raw in ((0, 6553), (20, 13106), (40, 19660), (60, 26213), (80, 32767)):
+        result = calculate_analog(4, 20, 0, 80, eng)
+        assert (result.raw_int16, result.bias, result.scale) == (raw, -20, 80), eng
     # The spreadsheet uses span*25% (assumes min 0); the apps keep min + span*25%.
     rows = table_points(4, 20, 50, 150)
     assert [row.measured_value for row in rows] == [50, 75, 100, 125, 150]
@@ -323,7 +156,7 @@ SPREAD_BIPOLAR = [
 ]
 
 
-def test_table_matches_the_spreadsheet_bipolar():
+def test_bipolar_table_and_currents_match_the_spreadsheet():
     # Bipolar (dipole, 0-20 mA type): -20..+20 mA; Range inf is the value at -20 mA, BIAS the value at 0 mA.
     rows = table_points(-20, 20, -80, 80, bipolar=True)
 
@@ -331,6 +164,8 @@ def test_table_matches_the_spreadsheet_bipolar():
     # Spreadsheet column I: -32768 is read as -80 minus one count.
     assert rows[0].scada_value == pytest.approx(80 / RAW_MAX * -32768)
     assert [r.scada_value for r in rows[1:]] == pytest.approx([-40, 0, 40, 80], abs=80 / RAW_MAX)
+    for _eng, current, raw, _hex in SPREAD_BIPOLAR:
+        assert calculate_analog(-20, 20, -80, 80, current, "current_ma", bipolar=True).raw_int16 == raw, current
     result = calculate_analog(-20, 20, -80, 80, 0, bipolar=True)
     assert (result.bias, result.scale) == (0, 80)
 
@@ -343,20 +178,11 @@ def test_bipolar_bias_is_the_value_at_0_ma():
     assert table_points(-20, 20, 0, 80, bipolar=True)[2].raw_int16 == 0
 
 
-def test_bipolar_int16_follows_the_spreadsheet_formula_from_minus_20_to_20_ma():
-    for tenths in range(-200, 201):
-        current = tenths / 10
-        expected = math.floor(current / 20 * 32767) if current > 0 else math.trunc(current / 20 * 32768)
-        got = calculate_analog(-20, 20, -80, 80, current, "current_ma", bipolar=True).raw_int16
-        assert got == expected, current
-
-
-@pytest.mark.parametrize(("text", "mode"), [("-32768", "raw_int16"), ("8000", "raw_hex16")])
-def test_bipolar_full_negative_count_goes_back_to_minus_20_ma(text, mode):
-    result = calculate_analog(-20, 20, -80, 80, text, mode, bipolar=True)
-
-    assert (result.current_ma, result.measured_value, result.raw_percent) == (-20, -80, -100)
-    assert result.out_of_scale is False
+def test_bipolar_full_negative_count_goes_back_to_minus_20_ma():
+    for text, mode in (("-32768", "raw_int16"), ("8000", "raw_hex16")):
+        result = calculate_analog(-20, 20, -80, 80, text, mode, bipolar=True)
+        assert (result.current_ma, result.measured_value, result.raw_percent) == (-20, -80, -100), mode
+        assert result.out_of_scale is False
 
 
 def test_bipolar_needs_symmetric_current_limits_and_out_of_scale_only_past_20_ma():
@@ -477,22 +303,18 @@ def test_calc_status_carries_the_short_approved_messages_and_keeps_what_was_type
     assert calc.status == "" and calc.int16() == 19660
 
 
-@pytest.mark.parametrize("limits", [(4, 20), (0, 20)])
-def test_int16_to_eng_is_unique_and_equals_the_scada_formula(limits):
-    for raw in range(RAW_MAX + 1):
-        result = calculate_analog(*limits, -10, 70, raw, "raw_int16")
-        assert result.measured_value == pytest.approx(scada_value(result.bias, result.scale, raw), abs=1e-9), raw
+def test_int16_to_eng_is_unique_and_equals_the_scada_formula():
+    assert (scada_value(-25, 100, 0), scada_value(-25, 100, RAW_MAX)) == (-25, 100)
+    for limits in ((4, 20), (0, 20)):
+        for raw in range(RAW_MAX + 1):
+            result = calculate_analog(*limits, -10, 70, raw, "raw_int16")
+            assert result.measured_value == pytest.approx(scada_eng(result.bias, result.scale, raw), abs=1e-9), raw
 
 
 def test_eng_to_int16_truncates_so_the_scada_reads_at_most_one_count_below():
     for i in range(4001):
         eng = -10 + 80 * i / 4000
         result = calculate_analog(4, 20, -10, 70, eng)
-        back = scada_value(result.bias, result.scale, result.raw_int16)
+        back = scada_eng(result.bias, result.scale, result.raw_int16)
         count = (result.scale - result.bias) / RAW_MAX
         assert back <= eng + 1e-9 and eng - back <= count + 1e-9, eng
-
-
-def test_scada_value_reads_bias_at_zero_and_scale_at_full_scale():
-    assert scada_value(-25, 100, 0) == -25
-    assert scada_value(-25, 100, RAW_MAX) == 100

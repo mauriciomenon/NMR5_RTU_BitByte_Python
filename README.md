@@ -288,14 +288,14 @@ release saem sempre dos atalhos da raiz.
 ## Validacao
 
 ```bash
-uv run python -m py_compile SCADA_NMR5_tool.py analog_chart.py bitbyte_logic.py bitbyte_data.py analog_logic.py table_copy.py display_mode.py
+uv run python -m py_compile SCADA_NMR5_tool.py analog_chart.py bitbyte_logic.py bitbyte_data.py analog_logic.py table_copy.py display_mode.py theme.py search.py
 uv run ruff check .
 uv run ty check .
 QT_QPA_PLATFORM=offscreen uv run pytest tests
 ```
 
-`tests/test_ui_smoke.py` abre a janela em modo offscreen (menus, abas, temas e contraste, calculadora, grafico,
-conversor, tabelas, copiar, busca). Os mesmos comandos rodam no GitHub Actions (`.github/workflows/ci.yml`).
+`tests/test_ui_smoke.py` abre a janela em modo offscreen (menus, abas, temas, calculadora, grafico, conversor,
+tabelas, copiar, busca); `tests/test_theme.py` confere as paletas e o contraste dos 7 temas. Os mesmos comandos rodam no GitHub Actions (`.github/workflows/ci.yml`).
 
 ## Versao
 
@@ -312,10 +312,12 @@ A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 - `bitbyte_logic.py`: regras e textos do conversor BITBYT/PNTNO (SDRM Secao 21), iguais nos 5 apps.
 - `analog_logic.py`: calculadora analogica BIAS/SCALE (base: `indicador_v1.12.py` do repo
   `RawCountsBIASscale`).
-- `bitbyte_data.py`: leitura das tabelas de `data/`, cabecalhos, cores e grupos de cabos.
-- `table_copy.py`: copiar valor, linha ou tabela e o filtro da busca, comuns a todas as tabelas.
+- `bitbyte_data.py`: leitura das tabelas de `data/`, cabecalhos, cores, grupos de cabos e ordenacao das linhas.
+- `search.py`: busca da tabela de UTRs (sem diferenca de maiusculas e acentos).
+- `table_copy.py`: copiar valor, linha ou tabela, comum a todas as tabelas.
 - `display_mode.py`: modo de exibicao no Linux (X11 primeiro, Wayland como reserva) e o texto do aviso.
-- `style.qss`: folha de estilo base da janela; cada tema troca as cores por cima dela.
+- `theme.py`: os 7 temas (paleta com os papeis do app Rust) e o tema na tela.
+- `style.qss`: folha de estilo do app, preenchida com as cores da paleta do tema.
 - `data/*.csv`: as tabelas, embutidas no app (iguais aos CSV dos apps Rust e C++).
 - `tests/`: testes (`pytest`); `test_version.py` confere versao, nomes e manifesto de ferramentas.
 - `scripts/python/`: scripts de build; `tools/sfx/`: launcher do arquivo unico (igual nos tres repos);
