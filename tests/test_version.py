@@ -27,6 +27,29 @@ def test_version_matches_pyproject_everywhere():
     assert f"## {version} - " in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
 
+def test_error_log_creates_its_folder_and_appends(tmp_path, monkeypatch, capsys):
+    # Same rule as the Rust app (lib.rs log_dir/append_log and the panic hook), in a test folder.
+    for name in ("LOCALAPPDATA", "XDG_STATE_HOME"):
+        monkeypatch.setenv(name, str(tmp_path / "state"))
+    folder = SCADA_NMR5_tool.log_dir()
+    assert folder.parent == tmp_path / "state" and folder.name.lower() == "nmr5"
+    SCADA_NMR5_tool.log_error("primeiro")
+    try:
+        raise ValueError("segundo")
+    except ValueError as error:
+        SCADA_NMR5_tool.log_exception(ValueError, error, error.__traceback__)
+    lines = (folder / "nmr5-rtu-bitbyte-python-erro.log").read_text(encoding="utf-8").splitlines()
+    assert [line.startswith("---- ") for line in lines[:3]] == [True, False, True]
+    assert lines[0].endswith(f", versao {SCADA_NMR5_tool.APP_VERSION}") and lines[1] == "primeiro"
+    assert lines[3] == "Traceback (most recent call last):" and lines[-1] == "ValueError: segundo"
+    # stderr still gets both: the message, and the traceback from Python's own hook.
+    err = capsys.readouterr().err
+    assert err.startswith("primeiro\n") and err.rstrip().endswith("ValueError: segundo")
+    # A folder that cannot be created (a file is in the way): said on stderr, the app goes on.
+    SCADA_NMR5_tool.append_log(folder / "nmr5-rtu-bitbyte-python-erro.log" / "x", "nada")
+    assert "log not written" in capsys.readouterr().err
+
+
 def test_license_is_gpl_2_or_later_everywhere():
     # LICENSE is the GPL v2 text of every NMR5 repo, byte for byte (.gitattributes keeps its CRLF).
     text = (ROOT / "LICENSE").read_bytes()

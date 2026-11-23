@@ -5,7 +5,8 @@ import json
 import os
 import re
 import sys
-from datetime import date
+import traceback
+from datetime import date, datetime
 from functools import partial
 from pathlib import Path
 from typing import TypeIs, cast
@@ -149,6 +150,45 @@ ROW_14, ROW_13 = 32, 30
 # Menu bar of the Rust app: 28 px and the line under it; every menu in an 80 px slot, its name 12 px in.
 MENU_BAR_H = 28
 MENU_SLOT = 80
+# Error log, the same rule as the Rust app (lib.rs): the exe runs without a console, so errors go to this file too.
+LOG_FILE = "nmr5-rtu-bitbyte-python-erro.log"
+
+
+def log_dir():
+    """Folder of the error log: Windows %LOCALAPPDATA%\\NMR5, else $XDG_STATE_HOME/nmr5 or ~/.local/state/nmr5."""
+    env = os.environ
+    if sys.platform == "win32":
+        return Path(env["LOCALAPPDATA"], "NMR5") if env.get("LOCALAPPDATA") else None
+    if env.get("XDG_STATE_HOME"):
+        return Path(env["XDG_STATE_HOME"], "nmr5")
+    return Path(env["HOME"], ".local", "state", "nmr5") if env.get("HOME") else None
+
+
+def append_log(folder, report):
+    """Append one report to the log in `folder` (created if missing). A log that cannot be written says so on stderr
+    and the app goes on."""
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        with open(folder / LOG_FILE, "a", encoding="utf-8") as log:
+            log.write(report + "\n")
+    except OSError as error:
+        print(f"log not written: {error}", file=sys.stderr)
+
+
+def log_error(text, echo=True):
+    """A problem a run without a terminal would lose: on stderr (`echo`) and in the log, after a line with the time
+    and the version."""
+    if echo:
+        print(text, file=sys.stderr)
+    folder = log_dir()
+    if folder is not None:
+        append_log(folder, f"---- {datetime.now().isoformat(' ', 'seconds')}, versao {APP_VERSION}\n{text}")
+
+
+def log_exception(kind, value, tb):
+    """sys.excepthook (the Rust panic hook): the traceback goes to the log, then Python's own hook prints it."""
+    log_error("".join(traceback.format_exception(kind, value, tb)).rstrip(), echo=False)
+    sys.__excepthook__(kind, value, tb)
 
 
 def build_label(path=BUILD_INFO_PATH):
@@ -369,7 +409,7 @@ def open_guide_in_browser():
     """The same guide in the default browser (Ajuda > Guia no navegador and the button of the guide window)."""
     page = GUIDE_DIR / "guia.html"
     if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(page))):
-        print(f"Guia NMR5: no browser opened {page}", file=sys.stderr)
+        log_error(f"Guia NMR5: no browser opened {page}")
 
 
 def column_needs(headers, rows):
@@ -1226,7 +1266,7 @@ class App(QMainWindow):
         # A settings file that cannot be written only loses the choice (as the Rust app, which logs it).
         self.settings.sync()
         if self.settings.status() != QSettings.Status.NoError:
-            print(f"theme not saved: {self.settings.fileName()}", file=sys.stderr)
+            log_error(f"theme not saved: {self.settings.fileName()}")
 
     def cycle_theme(self):
         keys = list(theme.THEMES)
@@ -1469,8 +1509,8 @@ class DisplayWarningDialog(QDialog):
 
 
 def show_display_warning(window, warning):
-    # Terminal (the app's log) and the dialog: the same text, repeated at every start while the cause stays.
-    print(warning.text(), file=sys.stderr)
+    # Terminal, log file and the dialog: the same text, repeated at every start while the cause stays.
+    log_error(warning.text())
     window.display_warning = DisplayWarningDialog(window, warning)
     window.display_warning.open()
 
@@ -1484,11 +1524,12 @@ def argument(name):
 
 
 def main():
+    sys.excepthook = log_exception
     choice = None
     if sys.platform.startswith("linux"):
         choice = display_mode.choose()
         if choice.error:
-            print(choice.error, file=sys.stderr)
+            log_error(choice.error)
             sys.exit(2)
     # Exact scale factors (125%, 150%): Qt draws text and widgets at the real DPI, no rounding nor bitmap stretch.
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)

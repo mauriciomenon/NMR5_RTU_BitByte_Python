@@ -71,6 +71,9 @@ Interface nova, a mesma do app Rust 1.0.0.
 - Texto selecionado nos campos com a cor de selecao do tema, como no app Rust (era um azul fixo, cerca de 2:1 nos
   temas escuros).
 - Barra de menus: menu aberto na cor de selecao do tema e item sob o mouse na cor de destaque, como no app Rust.
+- Erros inesperados e avisos tambem vao para `nmr5-rtu-bitbyte-python-erro.log` (Windows `%LOCALAPPDATA%\NMR5`,
+  Linux e macOS `$XDG_STATE_HOME/nmr5` ou `~/.local/state/nmr5`), como no app Rust: o exe sem console perdia todo
+  erro. Um erro inesperado nao fecha mais o app.
 
 ### Removido
 - Limites de corrente livres, a lista `Entrada`, os botoes `Calcular` e `Range pelo BIAS/SCALE` e as janelas de
