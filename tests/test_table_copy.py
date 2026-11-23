@@ -125,10 +125,6 @@ def test_filter_hides_rows_and_hidden_rows_are_not_copied(table):
         "UTR202\tGIS 500 kV\t127,6",
     ]
 
-    # Text that is not on screen (conductors of a closed cable group) can keep a row.
-    table_copy.filter_rows(table, "verde", lambda row: ["Verde"] if row == 2 else [])
-    assert [table.isRowHidden(row) for row in range(3)] == [True, True, False]
-
     table_copy.filter_rows(table, "")
     assert not any(table.isRowHidden(row) for row in range(3))
 

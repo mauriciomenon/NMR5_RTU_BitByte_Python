@@ -159,11 +159,8 @@ def install_field(field):
     field.customContextMenuRequested.connect(show)
 
 
-def filter_rows(table, text, extra_cells=None):
-    """Show only the rows with the text in any column; extra_cells(row) adds text that is not on screen."""
+def filter_rows(table, text):
+    """Show only the rows with the text in any column."""
     needle = fold(text.strip())
     for row in range(table.rowCount()):
-        cells = _row_cells(table, row)
-        if extra_cells is not None:
-            cells += extra_cells(row)
-        table.setRowHidden(row, not row_matches(cells, needle))
+        table.setRowHidden(row, not row_matches(_row_cells(table, row), needle))

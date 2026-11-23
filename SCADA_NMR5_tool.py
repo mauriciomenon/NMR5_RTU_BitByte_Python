@@ -133,11 +133,11 @@ ANALOG_NOTE = ("Legenda: Valor de ENG → Valor de Engenharia", "SCADA: SCADA (I
 # Hover text of every "ENG" (engineering units) label.
 ENG_TIP = "Unidades de Engenharia"
 IN_SCALE = "Dentro da escala"
+# Room before and after the text of a table cell, the same as "QTableWidget::item" in style.qss.
+CELL_PADDING = 12
 # One tab of a legend line; widest content of a tab (a maximized window keeps the layout, the rest stays empty) and
 # the height where the Pontos Digitais tab, which spreads its blocks over the height, stops growing.
 TAB_W = 32
-# Room before and after the text of a table cell, the same as "QTableWidget::item" in style.qss.
-CELL_PADDING = 12
 MAX_W = 1240
 MAX_TAB_H = 680
 FIELD_W = 140
