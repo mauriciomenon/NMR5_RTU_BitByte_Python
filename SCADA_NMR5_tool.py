@@ -120,7 +120,7 @@ SETTINGS_ORG = "NMR5"
 TAB_NAMES = ("Pontos Analógicos", bitbyte_logic.TAB, "Localização das UTRs", "Canais e Protocolos", "Cabos")
 ANALOG_HEADERS = ("Ponto", "Valor de ENG", "Corrente (mA)", "INT16", "HEX16", "SCADA")
 # Legend under the calculator table, two entries two tabs apart.
-ANALOG_NOTE = ("Legenda: valor de ENG: Valor de Engenharia", "SCADA: SCADA (INT16 → ENG)")
+ANALOG_NOTE = ("Legenda: Valor de ENG → Valor de Engenharia", "SCADA: SCADA (INT16 → ENG)")
 # Hover text of every "ENG" (engineering units) label.
 ENG_TIP = "Unidades de Engenharia"
 IN_SCALE = "Dentro da escala"
@@ -706,7 +706,9 @@ class DataTable(QTableWidget):
         self.setShowGrid(False)
         self.setWordWrap(False)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        # No scroll bars, as in the Rust app: the wheel and the keys still scroll the rows.
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         header = cast(QHeaderView, self.horizontalHeader())
         header.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         header.setSectionsClickable(True)
@@ -722,7 +724,6 @@ class DataTable(QTableWidget):
         # No row numbers, as in the Rust app.
         vertical.setVisible(False)
         if not scroll:
-            self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def set_rows(self, rows, alignment="kind", bold_row=None):

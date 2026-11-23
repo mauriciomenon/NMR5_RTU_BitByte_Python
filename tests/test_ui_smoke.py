@@ -614,7 +614,9 @@ def test_table_columns_fill_the_table_and_no_text_is_cut(window, qapp):
         window.tabs.setCurrentIndex(index)
         qapp.processEvents()
         widths = [table.columnWidth(column) for column in range(table.columnCount())]
-        assert sum(widths) == table.viewport().width(), index
+        # No scroll bar takes room (Rust app): the columns fill the table inside its 1 px border.
+        assert sum(widths) == table.viewport().width() == table.width() - 2, index
+        assert not table.verticalScrollBar().isVisible() and not table.horizontalScrollBar().isVisible(), index
         metrics = table.fontMetrics()
         for column, width in enumerate(widths):
             longest = max(metrics.horizontalAdvance(row[column]) for row in texts(table))
@@ -628,6 +630,13 @@ def test_table_columns_fill_the_table_and_no_text_is_cut(window, qapp):
     widths = [window.rtu_table.columnWidth(column) for column in range(8)]
     expected = [int(w) for w in fit_widths(need, window.rtu_table.viewport().width())]
     assert widths[:-1] == expected[:-1] and widths[4] > widths[0] == widths[1] == widths[7] - (widths[7] - expected[7])
+    # Without a scroll bar the wheel still scrolls the rows.
+    bar = window.channel_table.verticalScrollBar()
+    window.tabs.setCurrentIndex(3)
+    qapp.processEvents()
+    assert bar.maximum() > 0
+    window.channel_table.scrollToBottom()
+    assert bar.value() == bar.maximum()
 
 
 def test_menu_bar_and_window_titles_follow_the_rust_app(window, qapp):
