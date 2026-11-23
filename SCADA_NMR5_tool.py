@@ -35,6 +35,7 @@ from PyQt6.QtGui import (
     QIcon,
     QImage,
     QKeySequence,
+    QPainter,
     QPalette,
     QTextDocument,
 )
@@ -168,8 +169,8 @@ THEME_ACCENTS = {
     "gruvbox": ("#fe8019", "#fabd2f"),
     "dark": ("#7aa2f7", "#9cc1ff"),
     "light": ("#2563eb", "#3b82f6"),
-    "gray": ("#4b6f8f", "#5f86aa"),
-    "blue": ("#1d64b7", "#2f7ed3"),
+    "gray": ("#2d4a63", "#4b6f8f"),
+    "blue": ("#5fa8ff", "#8fc2ff"),
     "dracula": ("#bd93f9", "#ff79c6"),
     "rust": ("#2563eb", "#3b82f6"),
 }
@@ -463,7 +464,7 @@ QScrollBar:vertical, QScrollBar:horizontal { background: #e5eaf2; }
     # Colors of the Rust app (main.rs, input.rs): white menu bar, fields, buttons and tables on a light gray window.
     "rust": """
 QMainWindow, QDialog, QWidget { background: #f2f3f7; color: #1f2a32; }
-QDialog, QDialog QWidget { background: #ffffff; }
+QDialog, QDialog QWidget, ChartWindow, ChartWindow QWidget { background: #ffffff; }
 QMenuBar { background: #ffffff; }
 QLabel { color: #1f2a32; }
 QLineEdit { background: #ffffff; color: #1f2a32; border-color: #b8c0cc; }
@@ -667,6 +668,8 @@ class SwatchDelegate(QStyledItemDelegate):
 
     SWATCH = 10
     GAP = 8
+    # Square border: the theme's line color (apply_theme sets it), as the Rust app.
+    border = QColor(THEME_COLORS[DEFAULT_THEME]["line"])
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -693,11 +696,10 @@ class SwatchDelegate(QStyledItemDelegate):
         square = QRectF(left, cell.center().y() - self.SWATCH / 2, self.SWATCH, self.SWATCH)
         painter.save()
         painter.setClipRect(cell)
-        painter.fillRect(square, QColor(swatch))
-        border = QColor(text_color)
-        border.setAlpha(110)
-        painter.setPen(border)
-        painter.drawRect(square)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(self.border)
+        painter.setBrush(QColor(swatch))
+        painter.drawRoundedRect(square, 2, 2)
         painter.setPen(text_color)
         painter.setFont(opt.font)
         text_rect = QRectF(square.right() + self.GAP, cell.top(), cell.right() - square.right(), cell.height())
@@ -943,6 +945,8 @@ class AnalogTab(QWidget):
         super().__init__()
         self.calc = Calc()
         self.chart_window = None
+        # THEME_COLORS entry of the theme on screen (apply_theme -> set_colors).
+        self.chart_colors = THEME_COLORS[DEFAULT_THEME]
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 24, 0, 0)
         # Escala and Valor are closer to each other (16 px) than to the blocks around them (24 px).
@@ -1081,20 +1085,21 @@ class AnalogTab(QWidget):
             self.chart_window.refresh()
 
     def set_colors(self, colors):
-        self.chart_colors = (colors["primary"], colors["point"], colors["error"])
-        self.chart.set_colors(*self.chart_colors)
+        self.chart_colors = colors
+        self.chart.set_colors(colors)
         if self.chart_window is not None:
-            self.chart_window.chart.set_colors(*self.chart_colors)
+            self.chart_window.chart.set_colors(colors)
             self.chart_window.refresh()
 
     def show_chart(self):
         if self.chart_window is None:
-            window = self.chart_window = ChartWindow(self.window(), self.calc)
-            window.chart.set_colors(*self.chart_colors)
+            window = self.chart_window = ChartWindow(self.calc)
+            window.chart.set_colors(self.chart_colors)
             window.chart.dragged.connect(lambda raw: self.edit("int16", str(raw)))
         self.chart_window.refresh()
         self.chart_window.show()
         self.chart_window.raise_()
+        self.chart_window.activateWindow()
         self.chart_window.activateWindow()
 
 
@@ -1372,7 +1377,10 @@ class App(QMainWindow):
         self.settings.sync()
         if self.settings.status() != QSettings.Status.NoError:
             print(f"theme not saved: {self.settings.fileName()}", file=sys.stderr)
-        self.setStyleSheet(self.base_style + THEME_STYLE_OVERRIDES[theme_name] + theme_style(theme_name))
+        # The whole app, as the Rust palette: every window (main, chart, dialogs) takes the theme.
+        cast(QApplication, QApplication.instance()).setStyleSheet(
+            self.base_style + THEME_STYLE_OVERRIDES[theme_name] + theme_style(theme_name)
+        )
         accent, hover = THEME_ACCENTS[theme_name]
         self.theme_button.setStyleSheet(
             f"""
@@ -1395,6 +1403,7 @@ QPushButton#themeCycleButton:hover {{
         for name, action in self.theme_actions.items():
             action.setChecked(name == theme_name)
         DataTable.found_color = QColor(THEME_COLORS[theme_name]["found"])
+        SwatchDelegate.border = QColor(THEME_COLORS[theme_name]["line"])
         # The new font metrics and borders change what each column needs; marks of "Ir" take the new color.
         for table in self.tables:
             table.mark(table.found)
@@ -1457,7 +1466,8 @@ QPushButton#themeCycleButton:hover {{
             layout.addWidget(label)
             return label
 
-        line(APP_TITLE, "aboutTitle")
+        # 20 px title: a GPUI line of 1.618 x 20 = 32 px, as about.rs.
+        line(APP_TITLE, "aboutTitle").setMinimumHeight(32)
         line(f"Versão {APP_VERSION} - {build_label()}", "aboutVersion")
         line(APP_FUNCTION, "aboutMuted")
         line(f"Python {versions['python']}, PyQt6 {versions['pyqt6']} (Qt {versions['qt']})", top=8)
@@ -1475,6 +1485,7 @@ QPushButton#themeCycleButton:hover {{
             label = QLabel(name)
             label.setObjectName("aboutMuted")
             label.setFixedWidth(60)
+            label.setMinimumHeight(LINE_14)
             link = QLabel(self.about_link(url))
             link.setObjectName("aboutLink")
             link.setTextFormat(Qt.TextFormat.RichText)
@@ -1483,7 +1494,8 @@ QPushButton#themeCycleButton:hover {{
             row.addWidget(label)
             row.addWidget(link, 1)
             layout.addLayout(row)
-        layout.addStretch(1)
+        # OK 12 px under the links (about.rs mt_3), not pushed to the bottom.
+        layout.addSpacing(4)
         ok = QPushButton("OK")
         ok.setObjectName("primaryButton")
         ok.setDefault(True)
@@ -1492,6 +1504,7 @@ QPushButton#themeCycleButton:hover {{
         ok_row.addStretch(1)
         ok_row.addWidget(ok)
         layout.addLayout(ok_row)
+        layout.addStretch(1)
         self.about_dialog = dialog
         # Window-modal without a nested event loop: the main window stays responsive to automation.
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -1646,7 +1659,8 @@ def show_display_warning(window, warning):
 
 def argument(name):
     """Value after `name` on the command line, or None. Capture scripts: "--tab N" opens tab N (0-4) and
-    "--theme NAME" a theme for this run; "--chart" opens the chart window."""
+    "--theme NAME" a theme for this run; "--chart" / "--about" open the chart window / Ajuda > Sobre, as the Rust
+    app."""
     args = sys.argv
     return args[args.index(name) + 1] if name in args[:-1] else None
 
@@ -1677,6 +1691,8 @@ def main():
     window.show()
     if "--chart" in sys.argv:
         window.analog_tab.show_chart()
+    if "--about" in sys.argv:
+        window.show_about()
     warning = None
     if os.environ.get(display_mode.PREVIEW_VAR) == "1":
         warning = display_mode.preview_warning()

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QPainter, QPalette, QPen
-from PyQt6.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from analog_logic import (
     RAW_MAX,
@@ -127,8 +127,9 @@ class ChartWidget(QWidget):
         self.calc = calc
         self.full = full
         self.dragging = False
-        # (line, table points, calculator value): set by the theme.
-        self.colors = ("#2563eb", "#1e3a8a", "#b91c1c")
+        # The theme's THEME_COLORS entry, as the Rust chart reads its palette: "primary" (scale line), "point" (table
+        # points), "error" (calculator value), "line" (frame) and "muted" (zero dashes, mA row). Rust theme first.
+        self.colors = {"primary": "#2563eb", "point": "#1e3a8a", "error": "#b91c1c", "line": "#a9b2bd", "muted": "#5b6773"}
         if full:
             self.setFixedSize(W, H)
         else:
@@ -136,8 +137,8 @@ class ChartWidget(QWidget):
             self.setMinimumWidth(240)
             self.setMaximumWidth(W)
 
-    def set_colors(self, line, point, current):
-        self.colors = (line, point, current)
+    def set_colors(self, colors):
+        self.colors = colors
         self.update()
 
     def geometry_now(self):
@@ -171,11 +172,12 @@ class ChartWidget(QWidget):
             painter.setPen(text)
             painter.drawText(QRectF(0, 0, self.width(), 24), Qt.AlignmentFlag.AlignLeft, INVALID_SCALE)
             return
-        faint, border, muted = (QColor(text) for _ in range(3))
+        # Grid: the text at alpha 40 (the Rust palette's grid is the same mix); frame and dashes: the theme roles.
+        faint = QColor(text)
         faint.setAlpha(40)
-        border.setAlpha(110)
-        muted.setAlpha(170)
-        line_color, point_color, current_color = (QColor(c) for c in self.colors)
+        border, muted, line_color, point_color, current_color = (
+            QColor(self.colors[key]) for key in ("line", "muted", "primary", "point", "error")
+        )
         x0, x1, y0, y1 = LEFT, g.w - RIGHT, TOP, g.h - BOTTOM
 
         def stroke(width, color, start, end, dash=None):
@@ -264,27 +266,36 @@ def pair(label, value, color=None):
     return f'<b>{label}</b> <b style="color: {color};">{value}</b>'
 
 
-class ChartWindow(QDialog):
+class ChartWindow(QWidget):
     """Title, large chart and, under a separator, the range line and the calculated value line, all centered. It
-    always follows the calculator of the main window."""
+    always follows the calculator of the main window. Its own window, as the Rust app: minimize, maximize, behind or
+    in front of the main window; the app theme reaches it through the QApplication style sheet."""
 
-    def __init__(self, parent, calc):
-        super().__init__(parent)
+    def __init__(self, calc):
+        super().__init__()
         self.calc = calc
+        # Closing the main window still ends the app while the chart is open.
+        self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
         self.setWindowTitle(WINDOW_TITLE)
+        # As chart.rs: 20 px around, 16 px under the title, 8 px between the chart, the line and the two text lines.
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(16)
         title = QLabel(TITLE)
         title.setObjectName("chartTitle")
         title.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        # 17 px title: a GPUI line of 1.618 x 17 = 28 px.
+        title.setMinimumHeight(28)
         layout.addWidget(title)
+        body = QVBoxLayout()
+        body.setSpacing(8)
+        layout.addLayout(body)
         self.chart = ChartWidget(calc, full=True)
-        layout.addWidget(self.chart, 0, Qt.AlignmentFlag.AlignHCenter)
+        body.addWidget(self.chart, 0, Qt.AlignmentFlag.AlignHCenter)
         separator = QFrame()
         separator.setObjectName("sectionLine")
         separator.setFixedHeight(1)
-        layout.addWidget(separator)
+        body.addWidget(separator)
         # Three groups a tab apart on each line.
         self.summary = [QLabel() for _ in range(3)]
         self.value = [QLabel() for _ in range(3)]
@@ -296,7 +307,7 @@ class ChartWindow(QDialog):
                 label.setTextFormat(Qt.TextFormat.RichText)
                 row.addWidget(label)
             row.addStretch(1)
-            layout.addLayout(row)
+            body.addLayout(row)
         layout.addStretch(1)
         self.resize(W + 40, H + 190)
         self.refresh()
@@ -320,7 +331,7 @@ class ChartWindow(QDialog):
         if raw is None:
             values = ("", "INT16 inválido.", "")
         else:
-            red = self.chart.colors[2]
+            red = self.chart.colors["error"]
             values = (
                 "<b>Valor Calculado:</b>" + gap + pair("INT16:", raw, red),
                 pair("HEX16:", f"0x{raw & 0xFFFF:04x}", red),

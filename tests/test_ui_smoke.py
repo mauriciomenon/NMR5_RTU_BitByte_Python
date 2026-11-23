@@ -190,7 +190,7 @@ def test_guide_html_loads_with_all_figures_and_internal_links(window, qapp, monk
 def test_chosen_theme_comes_back_on_the_next_run(qapp):
     first = SCADA_NMR5_tool.App()
     first.theme_actions["dracula"].trigger()
-    assert "#282a36" in first.styleSheet()
+    assert "#282a36" in QApplication.instance().styleSheet()
     first.close()
 
     second = SCADA_NMR5_tool.App()
@@ -216,7 +216,7 @@ def test_every_theme_has_its_readable_pair_of_scale_colors_and_no_loud_fill(wind
         # "dark" is style.qss itself; the other themes paint over it.
         override = re.search(r"QWidget \{ background: (#\w+)", SCADA_NMR5_tool.THEME_STYLE_OVERRIDES[name])
         background = QColor(override.group(1) if override else "#202224")
-        assert background.name() in window.styleSheet()
+        assert background.name() in QApplication.instance().styleSheet()
         for key in ("ok", "bad", "error", "muted"):
             assert contrast_ratio(QColor(colors[key]), background) >= 4.5, (name, key)
         assert contrast_ratio(QColor(colors["on_primary"]), QColor(colors["primary"])) >= 3, name
@@ -240,10 +240,12 @@ def test_every_theme_has_its_readable_pair_of_scale_colors_and_no_loud_fill(wind
         # The loud accent of a theme (Gruvbox orange) stays where it already was: the theme button and the links.
         accent = SCADA_NMR5_tool.THEME_ACCENTS[name][0]
         assert name in ("light", "gray", "rust") or accent not in SCADA_NMR5_tool.theme_style(name), name
+        # Links (Sobre, the Linux notice) are text in the accent color on the window.
+        assert contrast_ratio(QColor(accent), background) >= 4.5, (name, "links")
     # "rust" is the palette of the Rust app: white tables and buttons, its blue, lines and scale colors.
     rust = SCADA_NMR5_tool.THEME_COLORS["rust"]
     assert (rust["primary"], rust["line"], rust["ok"], rust["bad"]) == ("#2563eb", "#a9b2bd", "#2e6b3f", "#8f2d2d")
-    assert "QTableWidget { background: #ffffff; alternate-background-color: #ffffff;" in window.styleSheet()
+    assert "QTableWidget { background: #ffffff; alternate-background-color: #ffffff;" in QApplication.instance().styleSheet()
     # "Claro" keeps the look it had before the Rust theme came.
     assert "QPushButton { background: #edf2f7;" in SCADA_NMR5_tool.THEME_STYLE_OVERRIDES["light"]
 
@@ -320,6 +322,9 @@ def test_chart_follows_the_calculator_and_the_red_point_can_be_dragged(window, q
     actions_of(menus_of(window)["Exibir"])["Gráfico da escala"].trigger()
     chart_window = tab.chart_window
     assert chart_window.isVisible() and chart_window.windowTitle() == "Gráfico da escala - NMR5 RTU BitByte"
+    # Its own window, as the Rust app: no owner keeping it on top, closing it never ends the app.
+    assert chart_window.isWindow() and chart_window.parent() is None
+    assert not chart_window.testAttribute(Qt.WidgetAttribute.WA_QuitOnClose)
     assert analog_chart.TITLE == "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia"
     labels = [label.text() for label in chart_window.findChildren(QLabel) if label.isVisibleTo(chart_window)]
     plain = [re.sub(r"<[^>]+>|&nbsp;", " ", text).split() for text in labels]
