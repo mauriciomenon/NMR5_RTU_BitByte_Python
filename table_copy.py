@@ -42,6 +42,9 @@ def _row_cells(table, row):
 def _selected_items(table):
     # Rows hidden by the filter can still hold an old selection: they are not copied.
     items = [item for item in table.selectedItems() if not table.isRowHidden(item.row())]
+    if not items:
+        # After "Ir": the cells it marked (DataTable.found), as in the Rust app.
+        items = list(getattr(table, "found", ()))
     current = table.currentItem()
     if not items and current is not None and not table.isRowHidden(current.row()):
         items = [current]
@@ -144,6 +147,18 @@ def install(table, extra=None):
     header.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
     header.customContextMenuRequested.connect(lambda pos: _show(header_menu(table), header.mapToGlobal(pos)))
     table.itemDoubleClicked.connect(lambda _item: copy_value(table))
+
+
+def install_field(field):
+    """Right click on a text field, as in the Rust app: only "Copiar valor" (its selection, or all of its text)."""
+    field.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+
+    def show(pos):
+        menu = QMenu(field)
+        _add(menu, "Copiar valor", lambda: copy_text(field.selectedText() or field.text()))
+        _show(menu, field.mapToGlobal(pos))
+
+    field.customContextMenuRequested.connect(show)
 
 
 def filter_rows(table, text, extra_cells=None):

@@ -103,6 +103,7 @@ try {
         --specpath (Join-Path $StageBuildDir "spec") `
         --add-data "$(Join-Path $RootDir 'style.qss');." `
         --add-data "$(Join-Path $RootDir 'guia');guia" `
+        --add-data "$(Join-Path $RootDir 'assets\process-icon1.ico');assets" `
         --add-data "$BuildInfo;." `
         (Join-Path $RootDir "SCADA_NMR5_tool.py")
     if ($LASTEXITCODE) { throw "pyinstaller failed ($LASTEXITCODE)" }

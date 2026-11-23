@@ -238,6 +238,7 @@ run_pyinstaller() {
             --specpath "$stage_build_dir/spec-$product_name" \
             --add-data "$root_dir/style.qss:." \
             --add-data "$root_dir/guia:guia" \
+            --add-data "$root_dir/assets/process-icon1.ico:assets" \
             --add-data "$stage_build_dir/build_info.json:." \
             "$@" \
             "$root_dir/SCADA_NMR5_tool.py"

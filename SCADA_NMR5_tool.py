@@ -13,7 +13,10 @@ from typing import TypeIs, cast
 from PyQt6.QtCore import (
     PYQT_VERSION_STR,
     QT_VERSION_STR,
+    QAbstractItemModel,
     QCoreApplication,
+    QItemSelection,
+    QItemSelectionModel,
     QRectF,
     QSettings,
     QSize,
@@ -29,6 +32,7 @@ from PyQt6.QtGui import (
     QFont,
     QFontMetrics,
     QFontMetricsF,
+    QIcon,
     QImage,
     QKeySequence,
     QPalette,
@@ -115,6 +119,10 @@ BUILD_INFO_PATH = Path(__file__).with_name("build_info.json")
 # Guia NMR5 (same generated content in the 5 apps), next to this file in the source tree and in every build.
 GUIDE_DIR = Path(__file__).with_name("guia")
 GUIDE_TITLE = "Guia NMR5"
+# Icon of every window (16 to 256 px; 16-24 px only "NMR5"); the builds copy it to assets/ beside this file.
+ICON_PATH = Path(__file__).parent / "assets" / "process-icon1.ico"
+# Name of the installed .desktop file: Wayland takes the window icon from it.
+DESKTOP_FILE = "nmr5-rtu-bitbyte-python"
 SETTINGS_ORG = "NMR5"
 # Tab names, in order (Exibir menu, Ctrl+1 to Ctrl+5).
 TAB_NAMES = ("Pontos Analógicos", bitbyte_logic.TAB, "Localização das UTRs", "Canais e Protocolos", "Cabos")
@@ -153,6 +161,8 @@ THEME_NAMES = {
     "rust": "Rust",
 }
 AVAILABLE_THEMES = tuple(THEME_NAMES)
+# Theme of a first run (or of an unknown saved value), the same in every app: the light theme of the Rust app.
+DEFAULT_THEME = "rust"
 THEME_ACCENTS = {
     "gruvbox": ("#fe8019", "#fabd2f"),
     "dark": ("#7aa2f7", "#9cc1ff"),
@@ -163,36 +173,36 @@ THEME_ACCENTS = {
     "rust": ("#2563eb", "#3b82f6"),
 }
 # Per theme: primary (Converter, chosen option, chosen tab, chart line) and its text, table and section lines,
-# secondary text, the "inside the scale" / "outside the scale" pair, error text and the chart's table points.
-# "rust" is the Rust app's palette.
+# secondary text, the "inside the scale" / "outside the scale" pair, error text, the chart's table points and the
+# text of the cells "Ir" found (no background, owner 23/11). "rust" is the Rust app's palette.
 THEME_COLORS = {
     "gruvbox": {
         "primary": "#458588", "on_primary": "#fbf1c7", "line": "#665c54", "muted": "#bdae93",
-        "ok": "#b8bb26", "bad": "#fb5a45", "error": "#fb5a45", "point": "#83a598",
+        "ok": "#b8bb26", "bad": "#fb5a45", "error": "#fb5a45", "point": "#83a598", "found": "#fabd2f",
     },
     "dark": {
         "primary": "#3d6fd1", "on_primary": "#ffffff", "line": "#4c535a", "muted": "#b8c0c7",
-        "ok": "#8fcf9f", "bad": "#f08a8a", "error": "#f08a8a", "point": "#9cc1ff",
+        "ok": "#8fcf9f", "bad": "#f08a8a", "error": "#f08a8a", "point": "#9cc1ff", "found": "#9cc1ff",
     },
     "light": {
         "primary": "#2563eb", "on_primary": "#ffffff", "line": "#a9b2bd", "muted": "#5b6773",
-        "ok": "#2e6b3f", "bad": "#8f2d2d", "error": "#b91c1c", "point": "#1e3a8a",
+        "ok": "#2e6b3f", "bad": "#8f2d2d", "error": "#b91c1c", "point": "#1e3a8a", "found": "#2563eb",
     },
     "gray": {
         "primary": "#4b6f8f", "on_primary": "#ffffff", "line": "#8f969f", "muted": "#4a535c",
-        "ok": "#2e6b3f", "bad": "#8f2d2d", "error": "#b91c1c", "point": "#2d4a63",
+        "ok": "#2e6b3f", "bad": "#8f2d2d", "error": "#b91c1c", "point": "#2d4a63", "found": "#2563eb",
     },
     "blue": {
         "primary": "#3e84ad", "on_primary": "#ffffff", "line": "#4d7190", "muted": "#c3d7ea",
-        "ok": "#9fdcae", "bad": "#ffb0a8", "error": "#ffb0a8", "point": "#cfe6ff",
+        "ok": "#9fdcae", "bad": "#ffb0a8", "error": "#ffb0a8", "point": "#cfe6ff", "found": "#fabd2f",
     },
     "dracula": {
         "primary": "#6272a4", "on_primary": "#f8f8f2", "line": "#6272a4", "muted": "#c0c4d6",
-        "ok": "#50fa7b", "bad": "#ff5555", "error": "#ff5555", "point": "#8be9fd",
+        "ok": "#50fa7b", "bad": "#ff5555", "error": "#ff5555", "point": "#8be9fd", "found": "#f1fa8c",
     },
     "rust": {
         "primary": "#2563eb", "on_primary": "#ffffff", "line": "#a9b2bd", "muted": "#5b6773",
-        "ok": "#2e6b3f", "bad": "#8f2d2d", "error": "#b91c1c", "point": "#1e3a8a",
+        "ok": "#2e6b3f", "bad": "#8f2d2d", "error": "#b91c1c", "point": "#1e3a8a", "found": "#2563eb",
     },
 }  # fmt: skip
 
@@ -696,9 +706,17 @@ class DataTable(QTableWidget):
     whenever the size, the rows or the font change. `scroll`: the table fills the height left and scrolls; else it
     takes the height of its rows."""
 
+    # Text color of the cells "Ir" found (THEME_COLORS "found"); apply_theme sets it.
+    found_color = QColor(THEME_COLORS["rust"]["found"])
+
     def __init__(self, headers, scroll=True, row_height=ROW_14):
         super().__init__()
         self.scrolls = scroll
+        self.found = []
+        # One cell at a time, as in the Rust app; Selecionar tudo still takes the whole table (selectAll below).
+        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        # A click on any cell ends the marks of "Ir", as in the Rust app.
+        self.cellPressed.connect(lambda _row, _column: self.mark([]))
         self.setColumnCount(len(headers))
         self.setHorizontalHeader(MathHeader(Qt.Orientation.Horizontal, self))
         self.setHorizontalHeaderLabels(list(headers))
@@ -731,6 +749,8 @@ class DataTable(QTableWidget):
         centered). `bold_row`: index of a row shown in bold."""
         sorting = self.isSortingEnabled()
         self.setSortingEnabled(False)
+        # The marked items are about to be replaced.
+        self.found = []
         self.setRowCount(len(rows))
         for row_index, row in enumerate(rows):
             for column, text in enumerate(row[: self.columnCount()]):
@@ -744,6 +764,21 @@ class DataTable(QTableWidget):
         self.align(rows, alignment)
         self.setSortingEnabled(sorting)
         self.fit()
+
+    def mark(self, items):
+        """Cells "Ir" found: their text in the theme's found color, no background (owner 23/11)."""
+        for item in self.found:
+            item.setData(Qt.ItemDataRole.ForegroundRole, None)
+        self.found = items
+        for item in items:
+            item.setForeground(self.found_color)
+
+    def selectAll(self):
+        # SingleSelection makes Qt's selectAll do nothing; the selection model still takes every cell.
+        if self.rowCount() and self.columnCount():
+            model = cast(QAbstractItemModel, self.model())
+            whole = QItemSelection(model.index(0, 0), model.index(self.rowCount() - 1, self.columnCount() - 1))
+            cast(QItemSelectionModel, self.selectionModel()).select(whole, QItemSelectionModel.SelectionFlag.Select)
 
     def align(self, rows, alignment):
         for column in range(self.columnCount()):
@@ -842,7 +877,7 @@ class CableTable(DataTable):
 
 
 class SearchRow(QWidget):
-    """Search field of one table: typing filters its rows; "Ir" also selects the matching cells."""
+    """Search field of one table: typing filters its rows; "Ir" also marks the matching cells (DataTable.mark)."""
 
     def __init__(self, table):
         super().__init__()
@@ -855,6 +890,7 @@ class SearchRow(QWidget):
         self.input.setObjectName("searchInput")
         self.input.setAccessibleName("Pesquisar")
         self.input.setClearButtonEnabled(True)
+        table_copy.install_field(self.input)
         self.input.textChanged.connect(self.apply)
         self.input.returnPressed.connect(self.select)
         self.active = QLabel("Filtro ativo")
@@ -874,23 +910,23 @@ class SearchRow(QWidget):
     def apply(self):
         text = self.input.text()
         self.active.setVisible(bool(text.strip()))
+        self.table.mark([])
         table_copy.filter_rows(self.table, text)
 
     def select(self):
+        # No scroll to the first mark, as in the Rust app: the filter already leaves only the matching rows.
         needle = table_copy.fold(self.input.text().strip())
         table = self.table
         table.clearSelection()
-        if not needle:
-            return
-        first = None
-        for row in range(table.rowCount()):
-            for column in range(table.columnCount()):
-                item = table.item(row, column)
-                if item is not None and not table.isRowHidden(row) and needle in table_copy.fold(item.text()):
-                    item.setSelected(True)
-                    first = first or item
-        if first is not None:
-            table.scrollToItem(first)
+        cells = (table.item(row, column) for row in range(table.rowCount()) for column in range(table.columnCount()))
+        table.mark(
+            [
+                item
+                for item in cells
+                if needle and item is not None and not table.isRowHidden(item.row())
+                and needle in table_copy.fold(item.text())
+            ]
+        )
 
 
 class AnalogTab(QWidget):
@@ -989,6 +1025,7 @@ class AnalogTab(QWidget):
                 label.setToolTip(ENG_TIP)
             field = self.fields[name] = QLineEdit(self.calc.text[name])
             field.setAccessibleName(FIELD_LABELS[name])
+            table_copy.install_field(field)
             field.setFixedSize(FIELD_W, FIELD_H)
             # BIAS and SCALE are the result of the scale (what goes to the database): result box.
             if name in ("bias", "scale"):
@@ -1106,6 +1143,7 @@ class DigitalTab(QWidget):
         name.setFixedWidth(150)
         entry = QLineEdit()
         entry.setAccessibleName(label)
+        table_copy.install_field(entry)
         entry.setFixedWidth(170)
         button = QPushButton(bitbyte_logic.CONVERT)
         button.setObjectName("primaryButton")
@@ -1113,6 +1151,7 @@ class DigitalTab(QWidget):
         result = QLineEdit()
         result.setObjectName("converterResult")
         result.setAccessibleName(f"{label}: resultado")
+        table_copy.install_field(result)
         result.setReadOnly(True)
         result.setFixedWidth(170)
         # Right of the result, after a comfortable gap, in a box of fixed height: the message coming or going never
@@ -1195,7 +1234,7 @@ class App(QMainWindow):
         self.settings = QSettings(
             QSettings.Format.IniFormat, QSettings.Scope.UserScope, SETTINGS_ORG, APP_SLUG
         )
-        self.current_theme = str(self.settings.value("theme", "gruvbox"))
+        self.current_theme = str(self.settings.value("theme", DEFAULT_THEME))
         self.theme_actions = {}
         self.guide_window = None
 
@@ -1320,7 +1359,7 @@ class App(QMainWindow):
     def apply_theme(self, theme_name, _checked=False):
         theme_name = theme_name.lower()
         if theme_name not in THEME_STYLE_OVERRIDES:
-            theme_name = "gruvbox"
+            theme_name = DEFAULT_THEME
         self.current_theme = theme_name
         self.settings.setValue("theme", theme_name)
         self.setStyleSheet(self.base_style + THEME_STYLE_OVERRIDES[theme_name] + theme_style(theme_name))
@@ -1345,8 +1384,10 @@ QPushButton#themeCycleButton:hover {{
         self.analog_tab.set_colors(THEME_COLORS[theme_name])
         for name, action in self.theme_actions.items():
             action.setChecked(name == theme_name)
-        # The new font metrics and borders change what each column needs.
+        DataTable.found_color = QColor(THEME_COLORS[theme_name]["found"])
+        # The new font metrics and borders change what each column needs; marks of "Ir" take the new color.
         for table in self.tables:
+            table.mark(table.found)
             table.fit()
 
     def cycle_theme(self):
@@ -1558,6 +1599,8 @@ class DisplayWarningDialog(QDialog):
             row = QHBoxLayout()
             row.addWidget(QLabel(f"{name}:"))
             self.command = QLineEdit(command)
+            # No right-click menu, as the Rust notice: the "Copiar" button copies it.
+            self.command.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
             self.command.setReadOnly(True)
             self.command.setCursorPosition(0)
             row.addWidget(self.command, 1)
@@ -1606,6 +1649,8 @@ def main():
     app = QApplication(sys.argv)
     # No application display name: Qt would append it to every window title; each title is set in full instead.
     app.setApplicationName(APP_NAME)
+    app.setWindowIcon(QIcon(str(ICON_PATH)))
+    app.setDesktopFileName(DESKTOP_FILE)
     window = App()
     saved_theme = window.current_theme
     if argument("--theme") in THEME_NAMES:

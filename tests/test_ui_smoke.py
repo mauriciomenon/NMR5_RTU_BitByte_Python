@@ -2,6 +2,7 @@ import os
 import re
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 if sys.platform == "win32":
@@ -11,8 +12,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, QSettings, Qt, QUrl
-from PyQt6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QTextDocument
+from PyQt6.QtGui import QColor, QIcon, QImage, QKeyEvent, QMouseEvent, QTextDocument
 from PyQt6.QtWidgets import (
+    QAbstractItemView,
     QApplication,
     QLabel,
     QLineEdit,
@@ -199,11 +201,11 @@ def test_chosen_theme_comes_back_on_the_next_run(qapp):
     assert second.current_theme == "rust"
     second.theme_button.click()
     assert second.current_theme == "gruvbox"
-    # An unknown saved value falls back to the default theme.
+    # An unknown saved value falls back to the default theme, the Rust app's light theme in every app.
     second.settings.setValue("theme", "no-such-theme")
     second.close()
     third = SCADA_NMR5_tool.App()
-    assert third.current_theme == "gruvbox"
+    assert third.current_theme == SCADA_NMR5_tool.DEFAULT_THEME == "rust"
     third.close()
 
 
@@ -218,6 +220,15 @@ def test_every_theme_has_its_readable_pair_of_scale_colors_and_no_loud_fill(wind
         for key in ("ok", "bad", "error", "muted"):
             assert contrast_ratio(QColor(colors[key]), background) >= 4.5, (name, key)
         assert contrast_ratio(QColor(colors["on_primary"]), QColor(colors["primary"])) >= 3, name
+        # A cell "Ir" found differs from the others by its text alone, readable on both row colors.
+        rows = re.search(
+            r"QTableWidget \{ background: (#\w+); alternate-background-color: (#\w+)",
+            SCADA_NMR5_tool.THEME_STYLE_OVERRIDES[name],
+        )
+        for row in rows.groups() if rows else ("#151719", "#1b1e20"):
+            assert contrast_ratio(QColor(colors["found"]), QColor(row)) >= 3, (name, row)
+        text = re.search(r"QWidget \{ background: #\w+; color: (#\w+)", SCADA_NMR5_tool.THEME_STYLE_OVERRIDES[name])
+        assert colors["found"] != (text.group(1) if text else "#f1f3f5"), name
         # The loud accent of a theme (Gruvbox orange) stays where it already was: the theme button and the links.
         accent = SCADA_NMR5_tool.THEME_ACCENTS[name][0]
         assert name in ("light", "gray", "rust") or accent not in SCADA_NMR5_tool.theme_style(name), name
@@ -488,13 +499,58 @@ def test_only_the_utr_tab_has_a_search(window):
     shown = texts(window.rtu_table)
     assert 0 < len(shown) < 66 and all(row[4] == "Casa de Força" for row in shown)
     assert len(texts(window.channel_table)) == 66 and len(texts(window.cable_table)) == 42
-    # "Ir" (or Enter) selects the matching cells of the rows on screen.
+    # "Ir" (or Enter) marks the matching cells of the rows on screen by their text color only (owner 23/11).
+    table = window.rtu_table
+    window.apply_theme("gruvbox")
     rtu.input.setText("U9A")
     rtu.go.click()
-    selected = window.rtu_table.selectedItems()
-    assert selected and all("U9A" in item.text() for item in selected)
+    found = table.found
+    assert found and all("U9A" in item.text() for item in found) and not table.selectedItems()
+    assert {item.foreground().color().name() for item in found} == {"#fabd2f"}
+    assert all(item.background().style() == Qt.BrushStyle.NoBrush for item in found)
+    # Copiar with no selected cell copies the marks, as the Rust app; a new theme recolors them.
+    table.setFocus()
+    table_copy.copy_selection(table)
+    assert "U9A" in QApplication.clipboard().text()
+    window.apply_theme("light")
+    assert {item.foreground().color().name() for item in table.found} == {"#2563eb"}
+    window.apply_theme("gruvbox")
+    # Typing ends the marks; so does a click on a cell, and Limpar.
+    rtu.input.setText("U9")
+    assert not table.found and found[0].foreground().style() == Qt.BrushStyle.NoBrush
+    rtu.go.click()
+    assert table.found
+    table.cellPressed.emit(0, 0)
+    assert not table.found
+    rtu.go.click()
     window.reset_all()
-    assert rtu.input.text() == "" and len(texts(window.rtu_table)) == 66 and not window.rtu_table.selectedItems()
+    assert rtu.input.text() == "" and len(texts(table)) == 66 and not table.selectedItems() and not table.found
+
+
+def test_tables_select_one_cell_and_fields_copy_their_value(window, qapp):
+    # One cell at a time, as the Rust app; Selecionar tudo still takes the whole table.
+    table = window.rtu_table
+    assert table.selectionMode() == QAbstractItemView.SelectionMode.SingleSelection
+    table.selectAll()
+    assert len(table.selectedItems()) == table.rowCount() * table.columnCount()
+    table.setCurrentCell(1, 1)
+    assert len(table.selectedItems()) == 1
+    # Right click on a text field: only "Copiar valor" (the selection, or the whole text), as the Rust app.
+    field = window.rtu_tab.search.input
+    assert field.contextMenuPolicy() == Qt.ContextMenuPolicy.CustomContextMenu
+    field.setText("forca")
+    menus = []
+    with patch.object(table_copy, "_show", lambda menu, _at: menus.append(menu)):
+        field.customContextMenuRequested.emit(field.rect().center())
+    assert list(actions_of(menus[0])) == ["Copiar valor"]
+    actions_of(menus[0])["Copiar valor"].trigger()
+    assert qapp.clipboard().text() == "forca"
+
+
+def test_window_icon_has_the_small_and_the_big_drawings(qapp):
+    icon = QIcon(str(SCADA_NMR5_tool.ICON_PATH))
+    sizes = {(size.width(), size.height()) for size in icon.availableSizes()}
+    assert {(16, 16), (24, 24), (32, 32), (256, 256)} <= sizes
 
 
 def cable_rows(table):

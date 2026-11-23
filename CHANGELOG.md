@@ -31,7 +31,12 @@ Interface nova, a mesma do app Rust 1.0.0.
 - Canais e Protocolos virou aba (era uma janela do menu Tabelas). IP e Porta sairam das colunas: aparecem na dica
   da linha e em "Copiar IP e porta" do menu de contexto; UTR506 e UTR506-1 tem "*" explicado na nota.
 - Cabos: quadradinho da cor ao lado do nome em Cor, P&B e Cor Anilha.
-- Busca so na aba Localizacao das UTRs; as tabelas de canais e de cabos nao tem mais busca.
+- Busca so na aba Localizacao das UTRs; as tabelas de canais e de cabos nao tem mais busca. `Ir` (ou Enter) marca
+  as celulas encontradas so pela cor do texto, sem fundo e sem rolar; `Copiar` sem celula selecionada copia as
+  marcadas. Digitar, clicar numa celula ou Limpar tira as marcas.
+- Tabelas selecionam uma celula por clique, como no app Rust; `Selecionar tudo` pega a tabela inteira.
+- Clique direito nos campos de texto: so `Copiar valor` (o trecho selecionado ou o texto todo), como no app Rust.
+- Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no instalador, no menu do Linux e na janela.
 - Medidas iguais as do app Rust: altura das linhas das tabelas e dos cabecalhos, espacos entre blocos, largura das
   colunas pela mesma regra, menus em blocos de 80 px, margem de 16 px e conteudo de no maximo 1240 px.
 - Sobre no formato do app Rust; titulos das janelas terminam em "- NMR5 RTU BitByte".
