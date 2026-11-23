@@ -228,7 +228,15 @@ def test_every_theme_has_its_readable_pair_of_scale_colors_and_no_loud_fill(wind
         for row in rows.groups() if rows else ("#151719", "#1b1e20"):
             assert contrast_ratio(QColor(colors["found"]), QColor(row)) >= 3, (name, row)
         text = re.search(r"QWidget \{ background: #\w+; color: (#\w+)", SCADA_NMR5_tool.THEME_STYLE_OVERRIDES[name])
-        assert colors["found"] != (text.group(1) if text else "#f1f3f5"), name
+        text = QColor(text.group(1) if text else "#f1f3f5")
+        assert colors["found"] != text.name(), name
+        assert contrast_ratio(text, background) >= 4.5, (name, "text")
+        # The selected cell (Gruvbox's own yellow on its selection is 3.8:1).
+        selection = re.search(
+            r"selection-background-color: (#\w+); selection-color: (#\w+)", SCADA_NMR5_tool.THEME_STYLE_OVERRIDES[name]
+        )
+        fill, selected_text = selection.groups() if selection else ("#005f88", "#ffffff")
+        assert contrast_ratio(QColor(selected_text), QColor(fill)) >= 3, (name, "selection")
         # The loud accent of a theme (Gruvbox orange) stays where it already was: the theme button and the links.
         accent = SCADA_NMR5_tool.THEME_ACCENTS[name][0]
         assert name in ("light", "gray", "rust") or accent not in SCADA_NMR5_tool.theme_style(name), name
@@ -576,8 +584,13 @@ def test_cable_table_shows_color_squares_and_the_group_rows_have_no_special_look
     plain = table.item(0, 0)
     for column in range(6):
         item = table.item(group, column)
-        assert item.toolTip() == SCADA_NMR5_tool.CABLE_GROUP_TOOLTIP
+        assert item.toolTip() == SCADA_NMR5_tool.CABLE_GROUP_TIPS[False] == "Abrir os 9 condutores do grupo"
         assert item.font() == plain.font() and item.background() == plain.background()
+    # The hover text follows the state, as the Rust app.
+    window.toggle_cable_group(group)
+    assert table.item(group, 3).toolTip() == "Fechar o grupo"
+    window.toggle_cable_group(group)
+    assert table.item(group, 3).toolTip() == "Abrir os 9 condutores do grupo"
 
     def move_to(row):
         pos = QPointF(table.visualItemRect(table.item(row, 1)).center())

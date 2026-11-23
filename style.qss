@@ -87,10 +87,6 @@ QPushButton:hover {
     background: #5c646b;
 }
 
-QPushButton:pressed {
-    background: #3d444a;
-}
-
 QPushButton#themeCycleButton {
     background: #fe8019;
     border: 0;
@@ -130,7 +126,6 @@ QTabBar::tab:selected {
 QTableWidget {
     background: #151719;
     alternate-background-color: #1b1e20;
-    gridline-color: #2a2e32;
     border: 1px solid #343a40;
     selection-background-color: #005f88;
     selection-color: #ffffff;

@@ -102,7 +102,8 @@ CABLE_GROUP_CLOSED = "▸ "
 CABLE_GROUP_OPEN = "▾ "
 # The expand arrow is shown on the number: the Par cell of the group row (e.g. "37-40").
 CABLE_PAIR_COLUMN = 2
-CABLE_GROUP_TOOLTIP = "Clique (ou Enter/Espaço) para abrir ou fechar os 9 condutores do grupo"
+# Hover text of a group row, closed and open (the Rust app's texts); click, Enter or Espaço toggle it.
+CABLE_GROUP_TIPS = {False: "Abrir os 9 condutores do grupo", True: "Fechar o grupo"}
 APP_AUTHOR = "Mauricio Menon"
 # SPDX GPL-2.0-or-later, as in pyproject.toml; full text in LICENSE (shipped in every product).
 APP_LICENSE = "GPL v2 ou posterior"
@@ -223,6 +224,7 @@ QPushButton#segment:checked, QPushButton#primaryButton {{
 }}
 QTableWidget {{ border: 1px solid {c["line"]}; }}
 QTableWidget::item {{ border-bottom: 1px solid {c["line"]}; }}
+QHeaderView::section {{ border-color: {c["line"]}; }}
 """
 
 
@@ -441,7 +443,9 @@ class GuideWindow(QMainWindow):
 
 def open_guide_in_browser():
     """The same guide in the default browser (Ajuda > Guia no navegador and the button of the guide window)."""
-    QDesktopServices.openUrl(QUrl.fromLocalFile(str(GUIDE_DIR / "guia.html")))
+    page = GUIDE_DIR / "guia.html"
+    if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(page))):
+        print(f"Guia NMR5: no browser opened {page}", file=sys.stderr)
 
 
 THEME_STYLE_OVERRIDES = {
@@ -453,7 +457,7 @@ QLineEdit { background: #ffffff; color: #1f2a32; border-color: #9ca6b2; }
 QPushButton { background: #edf2f7; border-color: #9ca6b2; }
 QPushButton:hover { background: #e3e9f0; }
 QTableWidget { background: #f7f8fa; alternate-background-color: #eceff4; selection-background-color: #a0b7d6; selection-color: #1f2a32; }
-QHeaderView::section { background: #e5eaf2; color: #1f2a32; border-color: #c9d1db; }
+QHeaderView::section { background: #e5eaf2; color: #1f2a32; }
 QScrollBar:vertical, QScrollBar:horizontal { background: #e5eaf2; }
 """,
     # Colors of the Rust app (main.rs, input.rs): white menu bar, fields, buttons and tables on a light gray window.
@@ -468,7 +472,7 @@ QLineEdit[readOnly="true"] { background: #f6f7f9; }
 QPushButton { background: #ffffff; border-color: #a9b2bd; }
 QPushButton:hover { background: #e8edf3; }
 QTableWidget { background: #ffffff; alternate-background-color: #ffffff; selection-background-color: #dbe4f0; selection-color: #1f2a32; }
-QHeaderView::section { background: #e8edf3; color: #1f2a32; border-color: #a9b2bd; }
+QHeaderView::section { background: #e8edf3; color: #1f2a32; }
 QScrollBar:vertical, QScrollBar:horizontal { background: #e5eaf2; }
 """,
     "gray": """
@@ -477,8 +481,8 @@ QLabel { color: #20252b; }
 QLineEdit { background: #ffffff; color: #20252b; border-color: #8f969f; }
 QPushButton { background: #f0f2f5; border-color: #8f969f; }
 QPushButton:hover { background: #dfe3e8; }
-QTableWidget { background: #f5f6f8; alternate-background-color: #edf0f3; selection-background-color: #8d99aa; }
-QHeaderView::section { background: #d2d8de; color: #20252b; border-color: #a0a7b0; }
+QTableWidget { background: #f5f6f8; alternate-background-color: #edf0f3; selection-background-color: #8d99aa; selection-color: #20252b; }
+QHeaderView::section { background: #d2d8de; color: #20252b; }
 QScrollBar:vertical, QScrollBar:horizontal { background: #d2d8de; }
 """,
     "blue": """
@@ -487,8 +491,8 @@ QLabel { color: #ecf4ff; }
 QLineEdit { background: #163f5f; color: #ecf4ff; border-color: #86aeca; }
 QPushButton { background: #2f6891; border-color: #4e7ca4; }
 QPushButton:hover { background: #3e84ad; }
-QTableWidget { background: #163f5f; alternate-background-color: #194b75; gridline-color: #3f6688; selection-background-color: #2f6891; selection-color: #ecf4ff; }
-QHeaderView::section { background: #275f87; color: #ecf4ff; border-color: #4d7190; }
+QTableWidget { background: #163f5f; alternate-background-color: #194b75; selection-background-color: #2f6891; selection-color: #ecf4ff; }
+QHeaderView::section { background: #275f87; color: #ecf4ff; }
 """,
     "gruvbox": """
 QMainWindow, QDialog, QWidget { background: #282828; color: #fbf1c7; }
@@ -496,8 +500,8 @@ QLabel { color: #fbf1c7; }
 QLineEdit { background: #1d2021; color: #fbf1c7; border-color: #928374; }
 QPushButton { background: #3c3836; border-color: #665c54; }
 QPushButton:hover { background: #504945; }
-QTableWidget { background: #1d2021; alternate-background-color: #282828; gridline-color: #504945; selection-background-color: #665c54; selection-color: #fabd2f; }
-QHeaderView::section { background: #3c3836; color: #fbf1c7; border-color: #665c54; }
+QTableWidget { background: #1d2021; alternate-background-color: #282828; selection-background-color: #665c54; selection-color: #fabd2f; }
+QHeaderView::section { background: #3c3836; color: #fbf1c7; }
 """,
     # Colors of the C++ Dracula theme (qml/Theme.qml).
     "dracula": """
@@ -506,8 +510,8 @@ QLabel { color: #f8f8f2; }
 QLineEdit { background: #191a21; color: #f8f8f2; border-color: #6272a4; }
 QPushButton { background: #44475a; border-color: #6272a4; }
 QPushButton:hover { background: #6272a4; }
-QTableWidget { background: #191a21; alternate-background-color: #21222c; gridline-color: #44475a; selection-background-color: #44475a; selection-color: #f1fa8c; }
-QHeaderView::section { background: #343746; color: #f8f8f2; border-color: #6272a4; }
+QTableWidget { background: #191a21; alternate-background-color: #21222c; selection-background-color: #44475a; selection-color: #f1fa8c; }
+QHeaderView::section { background: #343746; color: #f8f8f2; }
 """,
 }
 
@@ -1048,7 +1052,7 @@ class AnalogTab(QWidget):
         self.sync()
 
     def reset(self):
-        self.calc.__init__()
+        self.calc.reset()
         self.sync()
 
     def sync(self):
@@ -1362,6 +1366,10 @@ class App(QMainWindow):
             theme_name = DEFAULT_THEME
         self.current_theme = theme_name
         self.settings.setValue("theme", theme_name)
+        # A settings file that cannot be written only loses the choice (as the Rust app, which logs it).
+        self.settings.sync()
+        if self.settings.status() != QSettings.Status.NoError:
+            print(f"theme not saved: {self.settings.fileName()}", file=sys.stderr)
         self.setStyleSheet(self.base_style + THEME_STYLE_OVERRIDES[theme_name] + theme_style(theme_name))
         accent, hover = THEME_ACCENTS[theme_name]
         self.theme_button.setStyleSheet(
@@ -1490,10 +1498,11 @@ QPushButton#themeCycleButton:hover {{
     def reset_all(self):
         self.digital_tab.reset()
         self.analog_tab.reset()
-        for tab in (self.rtu_tab, self.channel_tab, self.cable_tab):
-            if tab.search is not None:
-                tab.search.input.clear()
-            tab.table.clearSelection()
+        if self.rtu_tab.search is not None:
+            self.rtu_tab.search.input.clear()
+        # Every table, as the Rust app: nothing selected is left to copy.
+        for table in self.tables:
+            table.clearSelection()
 
     def populate_channel_table(self):
         table = self.channel_table
@@ -1527,7 +1536,7 @@ QPushButton#themeCycleButton:hover {{
                 continue
             for column, text in enumerate(row_data):
                 item = SortableItem(text, family=row + 1, sort_text=text)
-                item.setToolTip(CABLE_GROUP_TOOLTIP)
+                item.setToolTip(CABLE_GROUP_TIPS[False])
                 table.setItem(row, column, item)
             cast(SortableItem, table.item(row, CABLE_PAIR_COLUMN)).setText(
                 CABLE_GROUP_CLOSED + row_data[CABLE_PAIR_COLUMN]
@@ -1544,7 +1553,10 @@ QPushButton#themeCycleButton:hover {{
         # A sorted table moves a row as soon as one cell is set; no sorting while the rows change.
         table.setSortingEnabled(False)
         pair = cast(SortableItem, table.item(row, CABLE_PAIR_COLUMN))
-        if pair.text().startswith(CABLE_GROUP_OPEN):
+        opening = not pair.text().startswith(CABLE_GROUP_OPEN)
+        for column in range(table.columnCount()):
+            cast(SortableItem, table.item(row, column)).setToolTip(CABLE_GROUP_TIPS[opening])
+        if not opening:
             for index in reversed(range(table.rowCount())):
                 item = cast(SortableItem, table.item(index, 0))
                 if item.family == family and item.child:

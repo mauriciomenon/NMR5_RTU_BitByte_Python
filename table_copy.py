@@ -43,16 +43,14 @@ def _selected_items(table):
     # Rows hidden by the filter can still hold an old selection: they are not copied.
     items = [item for item in table.selectedItems() if not table.isRowHidden(item.row())]
     if not items:
-        # After "Ir": the cells it marked (DataTable.found), as in the Rust app.
+        # After "Ir": the cells it marked (DataTable.found), as in the Rust app. Nothing shown selected copies
+        # nothing (the current cell alone is not shown).
         items = list(getattr(table, "found", ()))
-    current = table.currentItem()
-    if not items and current is not None and not table.isRowHidden(current.row()):
-        items = [current]
     return items
 
 
 def value_text(table):
-    """Selected cells (or the current one), laid out by row and column like a spreadsheet copy."""
+    """Selected cells (or the "Ir" marks), laid out by row and column like a spreadsheet copy."""
     by_row = {}
     for item in _selected_items(table):
         by_row.setdefault(item.row(), {})[item.column()] = item.text()

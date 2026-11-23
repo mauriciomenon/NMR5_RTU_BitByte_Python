@@ -36,6 +36,11 @@ Interface nova, a mesma do app Rust 1.0.0.
   marcadas. Digitar, clicar numa celula ou Limpar tira as marcas.
 - Tabelas selecionam uma celula por clique, como no app Rust; `Selecionar tudo` pega a tabela inteira.
 - Clique direito nos campos de texto: so `Copiar valor` (o trecho selecionado ou o texto todo), como no app Rust.
+- Tema da primeira execucao: Rust (o claro do app Rust), o mesmo em todos os apps.
+- Cinza: texto escuro na celula selecionada (branco nao se lia). Linha sob o cabecalho das tabelas na cor de linha
+  do tema. Botoes sem o cinza escuro ao pressionar.
+- Grupos de cabos: a dica muda com o estado ("Abrir os 9 condutores do grupo" / "Fechar o grupo").
+- `Copiar` sem nada selecionado nao copia mais uma celula invisivel; `Limpar` tira a selecao de todas as tabelas.
 - Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no instalador, no menu do Linux e na janela.
 - Medidas iguais as do app Rust: altura das linhas das tabelas e dos cabecalhos, espacos entre blocos, largura das
   colunas pela mesma regra, menus em blocos de 80 px, margem de 16 px e conteudo de no maximo 1240 px.

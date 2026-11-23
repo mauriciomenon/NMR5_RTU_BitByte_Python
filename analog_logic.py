@@ -337,6 +337,10 @@ class Calc:
     others and nothing typed is erased. `text` holds what each field shows."""
 
     def __init__(self):
+        self.reset()
+
+    def reset(self):
+        """Back to the start (Arquivo > Limpar), in place: the charts keep this object."""
         self.transducer = TRANSDUCERS[1]
         self.bipolar = False
         self.text: dict[str, str] = dict.fromkeys(FIELDS, "")
