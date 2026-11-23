@@ -356,6 +356,8 @@ class MenuBarStyle(QProxyStyle):
     """Menu bar of the Rust app: each menu in a MENU_SLOT px slot (wider for a longer name), its name 12 px in, the
     bar MENU_BAR_H px high with 8 px before the first menu."""
 
+    installed = False
+
     def sizeFromContents(self, kind, option, size, widget=None):
         if kind == QStyle.ContentsType.CT_MenuBarItem and isinstance(option, QStyleOptionMenuItem):
             text = option.fontMetrics.horizontalAdvance(option.text.replace("&", ""))
@@ -1298,10 +1300,11 @@ class App(QMainWindow):
 
     def _setup_menus(self):
         menu_bar = cast(QMenuBar, self.menuBar())
-        # A widget does not own its style: the application does, so the style outlives the menu bar.
-        menu_style = MenuBarStyle()
-        menu_style.setParent(QApplication.instance())
-        menu_bar.setStyle(menu_style)
+        # The application's style (it only changes menu bar items), so the theme style sheet on the QApplication
+        # wraps it as every other widget: a style set on the menu bar alone missed the theme text color.
+        if not MenuBarStyle.installed:
+            QApplication.setStyle(MenuBarStyle())
+            MenuBarStyle.installed = True
         file_menu = cast(QMenu, menu_bar.addMenu("Arquivo"))
         file_menu.addAction("Limpar filtros/cálculos", self.reset_all)
         file_menu.addAction("Sair", QKeySequence("Ctrl+Q"), self.close)
