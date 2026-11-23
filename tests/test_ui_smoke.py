@@ -723,11 +723,16 @@ def test_no_old_name_database_date_or_unaccented_word_is_on_screen(window):
     window.analog_tab.chart_window.close()
 
 
-def test_display_warning_dialog_lines_copy_and_help(window, qapp):
+def test_display_warning_dialog_lines_copy_and_help(window, qapp, tmp_path, monkeypatch):
     import display_mode
 
+    # The warning also goes to the error log: a test folder, never the user's.
+    for name in ("LOCALAPPDATA", "XDG_STATE_HOME"):
+        monkeypatch.setenv(name, str(tmp_path))
     warning = display_mode.preview_warning('PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nID=debian')
     SCADA_NMR5_tool.show_display_warning(window, warning)
+    log = (SCADA_NMR5_tool.log_dir() / SCADA_NMR5_tool.LOG_FILE).read_text(encoding="utf-8")
+    assert log.endswith(warning.text() + "\n")
     dialog = window.display_warning
     assert dialog.isVisible() and dialog.windowTitle() == "Modo de exibição - NMR5 RTU BitByte"
     lines = [label.text() for label in dialog.findChildren(QLabel)]
