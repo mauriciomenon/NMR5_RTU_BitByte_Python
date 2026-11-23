@@ -5,9 +5,10 @@ window, where the red point can be dragged along the line."""
 from dataclasses import dataclass
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QPainter, QPalette, QPen
+from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
+import theme
 from analog_logic import (
     RAW_MAX,
     RAW_MIN,
@@ -127,19 +128,12 @@ class ChartWidget(QWidget):
         self.calc = calc
         self.full = full
         self.dragging = False
-        # The theme's THEME_COLORS entry, as the Rust chart reads its palette: "primary" (scale line), "point" (table
-        # points), "error" (calculator value), "line" (frame) and "muted" (zero dashes, mA row). Rust theme first.
-        self.colors = {"primary": "#2563eb", "point": "#1e3a8a", "error": "#b91c1c", "line": "#a9b2bd", "muted": "#5b6773"}
         if full:
             self.setFixedSize(W, H)
         else:
             self.setFixedHeight(SMALL_H)
             self.setMinimumWidth(240)
             self.setMaximumWidth(W)
-
-    def set_colors(self, colors):
-        self.colors = colors
-        self.update()
 
     def geometry_now(self):
         return geometry(self.calc, self.width(), self.height())
@@ -166,18 +160,15 @@ class ChartWidget(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         # Nothing is drawn outside the chart's own area.
         painter.setClipRect(self.rect())
-        text = self.palette().color(QPalette.ColorRole.WindowText)
+        # The palette of the theme on screen, read when painting as the Rust chart does (p()).
+        text, faint, border, muted, line_color, point_color, current_color = (
+            QColor(theme.palette()[role]) for role in ("text", "grid", "line", "muted", "primary", "point", "error")
+        )
         g = self.geometry_now()
         if g is None:
             painter.setPen(text)
             painter.drawText(QRectF(0, 0, self.width(), 24), Qt.AlignmentFlag.AlignLeft, INVALID_SCALE)
             return
-        # Grid: the text at alpha 40 (the Rust palette's grid is the same mix); frame and dashes: the theme roles.
-        faint = QColor(text)
-        faint.setAlpha(40)
-        border, muted, line_color, point_color, current_color = (
-            QColor(self.colors[key]) for key in ("line", "muted", "primary", "point", "error")
-        )
         x0, x1, y0, y1 = LEFT, g.w - RIGHT, TOP, g.h - BOTTOM
 
         def stroke(width, color, start, end, dash=None):
@@ -331,7 +322,7 @@ class ChartWindow(QWidget):
         if raw is None:
             values = ("", "INT16 inválido.", "")
         else:
-            red = self.chart.colors["error"]
+            red = theme.palette()["error"]
             values = (
                 "<b>Valor Calculado:</b>" + gap + pair("INT16:", raw, red),
                 pair("HEX16:", f"0x{raw & 0xFFFF:04x}", red),

@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, QSettings, Qt, QUrl
-from PyQt6.QtGui import QIcon, QImage, QKeyEvent, QMouseEvent, QTextDocument
+from PyQt6.QtGui import QIcon, QImage, QKeyEvent, QMouseEvent, QPalette, QTextDocument
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QStyleOptionViewItem,
     QTableWidget,
 )
 
@@ -180,6 +181,8 @@ def test_chosen_theme_comes_back_on_the_next_run(qapp):
     first = SCADA_NMR5_tool.App()
     first.theme_actions["dracula"].trigger()
     assert "#282a36" in QApplication.instance().styleSheet()
+    # A theme shown for one run (--theme) is not saved; only the menu and the theme square save.
+    first.apply_theme("blue")
     first.close()
 
     second = SCADA_NMR5_tool.App()
@@ -449,6 +452,13 @@ def test_copy_table_copies_the_header_and_the_rows_on_screen(window, qapp):
         assert qapp.clipboard().text() == "gis"
 
 
+def look(table, row, column):
+    """Text color and background a table cell is painted with."""
+    option = QStyleOptionViewItem()
+    table.itemDelegate().initStyleOption(option, table.model().index(row, column))
+    return option.palette.color(QPalette.ColorRole.Text).name(), option.backgroundBrush.style()
+
+
 def test_only_the_utr_tab_has_a_search(window):
     rtu = window.rtu_tab.search
     for tab in (window.channel_tab, window.cable_tab):
@@ -467,18 +477,17 @@ def test_only_the_utr_tab_has_a_search(window):
     rtu.go.click()
     found = table.found
     assert found and all("U9A" in item.text() for item in found) and not table.selectedItems()
-    assert {item.foreground().color().name() for item in found} == {"#fabd2f"}
-    assert all(item.background().style() == Qt.BrushStyle.NoBrush for item in found)
+    assert {look(table, item.row(), item.column()) for item in found} == {("#fabd2f", Qt.BrushStyle.NoBrush)}
     # Copiar with no selected cell copies the marks, as the Rust app; a new theme recolors them.
     table.setFocus()
     table_copy.copy_selection(table)
     assert "U9A" in QApplication.clipboard().text()
     window.apply_theme("light")
-    assert {item.foreground().color().name() for item in table.found} == {"#2563eb"}
+    assert {look(table, item.row(), item.column())[0] for item in table.found} == {"#2563eb"}
     window.apply_theme("gruvbox")
     # Typing ends the marks; so does a click on a cell, and Limpar.
     rtu.input.setText("U9")
-    assert not table.found and found[0].foreground().style() == Qt.BrushStyle.NoBrush
+    assert not table.found
     rtu.go.click()
     assert table.found
     table.cellPressed.emit(0, 0)

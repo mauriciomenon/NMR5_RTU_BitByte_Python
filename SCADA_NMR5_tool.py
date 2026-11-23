@@ -306,13 +306,12 @@ class MenuBarStyle(QProxyStyle):
             return
         if painter is None:
             return
-        text = option.palette.color(QPalette.ColorRole.ButtonText)
-        if option.state & (QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_Sunken):
-            # Hover and open menu: a light tint of the text color, readable in every theme.
-            tint = QColor(text)
-            tint.setAlpha(36 if option.state & QStyle.StateFlag.State_Sunken else 22)
-            painter.fillRect(option.rect, tint)
-        painter.setPen(text)
+        # Open menu and hover in the theme's selected and hover colors, as the Rust menu bar.
+        if option.state & QStyle.StateFlag.State_Sunken:
+            painter.fillRect(option.rect, QColor(theme.palette()["selected"]))
+        elif option.state & QStyle.StateFlag.State_Selected:
+            painter.fillRect(option.rect, QColor(theme.palette()["hover"]))
+        painter.setPen(option.palette.color(QPalette.ColorRole.ButtonText))
         flags = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextShowMnemonic
         painter.drawText(option.rect.adjusted(12, 0, 0, 0), int(flags), option.text)
 
@@ -524,8 +523,6 @@ class SwatchDelegate(QStyledItemDelegate):
 
     SWATCH = 10
     GAP = 8
-    # Square border: the theme's line color (apply_theme sets it), as the Rust app.
-    border = QColor(theme.palette()["line"])
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -553,7 +550,8 @@ class SwatchDelegate(QStyledItemDelegate):
         painter.save()
         painter.setClipRect(cell)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(self.border)
+        # Square border in the theme's line color, as the Rust app.
+        painter.setPen(QColor(theme.palette()["line"]))
         painter.setBrush(QColor(swatch))
         painter.drawRoundedRect(square, 2, 2)
         painter.setPen(text_color)
@@ -563,18 +561,26 @@ class SwatchDelegate(QStyledItemDelegate):
         painter.restore()
 
 
+class FoundDelegate(QStyledItemDelegate):
+    """Cells "Ir" found (DataTable.found): their text in the theme's found color, no background (owner 23/11)."""
+
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        table = self.parent()
+        if option is not None and isinstance(table, DataTable) and table.itemFromIndex(index) in table.found:
+            option.palette.setColor(QPalette.ColorRole.Text, QColor(theme.palette()["found"]))
+
+
 class DataTable(QTableWidget):
     """Read-only table with the copy menu. Columns are spaced by their centers (fit_widths) and measured again
     whenever the size, the rows or the font change. `scroll`: the table fills the height left and scrolls; else it
     takes the height of its rows."""
 
-    # Text color of the cells "Ir" found (palette "found"); apply_theme sets it.
-    found_color = QColor(theme.palette()["found"])
-
     def __init__(self, headers, scroll=True, row_height=ROW_14):
         super().__init__()
         self.scrolls = scroll
         self.found = []
+        self.setItemDelegate(FoundDelegate(self))
         # One cell at a time, as in the Rust app; Selecionar tudo still takes the whole table (selectAll below).
         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         # A click on any cell ends the marks of "Ir", as in the Rust app.
@@ -628,12 +634,9 @@ class DataTable(QTableWidget):
         self.fit()
 
     def mark(self, items):
-        """Cells "Ir" found: their text in the theme's found color, no background (owner 23/11)."""
-        for item in self.found:
-            item.setData(Qt.ItemDataRole.ForegroundRole, None)
+        """Cells "Ir" found (FoundDelegate paints them)."""
         self.found = items
-        for item in items:
-            item.setForeground(self.found_color)
+        cast(QWidget, self.viewport()).update()
 
     def selectAll(self):
         # SingleSelection makes Qt's selectAll do nothing; the selection model still takes every cell.
@@ -801,8 +804,6 @@ class AnalogTab(QWidget):
         super().__init__()
         self.calc = Calc()
         self.chart_window = None
-        # Palette of the theme on screen (apply_theme -> set_colors).
-        self.chart_colors = theme.palette()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 24, 0, 0)
         # Escala and Valor are closer to each other (16 px) than to the blocks around them (24 px).
@@ -940,17 +941,9 @@ class AnalogTab(QWidget):
         if self.chart_window is not None:
             self.chart_window.refresh()
 
-    def set_colors(self, colors):
-        self.chart_colors = colors
-        self.chart.set_colors(colors)
-        if self.chart_window is not None:
-            self.chart_window.chart.set_colors(colors)
-            self.chart_window.refresh()
-
     def show_chart(self):
         if self.chart_window is None:
             window = self.chart_window = ChartWindow(self.calc)
-            window.chart.set_colors(self.chart_colors)
             window.chart.dragged.connect(lambda raw: self.edit("int16", str(raw)))
         self.chart_window.refresh()
         self.chart_window.show()
@@ -1182,7 +1175,7 @@ class App(QMainWindow):
         for name, (label, _palette) in theme.THEMES.items():
             action = QAction(label, self)
             action.setCheckable(True)
-            action.triggered.connect(partial(self.apply_theme, name))
+            action.triggered.connect(partial(self.set_theme, name))
             theme_group.addAction(action)
             theme_menu.addAction(action)
             self.theme_actions[name] = action
@@ -1214,28 +1207,30 @@ class App(QMainWindow):
             self.current_table().selectAll()
 
     def apply_theme(self, key, _checked=False):
+        """Show theme `key` in every window (Rust theme::set); what paints by hand reads theme.palette()."""
         theme.choose(key)
+        # The whole app, as the Rust palette: every window (main, chart, dialogs) takes the theme and repaints.
+        cast(QApplication, QApplication.instance()).setStyleSheet(theme.style_sheet())
+        for name, action in self.theme_actions.items():
+            action.setChecked(name == theme.current())
+        # The new font metrics change what each column needs; the chart window's values are rich text in its colors.
+        for table in self.tables:
+            table.fit()
+        if self.analog_tab.chart_window is not None:
+            self.analog_tab.chart_window.refresh()
+
+    def set_theme(self, key, _checked=False):
+        """Configurações > Tema and the theme square (Rust set_theme): show `key` and keep it for the next run."""
+        self.apply_theme(key)
         self.settings.setValue("theme", theme.current())
         # A settings file that cannot be written only loses the choice (as the Rust app, which logs it).
         self.settings.sync()
         if self.settings.status() != QSettings.Status.NoError:
             print(f"theme not saved: {self.settings.fileName()}", file=sys.stderr)
-        # The whole app, as the Rust palette: every window (main, chart, dialogs) takes the theme.
-        cast(QApplication, QApplication.instance()).setStyleSheet(theme.style_sheet())
-        palette = theme.palette()
-        self.analog_tab.set_colors(palette)
-        for name, action in self.theme_actions.items():
-            action.setChecked(name == theme.current())
-        DataTable.found_color = QColor(palette["found"])
-        SwatchDelegate.border = QColor(palette["line"])
-        # The new font metrics and borders change what each column needs; marks of "Ir" take the new color.
-        for table in self.tables:
-            table.mark(table.found)
-            table.fit()
 
     def cycle_theme(self):
         keys = list(theme.THEMES)
-        self.apply_theme(keys[(keys.index(theme.current()) + 1) % len(keys)])
+        self.set_theme(keys[(keys.index(theme.current()) + 1) % len(keys)])
 
     def about_text(self):
         versions = self.about_versions
@@ -1503,11 +1498,9 @@ def main():
     app.setWindowIcon(QIcon(str(ICON_PATH)))
     app.setDesktopFileName(DESKTOP_FILE)
     window = App()
-    saved_theme = theme.current()
+    # A theme asked for one run is not the user's choice: shown, not saved.
     if argument("--theme") in theme.THEMES:
         window.apply_theme(argument("--theme"))
-        # A theme asked for one run is not the user's choice.
-        window.settings.setValue("theme", saved_theme)
     tab = argument("--tab") or ""
     if tab.isdigit() and int(tab) < len(TAB_NAMES):
         window.tabs.setCurrentIndex(int(tab))

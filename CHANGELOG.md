@@ -70,6 +70,7 @@ Interface nova, a mesma do app Rust 1.0.0.
 - Ajuda > Guia no navegador abre o guia no navegador padrao.
 - Texto selecionado nos campos com a cor de selecao do tema, como no app Rust (era um azul fixo, cerca de 2:1 nos
   temas escuros).
+- Barra de menus: menu aberto na cor de selecao do tema e item sob o mouse na cor de destaque, como no app Rust.
 
 ### Removido
 - Limites de corrente livres, a lista `Entrada`, os botoes `Calcular` e `Range pelo BIAS/SCALE` e as janelas de
