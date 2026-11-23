@@ -8,9 +8,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pytest
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QShortcut
-from PyQt6.QtWidgets import QApplication, QTableWidget, QTableWidgetItem
+from PyQt6.QtWidgets import QApplication
 
 import table_copy
+from SCADA_NMR5_tool import DataTable
 
 HEADERS = ["UTR", "Local", "Cota [m]"]
 ROWS = [
@@ -20,12 +21,9 @@ ROWS = [
 ]
 
 
-def test_clean_cell_replaces_tab_and_line_breaks_and_drops_group_marks():
+def test_clean_cell_replaces_tab_and_line_breaks():
     assert table_copy.clean_cell("  a\tb ") == "a b"
     assert table_copy.clean_cell("linha 1\r\nlinha 2\n") == "linha 1 linha 2"
-    assert table_copy.clean_cell("▸ 37-40") == "37-40"
-    assert table_copy.clean_cell("▾ 37-40") == "37-40"
-    assert table_copy.clean_cell("   Verde") == "Verde"
     assert table_copy.clean_cell("") == ""
 
 
@@ -42,21 +40,6 @@ def test_rows_to_text_uses_tab_between_cells_and_one_line_per_row():
     assert table_copy.rows_to_text([]) == ""
 
 
-def test_row_matches_any_cell_ignoring_case():
-    assert table_copy.row_matches(ROWS[0], "")
-    assert table_copy.row_matches(ROWS[0], "forca")
-    assert table_copy.row_matches(ROWS[1], "127,6")
-    assert not table_copy.row_matches(ROWS[0], "gis")
-
-
-def test_search_ignores_accents_both_ways():
-    assert table_copy.fold("Força Ação") == "forca acao"
-    # Typed with accent, data without; and data with accent, typed without.
-    assert table_copy.row_matches(ROWS[0], table_copy.fold("FORÇA"))
-    assert table_copy.row_matches(["Usina Itaipú"], table_copy.fold("itaipu"))
-    assert not table_copy.row_matches(ROWS[0], table_copy.fold("forte"))
-
-
 @pytest.fixture(scope="module")
 def qapp():
     return QApplication.instance() or QApplication([])
@@ -64,11 +47,8 @@ def qapp():
 
 @pytest.fixture
 def table(qapp):
-    table = QTableWidget(len(ROWS), len(HEADERS))
-    table.setHorizontalHeaderLabels(HEADERS)
-    for row, cells in enumerate(ROWS):
-        for column, text in enumerate(cells):
-            table.setItem(row, column, QTableWidgetItem(text))
+    table = DataTable(HEADERS)
+    table.set_rows(ROWS)
     table_copy.install(table)
     clipboard = qapp.clipboard()
     before = clipboard.text()
@@ -76,7 +56,6 @@ def table(qapp):
     yield table
     clipboard.setText(before)
     table.deleteLater()
-
 
 def test_copy_value_copies_the_current_cell_or_the_selected_cells(table, qapp):
     table_copy.copy_value(table)
@@ -116,17 +95,17 @@ def test_copy_selection_is_the_cells_or_the_whole_table_after_select_all(table, 
     ]
 
 
-def test_filter_hides_rows_and_hidden_rows_are_not_copied(table):
+
+def test_search_leaves_only_the_matching_rows_and_copies_those(table):
+    table.filter("  UTR ")
+    assert table.rowCount() == 2 and table.shown == ROWS[:2]
     table.selectAll()
-    table_copy.filter_rows(table, "  UTR ")
-    assert [table.isRowHidden(row) for row in range(3)] == [False, False, True]
     assert table_copy.rows_text(table).split("\n") == [
         "UTR101\tCasa de Forca\t108",
         "UTR202\tGIS 500 kV\t127,6",
     ]
-
-    table_copy.filter_rows(table, "")
-    assert not any(table.isRowHidden(row) for row in range(3))
+    table.filter("")
+    assert table.rowCount() == 3 and table.shown == ROWS
 
 
 def test_right_click_menus_are_the_ones_of_the_rust_app(table, qapp):

@@ -9,7 +9,7 @@ import traceback
 from datetime import date, datetime
 from functools import partial
 from pathlib import Path
-from typing import TypeIs, cast
+from typing import cast
 
 from PyQt6.QtCore import (
     PYQT_VERSION_STR,
@@ -70,13 +70,13 @@ from PyQt6.QtWidgets import (
 
 import bitbyte_logic
 import display_mode
+import search
 import table_copy
 import theme
 from analog_chart import ChartWidget, ChartWindow
 from analog_logic import FIELD_LABELS, TRANSDUCERS, Calc, table_rows
 from bitbyte_data import (
     CABLE_COLOR_COLUMNS,
-    CABLE_GROUP_RINGS,
     CABLE_HEADERS,
     CABLE_TITLE,
     COLOR_SWATCH,
@@ -84,11 +84,12 @@ from bitbyte_data import (
     RTU_CHANNEL_NOTES,
     RTU_CHANNEL_SHOWN,
     RTU_HEADERS,
-    cable_group_rows,
     cable_rows,
+    cable_shown,
     channel_rows,
     channel_tip,
     rtu_rows,
+    sorted_rows,
 )
 from bitbyte_logic import bitbyte_from_ptno, ptno_from_bitbyte
 
@@ -97,13 +98,15 @@ APP_NAME = "NMR5 RTU"
 APP_TITLE = "NMR5 RTU BitByte (Python)"
 APP_SLUG = "nmr5-rtu-bitbyte-python"
 APP_VERSION = "2.0.0"
-# First cell of a cable group row (Laranja/Violeta): closed and open marks.
+# Marks of a cable group row (Laranja/Violeta), closed and open: on screen only, never copied.
 CABLE_GROUP_CLOSED = "▸ "
 CABLE_GROUP_OPEN = "▾ "
 # The expand arrow is shown on the number: the Par cell of the group row (e.g. "37-40").
 CABLE_PAIR_COLUMN = 2
 # Hover text of a group row, closed and open (the Rust app's texts); click, Enter or Espaço toggle it.
 CABLE_GROUP_TIPS = {False: "Abrir os 9 condutores do grupo", True: "Fechar o grupo"}
+# After a value that a note under the table explains (the IEC 104 UTRs): on screen only, never copied.
+NOTE_MARK = "*"
 APP_AUTHOR = "Mauricio Menon"
 # SPDX GPL-2.0-or-later, as in pyproject.toml; full text in LICENSE (shipped in every product).
 APP_LICENSE = "GPL v2 ou posterior"
@@ -458,49 +461,6 @@ def cell_kind(text):
     return NUMBER_CELL if NUMBER_PATTERN.fullmatch(text) else TEXT_CELL
 
 
-def sort_key(text):
-    """Numbers (decimal comma or point) before text; text case-insensitive."""
-    try:
-        return (0, float(text.strip().replace(",", ".")), "")
-    except ValueError:
-        return (1, 0.0, text.strip().lower())
-
-
-class SortableItem(QTableWidgetItem):
-    """Table cell with numeric sorting.
-
-    A cable group and its conductor rows share `family` and `sort_text`, so sorting by any column keeps
-    the conductor rows (`child` 1..9) right below their group row (`child` 0).
-    """
-
-    def __init__(self, text, family=0, child=0, sort_text=None):
-        super().__init__(text)
-        self.family = family
-        self.child = child
-        self.sort_text = sort_text
-
-    def _key(self):
-        return sort_key(self.text() if self.sort_text is None else self.sort_text)
-
-    def __lt__(self, other):
-        own, theirs = self._key(), other._key()
-        if own != theirs:
-            return own < theirs
-        if self.family != other.family:
-            return self.family < other.family
-        table = self.tableWidget()
-        header = table.horizontalHeader() if table is not None else None
-        if header is not None and header.sortIndicatorOrder() == Qt.SortOrder.DescendingOrder:
-            # Qt reverses the comparison for a descending sort; the conductor rows still go below.
-            return self.child > other.child
-        return self.child < other.child
-
-
-def is_group_head(item: object) -> TypeIs["SortableItem"]:
-    """True for a cell of a Laranja/Violeta group row (not of its conductor rows)."""
-    return isinstance(item, SortableItem) and item.family != 0 and not item.child
-
-
 class MathHeader(QHeaderView):
     """Header that writes "S_F" as S with a subscript F."""
 
@@ -607,24 +567,28 @@ class FoundDelegate(QStyledItemDelegate):
     def initStyleOption(self, option, index):
         super().initStyleOption(option, index)
         table = self.parent()
-        if option is not None and isinstance(table, DataTable) and table.itemFromIndex(index) in table.found:
+        if option is not None and isinstance(table, DataTable) and (index.row(), index.column()) in table.found:
             option.palette.setColor(QPalette.ColorRole.Text, QColor(theme.palette()["found"]))
 
 
 class DataTable(QTableWidget):
-    """Read-only table with the copy menu. Columns are spaced by their centers (fit_widths) and measured again
-    whenever the size, the rows or the font change. `scroll`: the table fills the height left and scrolls; else it
-    takes the height of its rows."""
+    """Read-only table with the copy menu, built from its data as the Rust app (table_data): `rows` are the data rows
+    and `shown` the clean rows on screen (searched, sorted), which copy and fit read; marks such as "*" exist only in
+    the cell texts (cell_text). Columns are spaced by their centers (fit_widths) and measured again whenever the size,
+    the rows or the font change. `scroll`: the table fills the height left and scrolls; else it takes the height of
+    its rows. `sortable`: a click on a header sorts the rows by that column, the same header again flips the order."""
 
-    def __init__(self, headers, scroll=True, row_height=ROW_14):
+    def __init__(self, headers, scroll=True, row_height=ROW_14, sortable=False):
         super().__init__()
         self.scrolls = scroll
-        self.found = []
+        self.rows, self.shown, self.bold_row = [], [], None
+        # Header clicked (column, descending), search text, text "Ir" marked and the cells on screen it found.
+        self.sort, self.query, self.marked, self.found = None, "", "", set()
         self.setItemDelegate(FoundDelegate(self))
         # One cell at a time, as in the Rust app; Selecionar tudo still takes the whole table (selectAll below).
         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         # A click on any cell ends the marks of "Ir", as in the Rust app.
-        self.cellPressed.connect(lambda _row, _column: self.mark([]))
+        self.cellPressed.connect(lambda _row, _column: self.mark(""))
         self.setColumnCount(len(headers))
         self.setHorizontalHeader(MathHeader(Qt.Orientation.Horizontal, self))
         self.setHorizontalHeaderLabels(list(headers))
@@ -639,6 +603,12 @@ class DataTable(QTableWidget):
         header.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         header.setSectionsClickable(True)
         header.setHighlightSections(False)
+        if sortable:
+            # Qt's header flips its sort indicator on a click; the rows are sorted from the data (sort_by). The rows
+            # stay in the order of the data until a header is clicked.
+            header.setSortIndicatorShown(True)
+            header.setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
+            header.sortIndicatorChanged.connect(self.sort_by)
         # The header is one row of the table, as in the Rust app.
         header.setFixedHeight(row_height)
         for column, text in enumerate(headers):
@@ -653,29 +623,70 @@ class DataTable(QTableWidget):
             self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
     def set_rows(self, rows, alignment="kind", bold_row=None):
-        """Fill the table. `alignment`: "kind" (REGRA_VISUAL), "center" or "label" (first column left, values
-        centered). `bold_row`: index of a row shown in bold."""
-        sorting = self.isSortingEnabled()
-        self.setSortingEnabled(False)
-        # The marked items are about to be replaced.
-        self.found = []
-        self.setRowCount(len(rows))
-        for row_index, row in enumerate(rows):
-            for column, text in enumerate(row[: self.columnCount()]):
-                # Text is shown exactly as in the data (e.g. "127,6"); sorting is numeric.
-                item = SortableItem(str(text))
-                if row_index == bold_row:
+        """Show `rows`. `alignment` of every column, from all the rows: "kind" (REGRA_VISUAL), "center" or "label"
+        (first column left, values centered). `bold_row`: index of a row shown in bold."""
+        self.rows, self.bold_row = rows, bold_row
+        for column in range(self.columnCount()):
+            kind = max((cell_kind(str(row[column])) for row in rows), default=EMPTY_CELL)
+            centered = {"center": True, "label": column > 0, "kind": kind in (NUMBER_CELL, CODE_CELL)}[alignment]
+            flag = Qt.AlignmentFlag.AlignHCenter if centered else Qt.AlignmentFlag.AlignLeft
+            header = cast(QTableWidgetItem, self.horizontalHeaderItem(column))
+            header.setTextAlignment(flag | Qt.AlignmentFlag.AlignVCenter)
+        self.refill()
+
+    def view(self):
+        """The clean rows on screen: the rows with the search text, in the order of the header clicked."""
+        rows = [self.rows[index] for index in sorted_rows(self.rows, self.sort)]
+        return [rows[index] for index in search.matching_rows(rows, self.query)]
+
+    def cell_text(self, row, column):
+        """Text of a cell on screen, exactly as in the data (e.g. "127,6")."""
+        return str(self.shown[row][column])
+
+    def row_tip(self, row):
+        """Hover text of row `row` on screen (None: no hover text)."""
+
+    def refill(self):
+        self.shown = self.view()
+        self.setRowCount(len(self.shown))
+        for row in range(len(self.shown)):
+            tip = self.row_tip(row)
+            for column in range(self.columnCount()):
+                item = QTableWidgetItem(self.cell_text(row, column))
+                item.setTextAlignment(cast(QTableWidgetItem, self.horizontalHeaderItem(column)).textAlignment())
+                if tip:
+                    item.setToolTip(tip)
+                if row == self.bold_row:
                     font = QFont(item.font())
                     font.setBold(True)
                     item.setFont(font)
-                self.setItem(row_index, column, item)
-        self.align(rows, alignment)
-        self.setSortingEnabled(sorting)
+                self.setItem(row, column, item)
+        # Marks of "Ir" found again in the new order, as the Rust app.
+        self.mark(self.marked)
         self.fit()
 
-    def mark(self, items):
-        """Cells "Ir" found (FoundDelegate paints them)."""
-        self.found = items
+    def sort_by(self, column, order):
+        # Rows move: a selected row index would now point elsewhere (Rust sort_by). No column: the data order.
+        self.sort = (column, order == Qt.SortOrder.DescendingOrder) if column >= 0 else None
+        self.clearSelection()
+        self.refill()
+
+    def filter(self, text):
+        """Only the rows holding `text` in any column; typing ends the marks of "Ir"."""
+        self.query, self.marked = text, ""
+        self.clearSelection()
+        self.refill()
+
+    def mark(self, text):
+        """"Ir": the cells on screen holding `text` (none for "") are painted in the found color (FoundDelegate)."""
+        self.marked = text
+        needle = search.fold(text.strip())
+        self.found = {
+            (row, column)
+            for row, cells in enumerate(self.shown)
+            for column, cell in enumerate(cells[: self.columnCount()])
+            if needle and needle in search.fold(str(cell))
+        }
         cast(QWidget, self.viewport()).update()
 
     def selectAll(self):
@@ -684,31 +695,6 @@ class DataTable(QTableWidget):
             model = cast(QAbstractItemModel, self.model())
             whole = QItemSelection(model.index(0, 0), model.index(self.rowCount() - 1, self.columnCount() - 1))
             cast(QItemSelectionModel, self.selectionModel()).select(whole, QItemSelectionModel.SelectionFlag.Select)
-
-    def align(self, rows, alignment):
-        for column in range(self.columnCount()):
-            kind = max((cell_kind(str(row[column])) for row in rows), default=EMPTY_CELL)
-            centered = {
-                "center": True,
-                "label": column > 0,
-                "kind": kind in (NUMBER_CELL, CODE_CELL),
-            }[alignment]
-            flag = Qt.AlignmentFlag.AlignHCenter if centered else Qt.AlignmentFlag.AlignLeft
-            header = self.horizontalHeaderItem(column)
-            if header is not None:
-                header.setTextAlignment(flag | Qt.AlignmentFlag.AlignVCenter)
-        self.apply_alignment()
-
-    def apply_alignment(self):
-        """Every cell as its header (also the rows a cable group opens later)."""
-        for column in range(self.columnCount()):
-            header = self.horizontalHeaderItem(column)
-            if header is None:
-                continue
-            for row in range(self.rowCount()):
-                item = self.item(row, column)
-                if item is not None:
-                    item.setTextAlignment(header.textAlignment())
 
     def fit(self):
         header = cast(QHeaderView, self.horizontalHeader())
@@ -719,11 +705,8 @@ class DataTable(QTableWidget):
         if viewport is None or not self.columnCount():
             return
         headers = [cast(QTableWidgetItem, self.horizontalHeaderItem(c)).text() for c in range(self.columnCount())]
-        shown = [
-            [item.text() if (item := self.item(r, c)) is not None else "" for c in range(len(headers))]
-            for r in range(self.rowCount())
-        ]
-        rows = [[table_copy.clean_cell(text) for text in row] for row in shown]
+        # Every data row counts, not only the rows the search leaves: typing never moves the columns.
+        rows = [[str(cell) for cell in row[: len(headers)]] for row in [*self.rows, *self.shown]]
         need = column_needs(headers, rows)
         # Never less than the text as shown ("*" and group marks included), measured in bold (headers, the "Atual"
         # row), with the cell padding on each side: wider Linux fonts would cut it.
@@ -731,14 +714,14 @@ class DataTable(QTableWidget):
         bold.setBold(True)
         metrics = QFontMetrics(bold)
         for column, header_text in enumerate(headers):
-            measured = max(metrics.horizontalAdvance(text) for text in [header_text, *(row[column] for row in shown)])
-            need[column] = max(need[column], measured + 2 * CELL_PADDING + 4)
+            shown = [self.cell_text(row, column) for row in range(len(self.shown))]
+            texts = [header_text, *shown, *(row[column] for row in rows)]
+            need[column] = max(need[column], max(map(metrics.horizontalAdvance, texts)) + 2 * CELL_PADDING + 4)
             delegate = self.itemDelegateForColumn(column)
             if isinstance(delegate, SwatchDelegate):
                 delegate.block = swatch_block([row[column] for row in rows])
             # Open/close mark of a cable group on its pair number.
-            if any(item is not None and item.text().startswith(table_copy.GROUP_MARKS) for item in
-                   (self.item(r, column) for r in range(self.rowCount()))):
+            if any(text.startswith((CABLE_GROUP_CLOSED, CABLE_GROUP_OPEN)) for text in shown):
                 need[column] += 16
         widths = [int(w) for w in fit_widths(need, viewport.width())]
         # The rounding leftovers go to the last column, so the columns end at the border.
@@ -756,20 +739,57 @@ class DataTable(QTableWidget):
         self.fit()
 
 
-class CableTable(DataTable):
-    """Enter and Space on the current row act like a click (open or close a cable group).
+class ChannelTable(DataTable):
+    """IEC 104 rows (channel_tip): "*" after the UTR, explained by the note under the table, and their address as the
+    hover text; App.channel_menu_extra copies it."""
 
-    The mouse pointer is a hand over a group row: a click there opens or closes it.
-    """
+    def cell_text(self, row, column):
+        text = super().cell_text(row, column)
+        return text + NOTE_MARK if column == 0 and channel_tip(self.shown[row]) else text
+
+    def row_tip(self, row):
+        return channel_tip(self.shown[row])
+
+
+class CableTable(DataTable):
+    """Laranja/Violeta rows are groups: a click, Enter or Espaço opens their 9 conductor rows under them (the mark on
+    the Par cell shows it) and closes them again. The mouse pointer is a hand over a group row."""
 
     def __init__(self, headers):
-        super().__init__(headers)
+        super().__init__(headers, sortable=True)
+        # Indexes in `rows` of the open groups; per row on screen, the index of its group row (None for the others).
+        self.open_groups, self.groups = set(), []
         self.setMouseTracking(True)
+        self.cellClicked.connect(self.toggle)
+
+    def view(self):
+        shown = cable_shown(self.rows, self.sort, self.open_groups)
+        self.groups = [group for group, _row in shown]
+        return [row for _group, row in shown]
+
+    def cell_text(self, row, column):
+        text, group = super().cell_text(row, column), self.groups[row]
+        if group is None or column != CABLE_PAIR_COLUMN:
+            return text
+        return (CABLE_GROUP_OPEN if group in self.open_groups else CABLE_GROUP_CLOSED) + text
+
+    def row_tip(self, row):
+        group = self.groups[row]
+        return None if group is None else CABLE_GROUP_TIPS[group in self.open_groups]
+
+    def toggle(self, row, _column=0):
+        group = self.groups[row]
+        if group is not None:
+            self.open_groups ^= {group}
+            # Rows below move: a selected row index would now point elsewhere (Rust).
+            self.clearSelection()
+            self.refill()
 
     def mouseMoveEvent(self, e):
         viewport = self.viewport()
         if e is not None and viewport is not None:
-            if is_group_head(self.itemAt(e.position().toPoint())):
+            index = self.indexAt(e.position().toPoint())
+            if index.isValid() and self.groups[index.row()] is not None:
                 viewport.setCursor(Qt.CursorShape.PointingHandCursor)
             else:
                 viewport.unsetCursor()
@@ -817,23 +837,12 @@ class SearchRow(QWidget):
     def apply(self):
         text = self.input.text()
         self.active.setVisible(bool(text.strip()))
-        self.table.mark([])
-        table_copy.filter_rows(self.table, text)
+        self.table.filter(text)
 
     def select(self):
         # No scroll to the first mark, as in the Rust app: the filter already leaves only the matching rows.
-        needle = table_copy.fold(self.input.text().strip())
-        table = self.table
-        table.clearSelection()
-        cells = (table.item(row, column) for row in range(table.rowCount()) for column in range(table.columnCount()))
-        table.mark(
-            [
-                item
-                for item in cells
-                if needle and item is not None and not table.isRowHidden(item.row())
-                and needle in table_copy.fold(item.text())
-            ]
-        )
+        self.table.clearSelection()
+        self.table.mark(self.input.text())
 
 
 class AnalogTab(QWidget):
@@ -1116,11 +1125,6 @@ class App(QMainWindow):
             "qt": QT_VERSION_STR,
         }
 
-        # The tables built into the app (data/*.csv), as the Rust app: one source, nothing read from elsewhere.
-        self.rtu_rows = rtu_rows()
-        self.cable_rows = cable_rows()
-        self.channel_rows = channel_rows()
-
         # Chosen theme, kept for the next run (ini file in the user's settings folder).
         self.settings = QSettings(
             QSettings.Format.IniFormat, QSettings.Scope.UserScope, SETTINGS_ORG, APP_SLUG
@@ -1130,22 +1134,18 @@ class App(QMainWindow):
 
         self.analog_tab = AnalogTab()
         self.digital_tab = DigitalTab()
-        self.rtu_table = DataTable(RTU_HEADERS)
-        self.channel_table = DataTable(RTU_CHANNEL_HEADERS[:RTU_CHANNEL_SHOWN])
+        self.rtu_table = DataTable(RTU_HEADERS, sortable=True)
+        self.channel_table = ChannelTable(RTU_CHANNEL_HEADERS[:RTU_CHANNEL_SHOWN], sortable=True)
         self.cable_table = CableTable(CABLE_HEADERS)
+        for column in CABLE_COLOR_COLUMNS:
+            self.cable_table.setItemDelegateForColumn(column, SwatchDelegate(self.cable_table))
+        # The tables built into the app (data/*.csv), as the Rust app: one source, nothing read from elsewhere.
+        self.rtu_table.set_rows(rtu_rows(), "center")
+        self.channel_table.set_rows(channel_rows(), "center")
+        self.cable_table.set_rows(cable_rows(), "center")
         for table in (self.rtu_table, self.cable_table):
             table_copy.install(table)
         table_copy.install(self.channel_table, self.channel_menu_extra)
-        self.rtu_table.set_rows(self.rtu_rows, "center")
-        self.populate_channel_table()
-        self.populate_cable_table()
-        self.cable_table.cellClicked.connect(self.toggle_cable_group)
-        for column in CABLE_COLOR_COLUMNS:
-            self.cable_table.setItemDelegateForColumn(column, SwatchDelegate(self.cable_table))
-        for table in (self.rtu_table, self.channel_table, self.cable_table):
-            # The rows stay in the order of the data until a header is clicked.
-            cast(QHeaderView, table.horizontalHeader()).setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
-            table.setSortingEnabled(True)
         self.rtu_tab = TableTab(self.rtu_table)
         self.channel_tab = TableTab(self.channel_table, notes=RTU_CHANNEL_NOTES, search=False)
         self.cable_tab = TableTab(self.cable_table, CABLE_TITLE, search=False)
@@ -1377,74 +1377,13 @@ class App(QMainWindow):
         for table in self.tables:
             table.clearSelection()
 
-    def populate_channel_table(self):
-        table = self.channel_table
-        table.set_rows(self.channel_rows, "center")
-        for row, row_data in enumerate(self.channel_rows):
-            tip = channel_tip(row_data)
-            if tip is None:
-                continue
-            # "*" on the IEC 104 UTRs, explained by the note under the table (screen only, never copied).
-            name = cast(QTableWidgetItem, table.item(row, 0))
-            name.setText(row_data[0] + table_copy.NOTE_MARK)
-            for column in range(table.columnCount()):
-                item = cast(QTableWidgetItem, table.item(row, column))
-                item.setToolTip(tip)
-                item.setData(Qt.ItemDataRole.UserRole, f"{row_data[8]}:{row_data[9]}")
-
     def channel_menu_extra(self, menu, item):
         """IP and Porta are not columns: the rows that have them get a copy entry."""
-        address = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
-        if address:
+        row = self.channel_table.shown[item.row()] if item is not None else None
+        if row and row[8]:
+            address = f"{row[8]}:{row[9]}"
             menu.addSeparator()
-            entry = menu.addAction("Copiar IP e porta")
-            entry.triggered.connect(lambda _checked=False: cast(QClipboard, QApplication.clipboard()).setText(address))
-
-    def populate_cable_table(self):
-        table = self.cable_table
-        table.set_rows(self.cable_rows, "center")
-        # Laranja/Violeta rows are groups: one row that opens its 9 conductor rows on click.
-        for row, row_data in enumerate(self.cable_rows):
-            if row_data[5] not in CABLE_GROUP_RINGS:
-                continue
-            for column, text in enumerate(row_data):
-                item = SortableItem(text, family=row + 1, sort_text=text)
-                item.setToolTip(CABLE_GROUP_TIPS[False])
-                table.setItem(row, column, item)
-            cast(SortableItem, table.item(row, CABLE_PAIR_COLUMN)).setText(
-                CABLE_GROUP_CLOSED + row_data[CABLE_PAIR_COLUMN]
-            )
-        table.apply_alignment()
-
-    def toggle_cable_group(self, row, _column=0):
-        table = self.cable_table
-        head = table.item(row, 0)
-        if not is_group_head(head):
-            return
-        family = head.family
-        group = self.cable_rows[family - 1]
-        # A sorted table moves a row as soon as one cell is set; no sorting while the rows change.
-        table.setSortingEnabled(False)
-        pair = cast(SortableItem, table.item(row, CABLE_PAIR_COLUMN))
-        opening = not pair.text().startswith(CABLE_GROUP_OPEN)
-        for column in range(table.columnCount()):
-            cast(SortableItem, table.item(row, column)).setToolTip(CABLE_GROUP_TIPS[opening])
-        if not opening:
-            for index in reversed(range(table.rowCount())):
-                item = cast(SortableItem, table.item(index, 0))
-                if item.family == family and item.child:
-                    table.removeRow(index)
-            pair.setText(CABLE_GROUP_CLOSED + group[CABLE_PAIR_COLUMN])
-        else:
-            for child, row_data in enumerate(cable_group_rows(self.cable_rows, group), start=1):
-                table.insertRow(row + child)
-                for column, text in enumerate(row_data):
-                    # The row sorts with its group (sort_text).
-                    item = SortableItem(text, family=family, child=child, sort_text=group[column])
-                    table.setItem(row + child, column, item)
-            pair.setText(CABLE_GROUP_OPEN + group[CABLE_PAIR_COLUMN])
-        table.apply_alignment()
-        table.setSortingEnabled(True)
+            menu.addAction("Copiar IP e porta").triggered.connect(lambda _checked=False: table_copy.copy_text(address))
 
 
 def keep_on_screen(window):

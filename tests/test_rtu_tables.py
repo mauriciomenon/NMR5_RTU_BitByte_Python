@@ -11,10 +11,14 @@ from bitbyte_data import (
     RTU_CHANNEL_HEADERS,
     cable_group_rows,
     cable_rows,
+    cable_shown,
     channel_rows,
     rtu_rows,
+    sort_key,
+    sorted_rows,
     table_rows,
 )
+from search import fold, matching_rows
 
 
 def test_rtu_table_has_66_rows_ending_with_semd() -> None:
@@ -66,3 +70,49 @@ def test_cable_groups_expand_to_the_document_rows() -> None:
     assert by_wire["51"] == ["Azul", "Preto", "17", "51", "I", "Laranja"]
     # Same rule gives the Rosa rows the document prints one by one.
     assert cable_group_rows(cables, ["-", "-", "1-4", "11-19", "I", "Rosa"]) == rosa[:9]
+
+
+def test_sort_puts_numbers_first_by_value_then_text_ignoring_case() -> None:
+    # The vectors of the Rust app (data.rs).
+    rows = [[cell] for cell in ("b", "127,6", "-", "A", "124", "10.5", "utr5", "132")]
+    ascending = ["10.5", "124", "127,6", "132", "-", "A", "b", "utr5"]
+    assert [rows[i][0] for i in sorted_rows(rows, (0, False))] == ascending
+    assert [rows[i][0] for i in sorted_rows(rows, (0, True))] == ascending[::-1]
+    assert sorted_rows(rows) == list(range(len(rows)))
+    # Stable both ways: "1,0" = "1" and "x" = "X" keep their data order.
+    ties = [[cell] for cell in ("x", "1,0", "X", "1")]
+    assert sorted_rows(ties, (0, False)) == [1, 3, 0, 2] and sorted_rows(ties, (0, True)) == [0, 2, 1, 3]
+    # Cota [m]: by value (127,6 between 124 and 132), then "-".
+    cotas = [row[6] for row in (rtu_rows()[i] for i in sorted_rows(rtu_rows(), (6, False)))]
+    values = [float(c.replace(",", ".")) for c in cotas if c != "-"]
+    assert values == sorted(values) and 127.6 in values and cotas[len(values) :] == ["-"] * (len(cotas) - len(values))
+    assert sort_key(" 127,6 ") < sort_key("-") < sort_key("a") == sort_key("A")
+
+
+def test_open_cable_groups_stay_together_when_sorted() -> None:
+    cables = cable_rows()
+    groups = (("51-59", 51), ("91-99", 91), ("01-09", 1))
+    open_groups = {i for i, row in enumerate(cables) if row[3] in dict(groups)}
+    for column in (0, 2, 3, 5):
+        for descending in (False, True):
+            shown = cable_shown(cables, (column, descending), open_groups)
+            wires = [row[3] for _group, row in shown]
+            assert len(shown) == 42 + 27
+            for group, first in groups:
+                start = wires.index(group)
+                assert wires[start + 1 : start + 10] == [f"{n:02d}" for n in range(first, first + 9)], (column, descending)
+            # The other rows and the group rows keep the order of the column; the conductors follow their group.
+            tops = [row for group, row in shown if group is not None or row[5] not in CABLE_GROUP_RINGS]
+            assert tops == [cables[i] for i in sorted_rows(cables, (column, descending))]
+    # Closed groups: the data rows, the group rows flagged with their index.
+    assert [group for group, _row in cable_shown(cables, None, set())] == [
+        i if row[5] in CABLE_GROUP_RINGS else None for i, row in enumerate(cables)
+    ]
+
+
+def test_search_ignores_case_and_accents_both_ways() -> None:
+    assert fold("Força Ação") == "forca acao"
+    rows = [["UTR501", "Casa de Força"], ["UTR520", "GIS"], ["SEMD1", "Usina Itaipú"]]
+    assert matching_rows(rows, "forca") == [0] and matching_rows(rows, " FORÇA ") == [0]
+    assert matching_rows(rows, "itaipu") == [2] and matching_rows(rows, "utr5") == [0, 1]
+    assert matching_rows(rows, "") == [0, 1, 2] and matching_rows(rows, "forte") == []

@@ -74,6 +74,8 @@ Interface nova, a mesma do app Rust 1.0.0.
 - Erros inesperados e avisos tambem vao para `nmr5-rtu-bitbyte-python-erro.log` (Windows `%LOCALAPPDATA%\NMR5`,
   Linux e macOS `$XDG_STATE_HOME/nmr5` ou `~/.local/state/nmr5`), como no app Rust: o exe sem console perdia todo
   erro. Um erro inesperado nao fecha mais o app.
+- Ordenar uma tabela ou abrir e fechar um grupo de cabos tira a selecao (as linhas mudam de lugar), como no app
+  Rust; valores iguais ficam na ordem dos dados nos dois sentidos.
 
 ### Removido
 - Limites de corrente livres, a lista `Entrada`, os botoes `Calcular` e `Range pelo BIAS/SCALE` e as janelas de

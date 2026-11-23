@@ -11,8 +11,9 @@ if sys.platform == "win32":
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
-from PyQt6.QtCore import QEvent, QPointF, QSettings, Qt, QUrl
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QSettings, Qt, QUrl
 from PyQt6.QtGui import QIcon, QImage, QKeyEvent, QMouseEvent, QPalette, QTextDocument
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -384,17 +385,21 @@ def test_rtu_table_is_the_data_in_its_order_centered_and_read_only(window):
     headers = [table.horizontalHeaderItem(column).text() for column in range(table.columnCount())]
     assert headers == ["UTR", "SOM", "Logic", "Link", "Localização", "Unidade", "Cota [m]", "Eixo"]
     rows = texts(table)
-    assert len(rows) == 66 and rows == window.rtu_rows
+    assert len(rows) == 66 and rows == table.rows == table.shown
     assert rows[0] == ["UTR501", "A001R001", "1", "1", "Casa de Força", "U01", "108", "C-D"]
     center = Qt.AlignmentFlag.AlignHCenter
     assert all(table.item(0, column).textAlignment() & center for column in range(8))
     assert table.editTriggers() == QTableWidget.EditTrigger.NoEditTriggers
     # No note under this table: one empty line keeps it off the bottom edge.
     assert [label.text() for label in window.rtu_tab.note.findChildren(QLabel)] == [" ", ""]
-    # Sorting is numeric (127,6 between 124 and 132), on demand.
-    table.sortItems(6, Qt.SortOrder.AscendingOrder)
-    cotas = [row[6] for row in texts(table) if row[6] != "-"]
-    assert cotas == sorted(cotas, key=lambda text: float(text.replace(",", ".")))
+    # A click on a header sorts by value (127,6 between 124 and 132), the same header again flips the order.
+    header = table.horizontalHeader()
+    for _ in range(2):
+        QTest.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=QPoint(header.sectionViewportPosition(6) + 5, 5))
+        cotas = [row[6] for row in texts(table) if row[6] != "-"]
+        assert len(cotas) == 64 and texts(table) == table.shown
+    assert header.sortIndicatorOrder() == Qt.SortOrder.DescendingOrder
+    assert cotas == sorted(cotas, key=lambda text: float(text.replace(",", ".")), reverse=True)
 
 
 def test_channel_table_keeps_ip_and_port_out_of_the_columns(window, qapp):
@@ -476,14 +481,20 @@ def test_only_the_utr_tab_has_a_search(window):
     rtu.input.setText("U9A")
     rtu.go.click()
     found = table.found
-    assert found and all("U9A" in item.text() for item in found) and not table.selectedItems()
-    assert {look(table, item.row(), item.column()) for item in found} == {("#fabd2f", Qt.BrushStyle.NoBrush)}
+    assert found and all("U9A" in table.item(row, column).text() for row, column in found)
+    assert not table.selectedItems()
+    assert {look(table, *cell) for cell in found} == {("#fabd2f", Qt.BrushStyle.NoBrush)}
+    assert look(table, 0, 0)[0] != "#fabd2f"
     # Copiar with no selected cell copies the marks, as the Rust app; a new theme recolors them.
     table.setFocus()
     table_copy.copy_selection(table)
     assert "U9A" in QApplication.clipboard().text()
     window.apply_theme("light")
-    assert {look(table, item.row(), item.column())[0] for item in table.found} == {"#2563eb"}
+    assert {look(table, *cell)[0] for cell in table.found} == {"#2563eb"}
+    # A sort finds the marks again in the new order.
+    table.horizontalHeader().setSortIndicator(0, Qt.SortOrder.DescendingOrder)
+    assert table.found and all("U9A" in table.item(row, column).text() for row, column in table.found)
+    table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
     window.apply_theme("gruvbox")
     # Typing ends the marks; so does a click on a cell, and Limpar.
     rtu.input.setText("U9")
@@ -540,7 +551,7 @@ def test_cable_table_shows_color_squares_and_the_group_rows_have_no_special_look
     swatch = [isinstance(table.itemDelegateForColumn(c), SCADA_NMR5_tool.SwatchDelegate) for c in range(6)]
     assert swatch == [True, True, False, False, False, True]
     # Every color name of the data has its square.
-    names = {row[c] for row in window.cable_rows for c in (0, 1, 5)} - {"-"}
+    names = {row[c] for row in table.rows for c in (0, 1, 5)} - {"-"}
     assert names <= set(SCADA_NMR5_tool.COLOR_SWATCH)
     group = table.findItems("Laranja", Qt.MatchFlag.MatchExactly)[0].row()
     plain = table.item(0, 0)
@@ -549,9 +560,9 @@ def test_cable_table_shows_color_squares_and_the_group_rows_have_no_special_look
         assert item.toolTip() == SCADA_NMR5_tool.CABLE_GROUP_TIPS[False] == "Abrir os 9 condutores do grupo"
         assert item.font() == plain.font() and item.background() == plain.background()
     # The hover text follows the state, as the Rust app.
-    window.toggle_cable_group(group)
+    table.toggle(group)
     assert table.item(group, 3).toolTip() == "Fechar o grupo"
-    window.toggle_cable_group(group)
+    table.toggle(group)
     assert table.item(group, 3).toolTip() == "Abrir os 9 condutores do grupo"
 
     def move_to(row):
@@ -599,16 +610,13 @@ def test_cable_group_opens_and_closes_on_click_and_keys(window):
     assert table_copy.value_text(table) == "33-36"
 
 
-@pytest.mark.parametrize("order", [Qt.SortOrder.AscendingOrder, Qt.SortOrder.DescendingOrder])
-@pytest.mark.parametrize("column", [0, 2, 3, 5])
-def test_open_cable_groups_stay_together_when_sorted(window, column, order):
+def test_open_cable_groups_stay_together_when_sorted(window):
+    # Every column and direction: tests/test_rtu_tables.py (cable_shown). Here the header click reaches it.
     table = window.cable_table
     for wires in ("51-59", "91-99", "01-09"):
         table.cellClicked.emit(table.findItems(wires, Qt.MatchFlag.MatchExactly)[0].row(), 0)
     assert table.rowCount() == 42 + 27
-
-    table.sortItems(column, order)
-
+    table.horizontalHeader().setSortIndicator(3, Qt.SortOrder.DescendingOrder)
     rows = cable_rows(table)
     for wires, first in (("51-59", 51), ("91-99", 91), ("01-09", 1)):
         start = [row[3] for row in rows].index(wires)

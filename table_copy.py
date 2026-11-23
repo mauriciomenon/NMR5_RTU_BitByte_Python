@@ -1,21 +1,16 @@
-"""Copy value / row / table and the text filter shared by every table of the app."""
+"""Copy value / row / table, shared by every table of the app (SCADA_NMR5_tool.DataTable). What is copied is the
+clean data of the rows on screen (DataTable.shown), as the Rust app's table_data: never a mark of the screen."""
 
 import re
-import unicodedata
 from functools import partial
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QMenu
 
-# Open/closed marks of a cable group row: decoration, never part of the copied value.
-GROUP_MARKS = "▸▾"
-# After a value that a note under the table explains (the IEC 104 UTRs): on screen only, never copied.
-NOTE_MARK = "*"
-
 
 def clean_cell(text):
     """One cell as it is copied: TAB and line breaks would split the cell when pasted in a spreadsheet."""
-    return re.sub(r"[\t\r\n]+", " ", text).strip().lstrip(GROUP_MARKS).strip().removesuffix(NOTE_MARK)
+    return re.sub(r"[\t\r\n]+", " ", str(text)).strip()
 
 
 def rows_to_text(rows, headers=None):
@@ -24,37 +19,23 @@ def rows_to_text(rows, headers=None):
     return "\n".join("\t".join(clean_cell(cell) for cell in line) for line in lines)
 
 
-def fold(text):
-    """Search form of a text: lower case, no accents ("Forca" finds "Força" and the other way round)."""
-    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).lower()
+def _selected_cells(table):
+    """(row, column) of the selected cells; with none, the cells "Ir" marked (DataTable.found), as in the Rust app.
+    Nothing shown selected copies nothing (the current cell alone is not shown)."""
+    return sorted({(index.row(), index.column()) for index in table.selectedIndexes()}) or sorted(table.found)
 
 
-def row_matches(cells, needle):
-    """True when the (already folded) needle is empty or is inside any cell, ignoring case and accents."""
-    return not needle or any(needle in fold(cell) for cell in cells)
-
-
-def _row_cells(table, row):
-    items = (table.item(row, column) for column in range(table.columnCount()))
-    return [item.text() if item is not None else "" for item in items]
-
-
-def _selected_items(table):
-    # Rows hidden by the filter can still hold an old selection: they are not copied.
-    items = [item for item in table.selectedItems() if not table.isRowHidden(item.row())]
-    if not items:
-        # After "Ir": the cells it marked (DataTable.found), as in the Rust app. Nothing shown selected copies
-        # nothing (the current cell alone is not shown).
-        items = list(getattr(table, "found", ()))
-    return items
+def _row(table, row):
+    """Data of a row on screen, as many cells as columns (the channel rows also hold IP and Porta)."""
+    return table.shown[row][: table.columnCount()]
 
 
 def value_text(table):
     """Selected cells (or the "Ir" marks), laid out by row and column like a spreadsheet copy."""
     by_row = {}
-    for item in _selected_items(table):
-        by_row.setdefault(item.row(), {})[item.column()] = item.text()
-    return rows_to_text([[cells[col] for col in sorted(cells)] for _row, cells in sorted(by_row.items())])
+    for row, column in _selected_cells(table):
+        by_row.setdefault(row, []).append(table.shown[row][column])
+    return rows_to_text(by_row.values())
 
 
 def _headers(table):
@@ -64,14 +45,12 @@ def _headers(table):
 
 def rows_text(table):
     """Every column of each row that has a selected cell, in the order shown."""
-    rows = sorted({item.row() for item in _selected_items(table)})
-    return rows_to_text([_row_cells(table, row) for row in rows]) if rows else ""
+    return rows_to_text([_row(table, row) for row in sorted({row for row, _column in _selected_cells(table)})])
 
 
 def table_text(table):
-    """The header and every row on screen (rows hidden by the filter are left out)."""
-    rows = [row for row in range(table.rowCount()) if not table.isRowHidden(row)]
-    return rows_to_text([_row_cells(table, row) for row in rows], _headers(table))
+    """The header and every row on screen (rows the search leaves out are not on screen)."""
+    return rows_to_text([_row(table, row) for row in range(len(table.shown))], _headers(table))
 
 
 def copy_text(text):
@@ -95,8 +74,7 @@ def copy_table(table):
 
 def copy_selection(table):
     """Editar > Copiar on a table: the selected cells, or the whole table with its header after Selecionar tudo."""
-    shown = [row for row in range(table.rowCount()) if not table.isRowHidden(row)]
-    if shown and len(_selected_items(table)) == len(shown) * table.columnCount():
+    if table.shown and len(_selected_cells(table)) == len(table.shown) * table.columnCount():
         copy_table(table)
     else:
         copy_value(table)
@@ -135,7 +113,7 @@ def _show(menu, at):
 
 
 def install(table, extra=None):
-    """Right-click menus on the cells and on the header, and double-click copy, on a QTableWidget. Ctrl+C and the
+    """Right-click menus on the cells and on the header, and double-click copy, on a DataTable. Ctrl+C and the
     other keys are the shortcuts of the window's Editar menu."""
     table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
     table.customContextMenuRequested.connect(
@@ -144,7 +122,8 @@ def install(table, extra=None):
     header = table.horizontalHeader()
     header.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
     header.customContextMenuRequested.connect(lambda pos: _show(header_menu(table), header.mapToGlobal(pos)))
-    table.itemDoubleClicked.connect(lambda _item: copy_value(table))
+    # The cell clicked, also on a cable group row, which a click opens or closes (and so clears the selection).
+    table.itemDoubleClicked.connect(lambda item: copy_text(clean_cell(table.shown[item.row()][item.column()])))
 
 
 def install_field(field):
@@ -157,10 +136,3 @@ def install_field(field):
         _show(menu, field.mapToGlobal(pos))
 
     field.customContextMenuRequested.connect(show)
-
-
-def filter_rows(table, text):
-    """Show only the rows with the text in any column."""
-    needle = fold(text.strip())
-    for row in range(table.rowCount()):
-        table.setRowHidden(row, not row_matches(_row_cells(table, row), needle))

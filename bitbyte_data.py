@@ -41,6 +41,38 @@ def cable_group_rows(cables, group_row):
     return rows
 
 
+def cable_shown(cables, sort, open_groups):
+    """Cable rows as shown, in the order of `sort` (sorted_rows): (index in `cables` of a group row, else None; row).
+    Under an open group come its 9 conductors in their own order: a group sorts by its own values and its conductors
+    follow it both ways (Rust data.rs cable_shown)."""
+    shown = []
+    for index in sorted_rows(cables, sort):
+        row = cables[index]
+        shown.append((index if row[5] in CABLE_GROUP_RINGS else None, row))
+        if index in open_groups:
+            shown += [(None, conductor) for conductor in cable_group_rows(cables, row)]
+    return shown
+
+
+def sort_key(text):
+    """Order of a cell (Rust compare_cells): numbers (decimal comma or point, "127,6") first, by value; then text,
+    ignoring case."""
+    try:
+        return (0, float(text.strip().replace(",", ".")), "")
+    except ValueError:
+        return (1, 0.0, text.strip().lower())
+
+
+def sorted_rows(rows, sort=None):
+    """Indexes of `rows` in the order of `sort`, the (column, descending) of the header clicked; the data order
+    without one. Stable both ways: equal cells keep the data order (Rust data.rs sorted)."""
+    order = list(range(len(rows)))
+    if sort is not None:
+        column, descending = sort
+        order.sort(key=lambda index: sort_key(rows[index][column]), reverse=descending)
+    return order
+
+
 # Copy of data/rtu_channel_rows.csv (made by tools/gen_rtu_channel_table.py); tests/test_rtu_tables.py compares both.
 RTU_CHANNEL_HEADERS = [
     "UTR",
