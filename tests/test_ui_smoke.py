@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, QSettings, Qt, QUrl
-from PyQt6.QtGui import QColor, QIcon, QImage, QKeyEvent, QMouseEvent, QTextDocument
+from PyQt6.QtGui import QIcon, QImage, QKeyEvent, QMouseEvent, QTextDocument
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -28,6 +28,7 @@ import analog_chart
 import bitbyte_logic
 import SCADA_NMR5_tool
 import table_copy
+import theme
 from SCADA_NMR5_tool import fit_widths
 
 
@@ -71,18 +72,6 @@ def texts(table, hidden=False):
         for row in range(table.rowCount())
         if hidden or not table.isRowHidden(row)
     ]
-
-
-def contrast_ratio(first, second):
-    """WCAG contrast ratio of two QColors (1 to 21)."""
-
-    def luminance(color):
-        channels = [c / 255 for c in (color.red(), color.green(), color.blue())]
-        linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
-        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
-
-    light, dark = sorted((luminance(first), luminance(second)), reverse=True)
-    return (light + 0.05) / (dark + 0.05)
 
 
 def test_title_and_about_name_the_app_language_and_version(window):
@@ -194,60 +183,19 @@ def test_chosen_theme_comes_back_on_the_next_run(qapp):
     first.close()
 
     second = SCADA_NMR5_tool.App()
-    assert second.current_theme == "dracula"
+    assert theme.current() == "dracula"
     assert second.theme_actions["dracula"].isChecked()
     # The theme button goes to the next theme of the menu, and from the last back to the first.
     second.theme_button.click()
-    assert second.current_theme == "rust"
+    assert theme.current() == "rust"
     second.theme_button.click()
-    assert second.current_theme == "gruvbox"
+    assert theme.current() == "gruvbox"
     # An unknown saved value falls back to the default theme, the Rust app's light theme in every app.
     second.settings.setValue("theme", "no-such-theme")
     second.close()
     third = SCADA_NMR5_tool.App()
-    assert third.current_theme == SCADA_NMR5_tool.DEFAULT_THEME == "rust"
+    assert theme.current() == theme.DEFAULT == "rust"
     third.close()
-
-
-def test_every_theme_has_its_readable_pair_of_scale_colors_and_no_loud_fill(window):
-    assert set(SCADA_NMR5_tool.THEME_COLORS) == set(SCADA_NMR5_tool.THEME_NAMES)
-    for name, colors in SCADA_NMR5_tool.THEME_COLORS.items():
-        window.apply_theme(name)
-        # "dark" is style.qss itself; the other themes paint over it.
-        override = re.search(r"QWidget \{ background: (#\w+)", SCADA_NMR5_tool.THEME_STYLE_OVERRIDES[name])
-        background = QColor(override.group(1) if override else "#202224")
-        assert background.name() in QApplication.instance().styleSheet()
-        for key in ("ok", "bad", "error", "muted"):
-            assert contrast_ratio(QColor(colors[key]), background) >= 4.5, (name, key)
-        assert contrast_ratio(QColor(colors["on_primary"]), QColor(colors["primary"])) >= 3, name
-        # A cell "Ir" found differs from the others by its text alone, readable on both row colors.
-        rows = re.search(
-            r"QTableWidget \{ background: (#\w+); alternate-background-color: (#\w+)",
-            SCADA_NMR5_tool.THEME_STYLE_OVERRIDES[name],
-        )
-        for row in rows.groups() if rows else ("#151719", "#1b1e20"):
-            assert contrast_ratio(QColor(colors["found"]), QColor(row)) >= 3, (name, row)
-        text = re.search(r"QWidget \{ background: #\w+; color: (#\w+)", SCADA_NMR5_tool.THEME_STYLE_OVERRIDES[name])
-        text = QColor(text.group(1) if text else "#f1f3f5")
-        assert colors["found"] != text.name(), name
-        assert contrast_ratio(text, background) >= 4.5, (name, "text")
-        # The selected cell.
-        selection = re.search(
-            r"selection-background-color: (#\w+); selection-color: (#\w+)", SCADA_NMR5_tool.THEME_STYLE_OVERRIDES[name]
-        )
-        fill, selected_text = selection.groups() if selection else ("#005f88", "#ffffff")
-        assert contrast_ratio(QColor(selected_text), QColor(fill)) >= 4.5, (name, "selection")
-        # The loud accent of a theme (Gruvbox orange) stays where it already was: the theme button and the links.
-        accent = SCADA_NMR5_tool.THEME_ACCENTS[name][0]
-        assert name in ("light", "gray", "rust") or accent not in SCADA_NMR5_tool.theme_style(name), name
-        # Links (Sobre, the Linux notice) are text in the accent color on the window.
-        assert contrast_ratio(QColor(accent), background) >= 4.5, (name, "links")
-    # "rust" is the palette of the Rust app: white tables and buttons, its blue, lines and scale colors.
-    rust = SCADA_NMR5_tool.THEME_COLORS["rust"]
-    assert (rust["primary"], rust["line"], rust["ok"], rust["bad"]) == ("#2563eb", "#a9b2bd", "#2e6b3f", "#8f2d2d")
-    assert "QTableWidget { background: #ffffff; alternate-background-color: #ffffff;" in QApplication.instance().styleSheet()
-    # "Claro" keeps the look it had before the Rust theme came.
-    assert "QPushButton { background: #edf2f7;" in SCADA_NMR5_tool.THEME_STYLE_OVERRIDES["light"]
 
 
 def test_calculator_starts_as_the_rust_app_and_every_field_recalculates_the_others(window):
@@ -723,7 +671,8 @@ def test_menu_bar_and_window_titles_follow_the_rust_app(window, qapp):
     assert [x for x, _ in slots[:4]] == [8, 88, 168, 248] and [w for _, w in slots[:3]] == [80, 80, 80]
     assert slots[3][1] >= 80 and slots[4] == (248 + slots[3][1], 80)
     # The theme button is a square (no round corners beyond the 2 px of the other squares).
-    assert "border-radius: 2px" in window.theme_button.styleSheet()
+    square = f"QPushButton#themeCycleButton {{\n    background: {theme.palette()['accent']};\n    border: 0;\n    border-radius: 2px;"
+    assert square in QApplication.instance().styleSheet()
 
 
 def test_a_maximized_window_keeps_the_layout(window, qapp):

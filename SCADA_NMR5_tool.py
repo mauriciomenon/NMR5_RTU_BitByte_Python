@@ -70,6 +70,7 @@ from PyQt6.QtWidgets import (
 import bitbyte_logic
 import display_mode
 import table_copy
+import theme
 from analog_chart import ChartWidget, ChartWindow
 from analog_logic import FIELD_LABELS, TRANSDUCERS, Calc, table_rows
 from bitbyte_data import (
@@ -148,82 +149,6 @@ ROW_14, ROW_13 = 32, 30
 # Menu bar of the Rust app: 28 px and the line under it; every menu in an 80 px slot, its name 12 px in.
 MENU_BAR_H = 28
 MENU_SLOT = 80
-# Menu order and names: the same six themes, with the same names, in the Java and C++ versions, then the theme of
-# the Rust app.
-THEME_NAMES = {
-    "gruvbox": "Gruvbox",
-    "dark": "Escuro",
-    "light": "Claro",
-    "gray": "Cinza",
-    "blue": "Azul",
-    "dracula": "Dracula",
-    "rust": "Rust",
-}
-AVAILABLE_THEMES = tuple(THEME_NAMES)
-# Theme of a first run (or of an unknown saved value), the same in every app: the light theme of the Rust app.
-DEFAULT_THEME = "rust"
-THEME_ACCENTS = {
-    "gruvbox": ("#fe8019", "#fabd2f"),
-    "dark": ("#7aa2f7", "#9cc1ff"),
-    "light": ("#2563eb", "#3b82f6"),
-    "gray": ("#2d4a63", "#4b6f8f"),
-    "blue": ("#5fa8ff", "#8fc2ff"),
-    "dracula": ("#bd93f9", "#ff79c6"),
-    "rust": ("#2563eb", "#3b82f6"),
-}
-# Per theme: primary (Converter, chosen option, chosen tab, chart line) and its text, table and section lines,
-# secondary text, the "inside the scale" / "outside the scale" pair, error text, the chart's table points and the
-# text of the cells "Ir" found (no background, owner 23/11). "rust" is the Rust app's palette.
-THEME_COLORS = {
-    "gruvbox": {
-        "primary": "#458588", "on_primary": "#fbf1c7", "line": "#665c54", "muted": "#bdae93",
-        "ok": "#b8bb26", "bad": "#fb5a45", "error": "#fb5a45", "point": "#83a598", "found": "#fabd2f",
-    },
-    "dark": {
-        "primary": "#3d6fd1", "on_primary": "#ffffff", "line": "#4c535a", "muted": "#b8c0c7",
-        "ok": "#8fcf9f", "bad": "#f08a8a", "error": "#f08a8a", "point": "#9cc1ff", "found": "#9cc1ff",
-    },
-    "light": {
-        "primary": "#2563eb", "on_primary": "#ffffff", "line": "#a9b2bd", "muted": "#5b6773",
-        "ok": "#2e6b3f", "bad": "#8f2d2d", "error": "#b91c1c", "point": "#1e3a8a", "found": "#2563eb",
-    },
-    "gray": {
-        "primary": "#4b6f8f", "on_primary": "#ffffff", "line": "#8f969f", "muted": "#4a535c",
-        "ok": "#2e6b3f", "bad": "#8f2d2d", "error": "#b91c1c", "point": "#2d4a63", "found": "#2563eb",
-    },
-    "blue": {
-        "primary": "#3e84ad", "on_primary": "#ffffff", "line": "#4d7190", "muted": "#c3d7ea",
-        "ok": "#9fdcae", "bad": "#ffb0a8", "error": "#ffb0a8", "point": "#cfe6ff", "found": "#fabd2f",
-    },
-    "dracula": {
-        "primary": "#6272a4", "on_primary": "#f8f8f2", "line": "#6272a4", "muted": "#c0c4d6",
-        "ok": "#50fa7b", "bad": "#ff5555", "error": "#ff5555", "point": "#8be9fd", "found": "#f1fa8c",
-    },
-    "rust": {
-        "primary": "#2563eb", "on_primary": "#ffffff", "line": "#a9b2bd", "muted": "#5b6773",
-        "ok": "#2e6b3f", "bad": "#8f2d2d", "error": "#b91c1c", "point": "#1e3a8a", "found": "#2563eb",
-    },
-}  # fmt: skip
-
-
-def theme_style(name):
-    """Style rules that only change color with the theme, on top of style.qss and THEME_STYLE_OVERRIDES."""
-    c = THEME_COLORS[name]
-    return f"""
-QTabWidget::pane {{ border-top: 1px solid {c["line"]}; }}
-QTabBar::tab:selected {{ border-bottom: 2px solid {c["primary"]}; }}
-QFrame#sectionLine {{ background: {c["line"]}; }}
-QLabel#fieldLabel, QLabel#noteMuted, QLabel#aboutMuted {{ color: {c["muted"]}; }}
-QLabel#statusOk {{ color: {c["ok"]}; }}
-QLabel#statusBad {{ color: {c["bad"]}; }}
-QLabel#converterError {{ color: {c["error"]}; }}
-QPushButton#segment:checked, QPushButton#primaryButton {{
-    background: {c["primary"]}; color: {c["on_primary"]}; border-color: {c["primary"]};
-}}
-QTableWidget {{ border: 1px solid {c["line"]}; }}
-QTableWidget::item {{ border-bottom: 1px solid {c["line"]}; }}
-QHeaderView::section {{ border-color: {c["line"]}; }}
-"""
 
 
 def build_label(path=BUILD_INFO_PATH):
@@ -448,74 +373,6 @@ def open_guide_in_browser():
         print(f"Guia NMR5: no browser opened {page}", file=sys.stderr)
 
 
-THEME_STYLE_OVERRIDES = {
-    "dark": "",
-    "light": """
-QMainWindow, QDialog, QWidget { background: #f2f3f7; color: #1f2a32; }
-QLabel { color: #1f2a32; }
-QLineEdit { background: #ffffff; color: #1f2a32; border-color: #9ca6b2; }
-QPushButton { background: #edf2f7; border-color: #9ca6b2; }
-QPushButton:hover { background: #e3e9f0; }
-QTableWidget { background: #f7f8fa; alternate-background-color: #eceff4; selection-background-color: #a0b7d6; selection-color: #1f2a32; }
-QHeaderView::section { background: #e5eaf2; color: #1f2a32; }
-QScrollBar:vertical, QScrollBar:horizontal { background: #e5eaf2; }
-""",
-    # Colors of the Rust app (main.rs, input.rs): white menu bar, fields, buttons and tables on a light gray window.
-    "rust": """
-QMainWindow, QDialog, QWidget { background: #f2f3f7; color: #1f2a32; }
-QDialog, QDialog QWidget, ChartWindow, ChartWindow QWidget { background: #ffffff; }
-QMenuBar { background: #ffffff; }
-QLabel { color: #1f2a32; }
-QLineEdit { background: #ffffff; color: #1f2a32; border-color: #b8c0cc; }
-QLineEdit:focus { border-color: #2563eb; }
-QLineEdit[readOnly="true"] { background: #f6f7f9; }
-QPushButton { background: #ffffff; border-color: #a9b2bd; }
-QPushButton:hover { background: #e8edf3; }
-QTableWidget { background: #ffffff; alternate-background-color: #ffffff; selection-background-color: #dbe4f0; selection-color: #1f2a32; }
-QHeaderView::section { background: #e8edf3; color: #1f2a32; }
-QScrollBar:vertical, QScrollBar:horizontal { background: #e5eaf2; }
-""",
-    "gray": """
-QMainWindow, QDialog, QWidget { background: #d8dce0; color: #242c33; }
-QLabel { color: #20252b; }
-QLineEdit { background: #ffffff; color: #20252b; border-color: #8f969f; }
-QPushButton { background: #f0f2f5; border-color: #8f969f; }
-QPushButton:hover { background: #dfe3e8; }
-QTableWidget { background: #f5f6f8; alternate-background-color: #edf0f3; selection-background-color: #8d99aa; selection-color: #20252b; }
-QHeaderView::section { background: #d2d8de; color: #20252b; }
-QScrollBar:vertical, QScrollBar:horizontal { background: #d2d8de; }
-""",
-    "blue": """
-QMainWindow, QDialog, QWidget { background: #12324f; color: #ecf4ff; }
-QLabel { color: #ecf4ff; }
-QLineEdit { background: #163f5f; color: #ecf4ff; border-color: #86aeca; }
-QPushButton { background: #2f6891; border-color: #4e7ca4; }
-QPushButton:hover { background: #3e84ad; }
-QTableWidget { background: #163f5f; alternate-background-color: #194b75; selection-background-color: #2f6891; selection-color: #ecf4ff; }
-QHeaderView::section { background: #275f87; color: #ecf4ff; }
-""",
-    "gruvbox": """
-QMainWindow, QDialog, QWidget { background: #282828; color: #fbf1c7; }
-QLabel { color: #fbf1c7; }
-QLineEdit { background: #1d2021; color: #fbf1c7; border-color: #928374; }
-QPushButton { background: #3c3836; border-color: #665c54; }
-QPushButton:hover { background: #504945; }
-QTableWidget { background: #1d2021; alternate-background-color: #282828; selection-background-color: #504945; selection-color: #fabd2f; }
-QHeaderView::section { background: #3c3836; color: #fbf1c7; }
-""",
-    # Colors of the C++ Dracula theme (qml/Theme.qml).
-    "dracula": """
-QMainWindow, QDialog, QWidget { background: #282a36; color: #f8f8f2; }
-QLabel { color: #f8f8f2; }
-QLineEdit { background: #191a21; color: #f8f8f2; border-color: #6272a4; }
-QPushButton { background: #44475a; border-color: #6272a4; }
-QPushButton:hover { background: #6272a4; }
-QTableWidget { background: #191a21; alternate-background-color: #21222c; selection-background-color: #44475a; selection-color: #f1fa8c; }
-QHeaderView::section { background: #343746; color: #f8f8f2; }
-""",
-}
-
-
 def column_needs(headers, rows):
     """Width each column needs, by the rule of the Rust app (column_widths): 8 px per character of its longest text
     and 28 px; a header counts 10% more characters and one more, as it is bold."""
@@ -668,7 +525,7 @@ class SwatchDelegate(QStyledItemDelegate):
     SWATCH = 10
     GAP = 8
     # Square border: the theme's line color (apply_theme sets it), as the Rust app.
-    border = QColor(THEME_COLORS[DEFAULT_THEME]["line"])
+    border = QColor(theme.palette()["line"])
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -711,8 +568,8 @@ class DataTable(QTableWidget):
     whenever the size, the rows or the font change. `scroll`: the table fills the height left and scrolls; else it
     takes the height of its rows."""
 
-    # Text color of the cells "Ir" found (THEME_COLORS "found"); apply_theme sets it.
-    found_color = QColor(THEME_COLORS["rust"]["found"])
+    # Text color of the cells "Ir" found (palette "found"); apply_theme sets it.
+    found_color = QColor(theme.palette()["found"])
 
     def __init__(self, headers, scroll=True, row_height=ROW_14):
         super().__init__()
@@ -944,8 +801,8 @@ class AnalogTab(QWidget):
         super().__init__()
         self.calc = Calc()
         self.chart_window = None
-        # THEME_COLORS entry of the theme on screen (apply_theme -> set_colors).
-        self.chart_colors = THEME_COLORS[DEFAULT_THEME]
+        # Palette of the theme on screen (apply_theme -> set_colors).
+        self.chart_colors = theme.palette()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 24, 0, 0)
         # Escala and Valor are closer to each other (16 px) than to the blocks around them (24 px).
@@ -1231,13 +1088,10 @@ class App(QMainWindow):
         self.cable_rows = cable_rows()
         self.channel_rows = channel_rows()
 
-        style_path = Path(__file__).with_name("style.qss")
-        self.base_style = style_path.read_text(encoding="utf-8")
         # Chosen theme, kept for the next run (ini file in the user's settings folder).
         self.settings = QSettings(
             QSettings.Format.IniFormat, QSettings.Scope.UserScope, SETTINGS_ORG, APP_SLUG
         )
-        self.current_theme = str(self.settings.value("theme", DEFAULT_THEME))
         self.theme_actions = {}
         self.guide_window = None
 
@@ -1295,7 +1149,7 @@ class App(QMainWindow):
         self.setCentralWidget(Centered(self.tabs))
 
         self._setup_menus()
-        self.apply_theme(self.current_theme)
+        self.apply_theme(str(self.settings.value("theme", theme.DEFAULT)))
         self.resize(1060, 760)
 
     def _setup_menus(self):
@@ -1325,10 +1179,9 @@ class App(QMainWindow):
         theme_menu = cast(QMenu, settings_menu.addMenu("Tema"))
         theme_group = QActionGroup(self)
         theme_group.setExclusive(True)
-        for name, label in THEME_NAMES.items():
+        for name, (label, _palette) in theme.THEMES.items():
             action = QAction(label, self)
             action.setCheckable(True)
-            action.setChecked(name == self.current_theme)
             action.triggered.connect(partial(self.apply_theme, name))
             theme_group.addAction(action)
             theme_menu.addAction(action)
@@ -1360,51 +1213,29 @@ class App(QMainWindow):
         else:
             self.current_table().selectAll()
 
-    def apply_theme(self, theme_name, _checked=False):
-        theme_name = theme_name.lower()
-        if theme_name not in THEME_STYLE_OVERRIDES:
-            theme_name = DEFAULT_THEME
-        self.current_theme = theme_name
-        self.settings.setValue("theme", theme_name)
+    def apply_theme(self, key, _checked=False):
+        theme.choose(key)
+        self.settings.setValue("theme", theme.current())
         # A settings file that cannot be written only loses the choice (as the Rust app, which logs it).
         self.settings.sync()
         if self.settings.status() != QSettings.Status.NoError:
             print(f"theme not saved: {self.settings.fileName()}", file=sys.stderr)
         # The whole app, as the Rust palette: every window (main, chart, dialogs) takes the theme.
-        cast(QApplication, QApplication.instance()).setStyleSheet(
-            self.base_style + THEME_STYLE_OVERRIDES[theme_name] + theme_style(theme_name)
-        )
-        accent, hover = THEME_ACCENTS[theme_name]
-        self.theme_button.setStyleSheet(
-            f"""
-QPushButton#themeCycleButton {{
-    background: {accent};
-    border: 0;
-    border-radius: 2px;
-    padding: 0;
-    min-width: 14px;
-    max-width: 14px;
-    min-height: 14px;
-    max-height: 14px;
-}}
-QPushButton#themeCycleButton:hover {{
-    background: {hover};
-}}
-"""
-        )
-        self.analog_tab.set_colors(THEME_COLORS[theme_name])
+        cast(QApplication, QApplication.instance()).setStyleSheet(theme.style_sheet())
+        palette = theme.palette()
+        self.analog_tab.set_colors(palette)
         for name, action in self.theme_actions.items():
-            action.setChecked(name == theme_name)
-        DataTable.found_color = QColor(THEME_COLORS[theme_name]["found"])
-        SwatchDelegate.border = QColor(THEME_COLORS[theme_name]["line"])
+            action.setChecked(name == theme.current())
+        DataTable.found_color = QColor(palette["found"])
+        SwatchDelegate.border = QColor(palette["line"])
         # The new font metrics and borders change what each column needs; marks of "Ir" take the new color.
         for table in self.tables:
             table.mark(table.found)
             table.fit()
 
     def cycle_theme(self):
-        current_index = AVAILABLE_THEMES.index(self.current_theme)
-        self.apply_theme(AVAILABLE_THEMES[(current_index + 1) % len(AVAILABLE_THEMES)])
+        keys = list(theme.THEMES)
+        self.apply_theme(keys[(keys.index(theme.current()) + 1) % len(keys)])
 
     def about_text(self):
         versions = self.about_versions
@@ -1421,8 +1252,7 @@ QPushButton#themeCycleButton:hover {{
         return "\n".join(lines)
 
     def about_link(self, url):
-        accent = THEME_ACCENTS[self.current_theme][0]
-        return f'<a style="color: {accent};" href="{url}">{url}</a>'
+        return f'<a style="color: {theme.palette()["accent"]};" href="{url}">{url}</a>'
 
     def show_guide(self):
         """One guide window: opening it again brings it back (also from minimized) to the front."""
@@ -1597,7 +1427,7 @@ def keep_on_screen(window):
 class DisplayWarningDialog(QDialog):
     """Linux, Wayland used as fallback: 3 short lines, the command selectable with Copiar, a clickable Ajuda, OK."""
 
-    def __init__(self, parent, warning, accent):
+    def __init__(self, parent, warning):
         super().__init__(parent)
         self.setWindowTitle(f"{display_mode.TITLE} - {APP_SHORT_NAME}")
         # Room for the usual command (xwayland); a long package list scrolls inside its field.
@@ -1630,7 +1460,7 @@ class DisplayWarningDialog(QDialog):
             layout.addLayout(row)
         bottom = QHBoxLayout()
         # Link in the theme accent (Qt's default link blue is unreadable on the dark themes).
-        self.help_link = QLabel(f'<a style="color: {accent};" href="{display_mode.HELP_URL}">Ajuda</a>')
+        self.help_link = QLabel(f'<a style="color: {theme.palette()["accent"]};" href="{display_mode.HELP_URL}">Ajuda</a>')
         self.help_link.setTextFormat(Qt.TextFormat.RichText)
         self.help_link.setOpenExternalLinks(True)
         bottom.addWidget(self.help_link)
@@ -1646,7 +1476,7 @@ class DisplayWarningDialog(QDialog):
 def show_display_warning(window, warning):
     # Terminal (the app's log) and the dialog: the same text, repeated at every start while the cause stays.
     print(warning.text(), file=sys.stderr)
-    window.display_warning = DisplayWarningDialog(window, warning, THEME_ACCENTS[window.current_theme][0])
+    window.display_warning = DisplayWarningDialog(window, warning)
     window.display_warning.open()
 
 
@@ -1673,8 +1503,8 @@ def main():
     app.setWindowIcon(QIcon(str(ICON_PATH)))
     app.setDesktopFileName(DESKTOP_FILE)
     window = App()
-    saved_theme = window.current_theme
-    if argument("--theme") in THEME_NAMES:
+    saved_theme = theme.current()
+    if argument("--theme") in theme.THEMES:
         window.apply_theme(argument("--theme"))
         # A theme asked for one run is not the user's choice.
         window.settings.setValue("theme", saved_theme)

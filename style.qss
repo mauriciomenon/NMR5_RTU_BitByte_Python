@@ -1,16 +1,22 @@
+/* string.Template: theme.style_sheet() fills every role name from the palette of the theme on screen. */
 QMainWindow, QDialog, QWidget {
-    background: #202224;
-    color: #f1f3f5;
+    background: $bg;
+    color: $text;
     font-size: 14px;
 }
 
+/* The Sobre, Modo de exibicao and Grafico windows. */
+QDialog, ChartWindow, ChartWindow ChartWidget {
+    background: $dialog;
+}
+
 QLabel {
-    color: #f1f3f5;
     background: transparent;
 }
 
 /* 28 px and the line under it (SCADA_NMR5_tool.Centered): the 29 px menu bar of the Rust app. */
 QMenuBar {
+    background: $menu;
     min-height: 28px;
     max-height: 28px;
 }
@@ -26,6 +32,22 @@ QLabel#converterLabel {
 /* Every text under a table, legend, note and status message. */
 QLabel#note, QLabel#noteMuted, QLabel#filterActive, QLabel#converterError {
     font-size: 12px;
+}
+
+QLabel#fieldLabel, QLabel#noteMuted, QLabel#aboutMuted {
+    color: $muted;
+}
+
+QLabel#statusOk {
+    color: $ok;
+}
+
+QLabel#statusBad {
+    color: $bad;
+}
+
+QLabel#converterError {
+    color: $error;
 }
 
 QLabel#chartTitle {
@@ -44,20 +66,27 @@ QLabel#aboutVersion {
 
 QFrame#sectionLine {
     border: 0;
-    background: #4c535a;
+    background: $line;
 }
 
+/* The selected text keeps the field's text color on the theme's selection color, as the Rust app (input.rs). */
 QLineEdit {
-    background: #16181a;
-    border: 1px solid #4b5158;
+    background: $field;
+    color: $text;
+    border: 1px solid $field_border;
     border-radius: 4px;
     /* With the 2 px margin of the field, the text starts 8 px after the border, as in the Rust app. */
     padding: 5px 6px;
-    selection-background-color: #0077aa;
+    selection-background-color: $selected;
+    selection-color: $text;
+}
+
+QLineEdit[readOnly="true"] {
+    background: $field_ro;
 }
 
 QLineEdit:focus {
-    border: 1px solid #6a737b;
+    border: 1px solid $focus;
 }
 
 /* Result boxes: border twice as thick, same height as the other fields. */
@@ -77,18 +106,25 @@ QLineEdit#searchInput {
 
 /* 33 px high, as the buttons of the Rust app. */
 QPushButton {
-    background: #4d5358;
-    border: 1px solid #626970;
+    background: $button;
+    border: 1px solid $button_border;
     border-radius: 4px;
     padding: 6px 12px;
 }
 
 QPushButton:hover {
-    background: #5c646b;
+    background: $hover;
+}
+
+/* Chosen option, Converter and OK. */
+QPushButton#segment:checked, QPushButton#primaryButton {
+    background: $primary;
+    color: $on_primary;
+    border-color: $primary;
 }
 
 QPushButton#themeCycleButton {
-    background: #fe8019;
+    background: $accent;
     border: 0;
     border-radius: 2px;
     padding: 0;
@@ -99,11 +135,12 @@ QPushButton#themeCycleButton {
 }
 
 QPushButton#themeCycleButton:hover {
-    background: #fabd2f;
+    background: $accent_hover;
 }
 
 QTabWidget::pane {
     border: 0;
+    border-top: 1px solid $line;
 }
 
 QTabWidget::tab-bar {
@@ -121,19 +158,21 @@ QTabBar::tab {
 
 QTabBar::tab:selected {
     font-weight: 700;
+    border-bottom: 2px solid $primary;
 }
 
 QTableWidget {
-    background: #151719;
-    alternate-background-color: #1b1e20;
-    border: 1px solid #343a40;
-    selection-background-color: #005f88;
-    selection-color: #ffffff;
+    background: $table;
+    alternate-background-color: $table_alt;
+    border: 1px solid $line;
+    selection-background-color: $selected;
+    selection-color: $selected_text;
 }
 
 /* Room before and after the text of every cell: with the 3 px margin of the view, the 12 px of the Rust app. */
 QTableWidget::item {
     padding: 0 9px;
+    border-bottom: 1px solid $line;
 }
 
 /* The Pontos Digitais table is one size below the base. */
@@ -142,29 +181,10 @@ QTableWidget#rangesTable {
 }
 
 QHeaderView::section {
-    background: #2f3438;
-    color: #f1f3f5;
+    background: $header;
+    color: $header_text;
     border: 0;
-    border-bottom: 1px solid #4c535a;
+    border-bottom: 1px solid $line;
     padding: 4px 12px;
     font-weight: 700;
-}
-
-QScrollBar:vertical, QScrollBar:horizontal {
-    background: #202224;
-    border: 0;
-    width: 12px;
-    height: 12px;
-}
-
-QScrollBar::handle:vertical, QScrollBar::handle:horizontal {
-    background: #626970;
-    border-radius: 4px;
-    min-height: 24px;
-    min-width: 24px;
-}
-
-QScrollBar::add-line, QScrollBar::sub-line {
-    width: 0;
-    height: 0;
 }
