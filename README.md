@@ -121,8 +121,8 @@ PNTNO 0-2046 par e lido como 2WAY sem timestamp.
   tabela inteira depois de `Selecionar tudo`), `Copiar tabela` (`Ctrl+Shift+C`, a tabela da aba aberta) e
   `Selecionar tudo` (`Ctrl+A`: o texto do campo em foco, senao a tabela da aba).
 - `Exibir`: as cinco abas (`Ctrl+1` a `Ctrl+5`) e `Grafico da escala` (`Ctrl+G`).
-- `Configuracoes > Tema`: Gruvbox (padrao), Escuro, Claro, Cinza, Azul e Dracula (mesmos nomes nas versoes Java e
-  C++) e Rust (as cores do app Rust). O tema fica gravado em `%APPDATA%\NMR5\nmr5-rtu-bitbyte-python.ini` (Windows) ou
+- `Configuracoes > Tema`: Gruvbox, Escuro, Claro, Cinza, Azul e Dracula (mesmos nomes nas versoes Java e
+  C++) e Rust (as cores do app Rust, padrao da primeira execucao). O tema fica gravado em `%APPDATA%\NMR5\nmr5-rtu-bitbyte-python.ini` (Windows) ou
   `~/.config/NMR5/nmr5-rtu-bitbyte-python.ini` (Linux) e volta na proxima vez. O quadradinho colorido a direita
   das abas tambem troca o tema.
 - `Ajuda > Guia NMR5` (`F1`): janela propria, nao modal (minimizar, maximizar, fechar), com o guia de pontos
@@ -196,9 +196,8 @@ Para gerar de novo `data/rtu_channel_rows.csv` a partir do extrato da base e de 
 ```bash
 uv run --no-project python tools/gen_rtu_channel_table.py
 ```
-
-Depois copie as linhas novas para `RTU_CHANNEL_DATA` em `bitbyte_data.py` (o teste falha se as duas copias
-divergirem). O script e identico nos tres repos.
+O app le `data/rtu_channel_rows.csv` direto (embutido no pacote): nao ha copia das linhas no codigo.
+O script e identico nos tres repos.
 
 ## Gerar o build e limpar
 
