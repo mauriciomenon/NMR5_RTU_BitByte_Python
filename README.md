@@ -18,7 +18,7 @@ assinados; no Windows, se o SmartScreen avisar, use `Mais informacoes > Executar
 | Sistema | Arquivo | Para quem | Como usar |
 | --- | --- | --- | --- |
 | Windows 11 x64 | `nmr5-rtu-bitbyte-python-<versao>-w11-amd64.exe` | Recomendado: um arquivo so, sem instalar e sem administrador | Duplo clique. A primeira execucao demora uns 20 s (extrai o app para `%LOCALAPPDATA%\NMR5_RTU_cache\`); as seguintes abrem direto. Pode ficar em qualquer pasta, inclusive com espaco ou acento no nome. |
-| Windows 11 x64 | `nmr5-rtu-bitbyte-python-<versao>-w11-amd64.zip` | Quem prefere uma pasta (ou quer usar CSV externo, ver abaixo) | Extrair e abrir `nmr5-rtu-bitbyte-python\nmr5-rtu-bitbyte-python.exe`. Sem administrador. |
+| Windows 11 x64 | `nmr5-rtu-bitbyte-python-<versao>-w11-amd64.zip` | Quem prefere uma pasta | Extrair e abrir `nmr5-rtu-bitbyte-python\nmr5-rtu-bitbyte-python.exe`. Sem administrador. |
 | Windows 11 x64 | `nmr5-rtu-bitbyte-python-<versao>-w11-amd64-installer.exe` | Quem quer atalho no menu Iniciar e desinstalador | Pede administrador. Instala em `C:\Program Files\NMR5 RTU BitByte (Python)\` e cria o atalho `NMR5 RTU BitByte (Python)`. Uma versao anterior e atualizada no mesmo lugar (feche o programa antes). Desinstalar em `Configuracoes > Aplicativos`. |
 | Debian 13 amd64 | `nmr5-rtu-bitbyte-python-<versao>-debian-amd64.deb` | Recomendado no Debian/Ubuntu | `sudo apt install ./nmr5-rtu-bitbyte-python-<versao>-debian-amd64.deb`; depois o menu de aplicativos ou o comando `nmr5-rtu-bitbyte-python`. Substitui o pacote antigo `nmr5-rtu-pyqt`. |
 | Debian 13 amd64 | `nmr5-rtu-bitbyte-python-<versao>-debian-amd64.run` | Um arquivo so, sem instalar | `chmod +x` e executar. Extrai uma vez para `~/.cache/nmr5_rtu/`. Precisa das bibliotecas graficas do sistema (ver "Runtimes"). |
@@ -134,15 +134,10 @@ PNTNO 0-2046 par e lido como 2WAY sem timestamp.
   janela principal e curto (`NMR5 RTU BitByte 2.0.0 - Python`); as outras terminam em `- NMR5 RTU BitByte`
   (`Sobre - NMR5 RTU BitByte`). O nome do pacote e da pasta de instalacao continua `NMR5 RTU BitByte (Python)`.
 
-### CSV externo (opcional)
+### Tabelas
 
-Um arquivo valido `data/rtu_rows.csv`, `data/cable_rows.csv` ou `data/rtu_channel_rows.csv` substitui a tabela
-embutida (mesmos nomes, pastas e cabecalhos da versao C++; os arquivos de `data/` deste repo sao o modelo). O app
-procura, nesta ordem, em `<pasta do executavel>/data/`, `<pasta do executavel>/../data/`,
-`<pasta do executavel>/../share/nmr5-rtu/data/` e `<pasta atual>/data/`; vale o primeiro que existir. Use o `.zip`
-(pasta `data\` ao lado de `nmr5-rtu-bitbyte-python.exe`) ou o instalador (`C:\Program Files\NMR5 RTU BitByte
-(Python)\data\`). Arquivo com cabecalho diferente, linha com numero errado de campos, sem linhas ou com grupo
-Laranja/Violeta de faixa invalida e ignorado: o app usa a tabela embutida e so avisa no stderr (sem janela).
+As tabelas de UTRs, canais/protocolos e cabos sao os arquivos de `data/` embutidos no app, como no app Rust:
+uma fonte so, sem copia no codigo e sem arquivo lido de outra pasta.
 
 ## Linux: X11 e Wayland
 
@@ -182,10 +177,6 @@ Runtime dentro dos produtos: Python 3.15.2, PyQt6 6.12.0, Qt 6.12.0.
 
 ## Limitacoes conhecidas
 
-- O `.exe` unico roda de uma copia em `%LOCALAPPDATA%\NMR5_RTU_cache\`: uma pasta `data\` ao lado do `.exe` nao e
-  lida. Para CSV externo use o `.zip` ou o instalador.
-- CSV externo invalido so e avisado no stderr, que o app de janela nao mostra: confira as tabelas depois de trocar
-  um CSV.
 - Produtos sem assinatura digital (Windows sem Authenticode, macOS sem notarizacao).
 - A data do build no `Sobre` e a data UTC (um build feito a noite no Brasil pode mostrar o dia seguinte).
 - Desinstalar nao apaga o arquivo do tema (`%APPDATA%\NMR5\`) nem o cache do `.exe` unico
@@ -196,7 +187,7 @@ Runtime dentro dos produtos: Python 3.15.2, PyQt6 6.12.0, Qt 6.12.0.
 | Tabela | Fonte | Verificacao |
 |---|---|---|
 | Codigo e cores dos cabos de UTRs | Documento Itaipu `6006-DC-7199-E R1`, "Tabla de correspondencia para diagramas de interconexiones - cables para TADMIC y SCADA", copia em `docs/6006-DC-7199-E_R1.pdf` | `tests/test_cable_table.py` fixa as linhas agrupadas do documento; em 2026-11-13 o fio do grupo II Laranja foi corrigido de 61-99 para 61-69 |
-| Canais e Protocolos | Banco do SCADA NMR5, `RANGER_SORTU` + `RANGER_SOPCP` (extrato em `docs/banco_scada/`) | `data/rtu_channel_rows.csv` e gerado por `tools/gen_rtu_channel_table.py`; `tests/test_rtu_tables.py` confere 66 linhas e a copia em `bitbyte_data.py` |
+| Canais e Protocolos | Banco do SCADA NMR5, `RANGER_SORTU` + `RANGER_SOPCP` (extrato em `docs/banco_scada/`) | `data/rtu_channel_rows.csv` e gerado por `tools/gen_rtu_channel_table.py`; `tests/test_rtu_tables.py` confere 66 linhas |
 | Localizacao das UTRs | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` conferidos com o banco do SCADA nas UTRs IEC 60870-5-101; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico (1 e 48, como na versao Java), com observacao abaixo da tabela de Canais e Protocolos |
 
 Os dados ficam em `bitbyte_data.py`. Ao alterar uma tabela, cite a fonte aqui e atualize o teste correspondente.
@@ -321,12 +312,11 @@ A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 - `bitbyte_logic.py`: regras e textos do conversor BITBYT/PNTNO (SDRM Secao 21), iguais nos 5 apps.
 - `analog_logic.py`: calculadora analogica BIAS/SCALE (base: `indicador_v1.12.py` do repo
   `RawCountsBIASscale`).
-- `bitbyte_data.py`: tabelas de UTRs, canais/protocolos e cabos; leitura do CSV externo.
+- `bitbyte_data.py`: leitura das tabelas de `data/`, cabecalhos, cores e grupos de cabos.
 - `table_copy.py`: copiar valor, linha ou tabela e o filtro da busca, comuns a todas as tabelas.
 - `display_mode.py`: modo de exibicao no Linux (X11 primeiro, Wayland como reserva) e o texto do aviso.
 - `style.qss`: folha de estilo base da janela; cada tema troca as cores por cima dela.
-- `data/*.csv`: as tabelas em CSV (modelo do CSV externo; iguais as copias em `bitbyte_data.py` e aos CSV da
-  versao C++).
+- `data/*.csv`: as tabelas, embutidas no app (iguais aos CSV dos apps Rust e C++).
 - `tests/`: testes (`pytest`); `test_version.py` confere versao, nomes e manifesto de ferramentas.
 - `scripts/python/`: scripts de build; `tools/sfx/`: launcher do arquivo unico (igual nos tres repos);
   `tools/versions.env`: versoes fixadas.

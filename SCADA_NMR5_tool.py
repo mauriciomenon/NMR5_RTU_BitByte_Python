@@ -14,7 +14,6 @@ from PyQt6.QtCore import (
     PYQT_VERSION_STR,
     QT_VERSION_STR,
     QAbstractItemModel,
-    QCoreApplication,
     QItemSelection,
     QItemSelectionModel,
     QRectF,
@@ -75,21 +74,19 @@ from analog_chart import ChartWidget, ChartWindow
 from analog_logic import FIELD_LABELS, TRANSDUCERS, Calc, table_rows
 from bitbyte_data import (
     CABLE_COLOR_COLUMNS,
-    CABLE_COLOR_DATA,
     CABLE_GROUP_RINGS,
     CABLE_HEADERS,
     CABLE_TITLE,
     COLOR_SWATCH,
-    RTU_CHANNEL_DATA,
     RTU_CHANNEL_HEADERS,
     RTU_CHANNEL_NOTES,
     RTU_CHANNEL_SHOWN,
-    RTU_DATA,
     RTU_HEADERS,
     cable_group_rows,
+    cable_rows,
+    channel_rows,
     channel_tip,
-    check_cable_rows,
-    load_rows,
+    rtu_rows,
 )
 from bitbyte_logic import bitbyte_from_ptno, ptno_from_bitbyte
 
@@ -1227,17 +1224,10 @@ class App(QMainWindow):
             "qt": QT_VERSION_STR,
         }
 
-        # A valid data/<name>.csv next to the app (or in the current folder) replaces a built-in table, like C++.
-        app_dir = Path(QCoreApplication.applicationDirPath())
-        data_dirs = [
-            app_dir / "data",
-            app_dir.parent / "data",
-            app_dir.parent / "share" / "nmr5-rtu" / "data",
-            Path.cwd() / "data",
-        ]
-        self.rtu_rows = load_rows("rtu_rows.csv", data_dirs, RTU_DATA)
-        self.cable_rows = load_rows("cable_rows.csv", data_dirs, CABLE_COLOR_DATA, check_cable_rows)
-        self.channel_rows = load_rows("rtu_channel_rows.csv", data_dirs, RTU_CHANNEL_DATA)
+        # The tables built into the app (data/*.csv), as the Rust app: one source, nothing read from elsewhere.
+        self.rtu_rows = rtu_rows()
+        self.cable_rows = cable_rows()
+        self.channel_rows = channel_rows()
 
         style_path = Path(__file__).with_name("style.qss")
         self.base_style = style_path.read_text(encoding="utf-8")
@@ -1578,7 +1568,7 @@ QPushButton#themeCycleButton:hover {{
                     table.removeRow(index)
             pair.setText(CABLE_GROUP_CLOSED + group[CABLE_PAIR_COLUMN])
         else:
-            for child, row_data in enumerate(cable_group_rows(group), start=1):
+            for child, row_data in enumerate(cable_group_rows(self.cable_rows, group), start=1):
                 table.insertRow(row + child)
                 for column, text in enumerate(row_data):
                     # The row sorts with its group (sort_text).

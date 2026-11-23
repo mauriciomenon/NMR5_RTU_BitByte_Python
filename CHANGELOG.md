@@ -47,6 +47,8 @@ Interface nova, a mesma do app Rust 1.0.0.
   linha do tema.
 - Links legiveis (Sobre, aviso do Linux): Azul #5fa8ff e Cinza #2d4a63 (tambem o quadradinho do tema).
 - Gruvbox: celula selecionada com fundo #504945 (amarelo legivel, 5,2:1; era 3,8:1).
+- Tabelas de UTRs, canais e cabos lidas so dos CSV embutidos no app, como no app Rust. Removido: CSV externo em
+  `data/` ao lado do exe ou na pasta atual (podia trocar uma tabela sem aviso) e a copia das tabelas no codigo.
 - Sobre com as alturas de linha do app Rust; `--about` abre o Sobre, como no app Rust.
 - Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no instalador, no menu do Linux e na janela.
 - Medidas iguais as do app Rust: altura das linhas das tabelas e dos cabecalhos, espacos entre blocos, largura das
