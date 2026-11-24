@@ -14,6 +14,7 @@ import pytest
 from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QPointF, QSettings, Qt, QUrl
 from PyQt6.QtGui import QIcon, QImage, QKeyEvent, QMouseEvent, QPalette, QTextDocument
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -613,6 +614,21 @@ def test_cable_group_opens_and_closes_on_click_and_keys(window):
     # The copied value never carries the open/close mark.
     table.setCurrentCell(group_row, 2)
     assert table_copy.value_text(table) == "33-36"
+
+
+def test_cable_group_double_click_opens_once_and_copies(window):
+    # Into the window, so Qt itself turns the second click into a double click: the group opens once, as the Rust
+    # app, and the cell is copied.
+    window.tabs.setCurrentIndex(4)
+    window.show()
+    QTest.qWaitForWindowExposed(window)
+    table = window.cable_table
+    index = table.model().index([row[3] for row in cable_rows(table)].index("91-99"), 3)
+    table.scrollTo(index)
+    point = table.viewport().mapTo(window, table.visualRect(index).center())
+    QTest.mouseDClick(window.windowHandle(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point)
+    assert table.rowCount() == 51
+    assert QApplication.clipboard().text() == "91-99"
 
 
 def test_open_cable_groups_stay_together_when_sorted(window):
