@@ -18,16 +18,24 @@ APP_AUTHOR = "Mauricio Menon"
 APP_LICENSE = "GPL v2 ou posterior"
 APP_URL = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"
 APP_GITLAB_URL = "https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_python"
-# Short window title, same pattern in every NMR5 RTU BitByte app; the details are in Ajuda > Sobre.
-APP_LANGUAGE = "Python"
-APP_WINDOW_TITLE = f"NMR5 RTU BitByte {APP_VERSION} - {APP_LANGUAGE}"
 # After the name of every other window ("Sobre - NMR5 RTU BitByte"), as in the Rust app.
 APP_SHORT_NAME = "NMR5 RTU BitByte"
+# Short window title, same pattern in every NMR5 RTU BitByte app; the details are in Ajuda > Sobre.
+APP_LANGUAGE = "Python"
+APP_WINDOW_TITLE = f"{APP_SHORT_NAME} {APP_VERSION} - {APP_LANGUAGE}"
+# Name of the installed .desktop file (Wayland takes the window icon from it) and folder of the settings file.
+DESKTOP_FILE = APP_SLUG
+SETTINGS_ORG = "NMR5"
 APP_FUNCTION = "Conversão BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5."
 # Written next to this file by the official build (scripts/python); absent in a source run ("dev").
 BUILD_INFO_PATH = Path(__file__).with_name("build_info.json")
 # Error log, the same rule as the Rust app (lib.rs): the exe runs without a console, so errors go to this file too.
 LOG_FILE = "nmr5-rtu-bitbyte-python-erro.log"
+
+
+def sub_window_title(name):
+    """Title of a window other than the main one: "<name> - NMR5 RTU BitByte" (Rust lib.rs sub_window_title)."""
+    return f"{name} - {APP_SHORT_NAME}"
 
 
 def build_label(path=BUILD_INFO_PATH):

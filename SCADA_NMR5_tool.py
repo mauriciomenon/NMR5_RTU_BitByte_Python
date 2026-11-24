@@ -71,7 +71,7 @@ import display_mode
 import search
 import table_copy
 import theme
-from analog_chart import ChartWidget, ChartWindow
+from analog_chart import CHART_NAME, ChartWidget, ChartWindow
 from analog_logic import FIELD_LABELS, IN_SCALE, TRANSDUCERS, Calc, table_rows
 from app_info import (
     APP_AUTHOR,
@@ -79,15 +79,17 @@ from app_info import (
     APP_GITLAB_URL,
     APP_LICENSE,
     APP_NAME,
-    APP_SHORT_NAME,
     APP_SLUG,
     APP_TITLE,
     APP_URL,
     APP_VERSION,
     APP_WINDOW_TITLE,
+    DESKTOP_FILE,
+    SETTINGS_ORG,
     build_label,
     log_error,
     log_exception,
+    sub_window_title,
 )
 from bitbyte_data import (
     CABLE_COLOR_COLUMNS,
@@ -120,11 +122,10 @@ from bitbyte_logic import bitbyte_from_ptno, ptno_from_bitbyte
 # Guia NMR5 (same generated content in the 5 apps), next to this file in the source tree and in every build.
 GUIDE_DIR = Path(__file__).with_name("guia")
 GUIDE_TITLE = "Guia NMR5"
+# Name of the Sobre window and of its menu entry.
+ABOUT_TITLE = "Sobre"
 # Icon of every window (16 to 256 px; 16-24 px only "NMR5"); the builds copy it to assets/ beside this file.
 ICON_PATH = Path(__file__).parent / "assets" / "process-icon1.ico"
-# Name of the installed .desktop file: Wayland takes the window icon from it.
-DESKTOP_FILE = "nmr5-rtu-bitbyte-python"
-SETTINGS_ORG = "NMR5"
 # Tab names, in order (Exibir menu, Ctrl+1 to Ctrl+5).
 TAB_NAMES = ("Pontos Analógicos", bitbyte_logic.TAB, "Localização das UTRs", "Canais e Protocolos", "Cabos")
 ANALOG_HEADERS = ("Ponto", "Valor de ENG", "Corrente (mA)", "INT16", "HEX16", "SCADA")
@@ -319,7 +320,7 @@ class GuideWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"{GUIDE_TITLE} - {APP_SHORT_NAME}")
+        self.setWindowTitle(sub_window_title(GUIDE_TITLE))
         # Closing the main window still ends the app while the guide is open.
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
         self.browser = GuideBrowser()
@@ -1144,7 +1145,7 @@ class App(QMainWindow):
         for index, name in enumerate(TAB_NAMES):
             view_menu.addAction(name, QKeySequence(f"Ctrl+{index + 1}"), partial(self.tabs.setCurrentIndex, index))
         view_menu.addSeparator()
-        view_menu.addAction("Gráfico da escala", QKeySequence("Ctrl+G"), self.analog_tab.show_chart)
+        view_menu.addAction(CHART_NAME, QKeySequence("Ctrl+G"), self.analog_tab.show_chart)
 
         settings_menu = cast(QMenu, menu_bar.addMenu("Configurações"))
         theme_menu = cast(QMenu, settings_menu.addMenu("Tema"))
@@ -1161,7 +1162,7 @@ class App(QMainWindow):
         help_menu = cast(QMenu, menu_bar.addMenu("Ajuda"))
         help_menu.addAction(GUIDE_TITLE, QKeySequence("F1"), self.show_guide)
         help_menu.addAction("Guia no navegador", open_guide_in_browser)
-        help_menu.addAction("Sobre", self.show_about)
+        help_menu.addAction(ABOUT_TITLE, self.show_about)
 
     def current_table(self):
         """Table the Editar menu copies from: the one of the tab on screen."""
@@ -1239,7 +1240,7 @@ class App(QMainWindow):
             return
         versions = self.about_versions
         dialog = QDialog(self)
-        dialog.setWindowTitle(f"Sobre - {APP_SHORT_NAME}")
+        dialog.setWindowTitle(sub_window_title(ABOUT_TITLE))
         dialog.setFixedSize(560, 412)
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(20, 20, 20, 20)
@@ -1337,7 +1338,7 @@ class DisplayWarningDialog(QDialog):
 
     def __init__(self, parent, warning):
         super().__init__(parent)
-        self.setWindowTitle(f"{display_mode.TITLE} - {APP_SHORT_NAME}")
+        self.setWindowTitle(sub_window_title(display_mode.TITLE))
         # Room for the usual command (xwayland); a long package list scrolls inside its field.
         self.setMinimumWidth(620)
         layout = QVBoxLayout(self)

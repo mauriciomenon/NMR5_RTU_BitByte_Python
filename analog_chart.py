@@ -20,6 +20,7 @@ from analog_logic import (
     parse_finite_float,
     scada_value,
 )
+from app_info import sub_window_title
 
 # Plot size in the chart window; height of the small chart beside the fields.
 W, H = 760, 400
@@ -30,7 +31,8 @@ Y_LABEL_GAP, X_LABEL_GAP = 16, 48
 # The red point is caught by a press within this many pixels of it.
 GRAB = 14
 TITLE = "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia"
-WINDOW_TITLE = "Gráfico da escala - NMR5 RTU BitByte"
+# Name of the chart window and of its Exibir entry.
+CHART_NAME = "Gráfico da escala"
 
 
 def spaced(positions, gap):
@@ -267,7 +269,7 @@ class ChartWindow(QWidget):
         self.calc = calc
         # Closing the main window still ends the app while the chart is open.
         self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
-        self.setWindowTitle(WINDOW_TITLE)
+        self.setWindowTitle(sub_window_title(CHART_NAME))
         # As chart.rs: 20 px around, 16 px under the title, 8 px between the chart, the line and the two text lines.
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
