@@ -372,7 +372,7 @@ class GuideWindow(QMainWindow):
         self.setStyleSheet(
             Template(
                 "QMainWindow, QWidget, QTextBrowser { background: $dialog; color: $text; border: 0; font-size: 14px; }"
-                "QPushButton { border: 1px solid $button_border; border-radius: 2px; padding: 6px 12px; }"
+                "QPushButton { border: 1px solid $button_border; border-radius: 4px; padding: 6px 12px; }"
                 "QPushButton:hover { background: $hover; }"
                 "QScrollBar:vertical, QScrollBar:horizontal { background: #eef1f5; width: 12px; height: 12px; }"
                 "QScrollBar::handle { background: #b4bcc6; border-radius: 4px; min-height: 24px; min-width: 24px; }"
