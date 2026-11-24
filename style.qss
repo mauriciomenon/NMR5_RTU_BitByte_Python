@@ -26,7 +26,7 @@ QMenu, QToolTip {
     background: $menu;
 }
 
-/* Items laid out by the style sheet as the Rust menus (12 px each side, hover role): any rule reaching QMenu (the
+/* Items laid out by the style sheet as the Rust menus (12 px left and 24 px right for the submenu arrow, hover role): any rule reaching QMenu (the
    QWidget colors above) without QMenu::item makes Qt size the items for one style and draw them with another, and
    the shortcut ran over the longer names ("Selecionar tudo"). 5 px above and below keep the 29 px native rows. */
 QMenu {
@@ -34,7 +34,7 @@ QMenu {
 }
 
 QMenu::item {
-    padding: 5px 12px;
+    padding: 5px 24px 5px 12px;
     background: transparent;
 }
 
