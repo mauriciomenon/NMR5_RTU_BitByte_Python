@@ -17,7 +17,6 @@ from analog_logic import (
     fmt_num,
     hex16,
     invalid,
-    parse_finite_float,
     scada_value,
 )
 from app_info import sub_window_title
@@ -64,7 +63,7 @@ def caption(calc):
     raw = calc.int16()
     try:
         # The pair is the calculator's own INT16 and Valor de ENG (0, not the -0.00152593 the SCADA reads).
-        eng = parse_finite_float(calc.text["eng"], "")
+        eng = calc.number("eng")
     except ValueError:
         return text
     return text if raw is None else f"{text}   ({raw}, {fmt_num(eng)})"

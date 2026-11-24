@@ -140,15 +140,12 @@ def hex16(raw):
 
 def parse_finite_float(value, field):
     message = invalid(field)
-    if isinstance(value, (int, float)):
-        number = float(value)
-    else:
-        # Decimal comma is accepted because operators type PT-BR numbers.
-        text = str(value).strip().replace(",", ".")
-        # float() also takes "1_0", "1e3", "inf" and non-ASCII digits; the field grammar does not.
-        if not ASCII_DECIMAL.fullmatch(text):
-            raise ValueError(message)
-        number = float(text)
+    # Decimal comma is accepted because operators type PT-BR numbers.
+    text = str(value).strip().replace(",", ".")
+    # float() also takes "1_0", "1e3", "inf" and non-ASCII digits; the field grammar does not.
+    if not ASCII_DECIMAL.fullmatch(text):
+        raise ValueError(message)
+    number = float(text)
     if not math.isfinite(number):
         raise ValueError(message)
     return number
@@ -220,7 +217,7 @@ def table_rows(calc):
             def value(field):
                 # The typed or computed value, cut to 4 decimals like the rest of the table.
                 try:
-                    return fmt4(parse_finite_float(calc.text[field], ""))
+                    return fmt4(calc.number(field))
                 except ValueError:
                     return calc.text[field]
 

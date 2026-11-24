@@ -753,6 +753,16 @@ def test_no_old_name_database_date_or_unaccented_word_is_on_screen(window):
     window.analog_tab.chart_window.close()
 
 
+def test_only_a_critical_error_ends_the_app(qapp, monkeypatch):
+    # Owner rule: an error inside an action goes to the log and the app goes on; out of memory ends it (exit 1).
+    logged, exits = [], []
+    monkeypatch.setattr(SCADA_NMR5_tool, "log_exception", lambda kind, _value, _tb: logged.append(kind))
+    monkeypatch.setattr(QApplication, "exit", lambda code=0: exits.append(code))
+    for kind in (ValueError, KeyError, MemoryError):
+        SCADA_NMR5_tool.handle_exception(kind, kind(), None)
+    assert (logged, exits) == ([ValueError, KeyError, MemoryError], [1])
+
+
 def test_display_warning_dialog_lines_copy_and_help(window, qapp, tmp_path, monkeypatch):
     import display_mode
 

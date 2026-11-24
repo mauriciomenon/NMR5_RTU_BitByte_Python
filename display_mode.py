@@ -39,8 +39,9 @@ X11_LIBRARIES = {
     "libxcb-xfixes.so.0": ("libxcb-xfixes0", "libxcb", "libxcb", "libxcb-xfixes0"),
     "libxcb-xkb.so.1": ("libxcb-xkb1", "libxcb", "libxcb", "libxcb-xkb1"),
 }
-# Same family order as the tuples above: installer and the X server of a Wayland desktop (XWayland).
-FAMILIES = ("debian", "fedora", "arch", "opensuse")
+# Same family order as the tuples above: the os-release IDs of each family (an "opensuse-leap" ID counts as
+# "opensuse"), its installer and the X server of a Wayland desktop (XWayland).
+FAMILY_IDS = (("debian", "ubuntu"), ("fedora", "rhel", "centos"), ("arch",), ("opensuse", "suse", "sles"))
 INSTALLERS = ("sudo apt install", "sudo dnf install", "sudo pacman -S", "sudo zypper install")
 XWAYLAND = ("xwayland", "xorg-x11-server-Xwayland", "xorg-xwayland", "xwayland")
 
@@ -80,17 +81,12 @@ def os_field(os_release, key):
 
 
 def family(os_release):
-    """Index in FAMILIES from ID, then ID_LIKE; None for any other distro."""
+    """Index in FAMILY_IDS from ID, then ID_LIKE; None for any other distro."""
     ids = " ".join(filter(None, (os_field(os_release, "ID"), os_field(os_release, "ID_LIKE")))).split()
     for item in ids:
-        if item in ("debian", "ubuntu"):
-            return 0
-        if item in ("fedora", "rhel", "centos"):
-            return 1
-        if item == "arch":
-            return 2
-        if item.startswith("opensuse") or item in ("suse", "sles"):
-            return 3
+        for index, names in enumerate(FAMILY_IDS):
+            if item.split("-")[0] in names:
+                return index
     return None
 
 

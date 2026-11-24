@@ -1446,8 +1446,17 @@ def capture_arguments(window):
         window.show_about()
 
 
+def handle_exception(kind, value, tb):
+    """sys.excepthook (owner rule: close only on a critical event): every unexpected error goes to the log and the
+    app goes on, except out of memory, which ends it with exit code 1. A failure before the main window ends the run
+    anyway (the error leaves main())."""
+    log_exception(kind, value, tb)
+    if issubclass(kind, MemoryError):
+        QApplication.exit(1)
+
+
 def main():
-    sys.excepthook = log_exception
+    sys.excepthook = handle_exception
     choice = None
     if sys.platform.startswith("linux"):
         choice = display_mode.choose()
