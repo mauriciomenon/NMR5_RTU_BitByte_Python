@@ -233,7 +233,7 @@ def test_calculator_starts_as_the_rust_app_and_every_field_recalculates_the_othe
     assert [tab.fields[name].text() for name in ("min", "max")] == ["0", "10"]
 
     tab.polarity_buttons[True].click()
-    assert tab.transducer_buttons["0-20 mA"].isChecked() and tab.calc.limits() == (-20.0, 20.0)
+    assert tab.transducer_buttons["0-20 mA"].isChecked() and tab.calc.scaling().lo == -20.0
     tab.transducer_buttons["4-20 mA"].click()
     assert tab.polarity_buttons[False].isChecked() and not tab.calc.bipolar
 

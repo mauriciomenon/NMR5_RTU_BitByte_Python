@@ -108,9 +108,7 @@ def geometry(calc, w, h):
     # A negative INT16 while unipolar (out of scale) widens the axis, so the point stays inside the plot.
     xmin = low if raw is None else min(raw, low)
     line = tuple((x, scada_value(bias, scale, x)) for x in (xmin, RAW_MAX))
-    points = tuple(
-        (row.raw_int16, row.scada_value, row.current_ma, row.measured_value) for row in rows if row.raw_hex16 != "--"
-    )
+    points = tuple((row.int16, row.scada, row.ma, row.eng) for row in rows if row.int16 is not None)
     ys = [p[1] for p in line] + [p[1] for p in points] + ([current[1]] if current else [])
     pad = max(abs(max(ys) - min(ys)), 1e-9) * 0.06
     return Geometry(w, h, xmin, RAW_MAX, min(ys) - pad, max(ys) + pad, low, line, points, current)
@@ -208,8 +206,8 @@ class ChartWidget(QWidget):
         # too close to another are left out.
         labeled = list(g.points)
         if all(point[0] != g.xmin for point in g.points):
-            factor = -RAW_MIN if self.calc.bipolar and g.xmin < 0 else RAW_MAX
-            labeled.insert(0, (g.xmin, g.line[0][1], g.xmin * self.calc.limits()[1] / factor, g.line[0][1]))
+            ma = self.calc.scaling().ma_from_int16(g.xmin)
+            labeled.insert(0, (g.xmin, g.line[0][1], ma, g.line[0][1]))
         axis_px = 14 if self.full else 11
         row_gap = axis_px + 4
         keep_x = spaced([g.x(p[0]) for p in labeled], X_LABEL_GAP * axis_px / 14)
