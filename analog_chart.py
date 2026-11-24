@@ -10,10 +10,13 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 import theme
 from analog_logic import (
+    FIELD_LABELS,
+    INVALID_SCALE,
     RAW_MAX,
     RAW_MIN,
     fmt4,
     fmt_num,
+    invalid,
     parse_finite_float,
     scada_value,
 )
@@ -28,7 +31,6 @@ Y_LABEL_GAP, X_LABEL_GAP = 16, 48
 GRAB = 14
 TITLE = "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia"
 WINDOW_TITLE = "Gráfico da escala - NMR5 RTU BitByte"
-INVALID_SCALE = "Escala inválida."
 
 
 def spaced(positions, gap):
@@ -318,7 +320,7 @@ class ChartWindow(QWidget):
         )
         raw = calc.int16()
         if raw is None:
-            values = ("", "INT16 inválido.", "")
+            values = ("", invalid(FIELD_LABELS["int16"]), "")
         else:
             red = theme.palette()["error"]
             values = (

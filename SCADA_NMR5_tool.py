@@ -72,7 +72,7 @@ import search
 import table_copy
 import theme
 from analog_chart import ChartWidget, ChartWindow
-from analog_logic import FIELD_LABELS, TRANSDUCERS, Calc, table_rows
+from analog_logic import FIELD_LABELS, IN_SCALE, TRANSDUCERS, Calc, table_rows
 from app_info import (
     APP_AUTHOR,
     APP_FUNCTION,
@@ -135,7 +135,6 @@ ANALOG_HEADERS = ("Ponto", "Valor de ENG", "Corrente (mA)", "INT16", "HEX16", "S
 ANALOG_NOTE = ("Legenda: Valor de ENG → Valor de Engenharia", "SCADA: SCADA (INT16 → ENG)")
 # Hover text of every "ENG" (engineering units) label.
 ENG_TIP = "Unidades de Engenharia"
-IN_SCALE = "Dentro da escala"
 # Room before and after the text of a table cell, the same as "QTableWidget::item" in style.qss.
 CELL_PADDING = 12
 # One tab of a legend line; widest content of a tab (a maximized window keeps the layout, the rest stays empty) and

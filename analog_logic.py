@@ -15,7 +15,24 @@ FIELDS = ("min", "max", "bias", "scale", "eng", "ma", "int16", "hex16")
 MIN_LABEL, MAX_LABEL, ENG_LABEL, MA_LABEL = "Valor de ENG mínimo", "Valor de ENG máximo", "Valor de ENG", "Corrente (mA)"
 FIELD_LABELS = dict(zip(FIELDS, (MIN_LABEL, MAX_LABEL, "BIAS", "SCALE", ENG_LABEL, MA_LABEL, "INT16", "HEX16")))
 TRANSDUCERS = ("0-20 mA", "4-20 mA")
+# Status line of the calculator (and the chart window), short, no lecturing; each message defined here only.
+IN_SCALE = "Dentro da escala"
+SAME_RANGE = "Mínimo igual ao máximo."
+SAME_BIAS_SCALE = "BIAS igual a SCALE."
+INT16_RANGE = f"INT16 fora de {RAW_MIN} a {RAW_MAX}."
+HEX16_RANGE = "HEX16 fora de 0x0000 a 0xffff."
 OUT_OF_NUMBERS = "Resultado fora da faixa numérica."
+# In place of the chart while the range is invalid.
+INVALID_SCALE = "Escala inválida."
+
+
+def invalid(field):
+    """"Valor de ENG inválido." for a field named `field`; "Corrente (mA)" is feminine."""
+    return f"{field} {'inválida' if field.startswith('Corrente') else 'inválido'}."
+
+
+def out_of_scale(calc):
+    return f"Fora da escala ({calc.faixa()})"
 
 
 @dataclass(frozen=True)
@@ -113,8 +130,7 @@ def hex16(raw):
 
 
 def parse_finite_float(value, field):
-    # Short, no lecturing: "Valor de ENG inválido."; "Corrente (mA)" is feminine.
-    message = f"{field} {'inválida' if field.startswith('Corrente') else 'inválido'}."
+    message = invalid(field)
     if isinstance(value, (int, float)):
         number = float(value)
     else:
@@ -130,30 +146,28 @@ def parse_finite_float(value, field):
 
 
 def parse_int16(value):
-    message = f"INT16 fora de {RAW_MIN} a {RAW_MAX}."
     text = str(value).strip()
     if not ASCII_INT.fullmatch(text):
-        raise ValueError(message)
+        raise ValueError(INT16_RANGE)
     try:
         raw_value = int(text)
     except ValueError:
-        raise ValueError(message) from None
+        raise ValueError(INT16_RANGE) from None
     if not RAW_MIN <= raw_value <= RAW_MAX:
-        raise ValueError(message)
+        raise ValueError(INT16_RANGE)
     return raw_value
 
 
 def parse_hex16_to_int(value):
-    message = "HEX16 fora de 0x0000 a 0xffff."
     text = str(value).strip().lower()
     if not ASCII_HEX.fullmatch(text):
-        raise ValueError(message)
+        raise ValueError(HEX16_RANGE)
     try:
         raw_value = int(text, 16)
     except ValueError:
-        raise ValueError(message) from None
+        raise ValueError(HEX16_RANGE) from None
     if not 0 <= raw_value <= 0xFFFF:
-        raise ValueError(message)
+        raise ValueError(HEX16_RANGE)
     if raw_value > 0x7FFF:
         return raw_value - 0x10000
     return raw_value
@@ -262,7 +276,7 @@ class Calc:
                 bias = parse_finite_float(self.text["bias"], "BIAS")
                 scale = parse_finite_float(self.text["scale"], "SCALE")
                 if abs(scale - bias) <= NEAR_ZERO:
-                    raise ValueError("BIAS igual a SCALE.")
+                    raise ValueError(SAME_BIAS_SCALE)
                 low, high = range_from_bias_scale(self.transducer, self.bipolar, bias, scale)
                 if not (math.isfinite(low) and math.isfinite(high)):
                     raise ValueError(OUT_OF_NUMBERS)
@@ -280,7 +294,7 @@ class Calc:
         low = parse_finite_float(self.text["min"], MIN_LABEL)
         high = parse_finite_float(self.text["max"], MAX_LABEL)
         if abs(high - low) <= NEAR_ZERO:
-            raise ValueError("Mínimo igual ao máximo.")
+            raise ValueError(SAME_RANGE)
         scaling = Scaling.new(self.transducer, self.bipolar, low, high)
         # A range near the float limit gives an infinite BIAS: the message of the value fields, no table nor chart.
         if not all(map(math.isfinite, scaling.bias_scale())):
@@ -315,7 +329,7 @@ class Calc:
         shown = {"eng": fmt_num(eng), "ma": fmt_num(ma), "int16": str(raw), "hex16": hex16(raw)}
         del shown[self.source]
         self.text.update(shown)
-        self.status = f"Fora da escala ({self.faixa()})" if scaling.out_of_scale(ma, raw) else ""
+        self.status = out_of_scale(self) if scaling.out_of_scale(ma, raw) else ""
 
     def table(self):
         """The 5 table rows (TableRow), or None while the range is invalid."""
