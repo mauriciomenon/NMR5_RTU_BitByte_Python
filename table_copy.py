@@ -8,6 +8,14 @@ from functools import partial
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QMenu
 
+# Entries of the right-click menus and of Editar, as the Rust app ("Copiar" is also the button of the Linux notice).
+COPY = "Copiar"
+COPY_VALUE = "Copiar valor"
+COPY_ROW = "Copiar linha"
+COPY_TABLE = "Copiar tabela"
+COPY_HEADER = "Copiar cabeçalho"
+COPY_ADDRESS = "Copiar IP e porta"
+
 
 def clean_cell(text):
     """One cell as it is copied: TAB and line breaks would split the cell when pasted in a spreadsheet."""
@@ -93,9 +101,9 @@ def context_menu(table, pos, extra=None):
     if item is not None:
         table.setCurrentItem(item)
     menu = QMenu(table)
-    _add(menu, "Copiar valor", partial(copy_value, table))
-    _add(menu, "Copiar linha", partial(copy_rows, table))
-    _add(menu, "Copiar tabela", partial(copy_table, table))
+    _add(menu, COPY_VALUE, partial(copy_value, table))
+    _add(menu, COPY_ROW, partial(copy_rows, table))
+    _add(menu, COPY_TABLE, partial(copy_table, table))
     if extra is not None:
         extra(menu, item)
     return menu
@@ -104,8 +112,8 @@ def context_menu(table, pos, extra=None):
 def header_menu(table):
     """Right click on the header, as in the Rust app: copy the header or the table."""
     menu = QMenu(table)
-    _add(menu, "Copiar cabeçalho", lambda: copy_text(rows_to_text([_headers(table)])))
-    _add(menu, "Copiar tabela", partial(copy_table, table))
+    _add(menu, COPY_HEADER, lambda: copy_text(rows_to_text([_headers(table)])))
+    _add(menu, COPY_TABLE, partial(copy_table, table))
     return menu
 
 
@@ -134,7 +142,7 @@ def install_field(field):
 
     def show(pos):
         menu = QMenu(field)
-        _add(menu, "Copiar valor", lambda: copy_text(field.selectedText() or field.text()))
+        _add(menu, COPY_VALUE, lambda: copy_text(field.selectedText() or field.text()))
         _show(menu, field.mapToGlobal(pos))
 
     field.customContextMenuRequested.connect(show)

@@ -1139,8 +1139,8 @@ class App(QMainWindow):
 
         # As the Rust app. A focused text field keeps its own Ctrl+C and Ctrl+A (Qt lets it override the shortcut).
         edit_menu = cast(QMenu, menu_bar.addMenu("Editar"))
-        edit_menu.addAction("Copiar", QKeySequence("Ctrl+C"), self.copy_selection)
-        edit_menu.addAction("Copiar tabela", QKeySequence("Ctrl+Shift+C"), lambda: table_copy.copy_table(self.current_table()))
+        edit_menu.addAction(table_copy.COPY, QKeySequence("Ctrl+C"), self.copy_selection)
+        edit_menu.addAction(table_copy.COPY_TABLE, QKeySequence("Ctrl+Shift+C"), lambda: table_copy.copy_table(self.current_table()))
         edit_menu.addAction("Selecionar tudo", QKeySequence("Ctrl+A"), self.select_all)
 
         view_menu = cast(QMenu, menu_bar.addMenu("Exibir"))
@@ -1320,7 +1320,7 @@ class App(QMainWindow):
         if row and row[8]:
             address = f"{row[8]}:{row[9]}"
             menu.addSeparator()
-            menu.addAction("Copiar IP e porta").triggered.connect(lambda _checked=False: table_copy.copy_text(address))
+            menu.addAction(table_copy.COPY_ADDRESS).triggered.connect(lambda _checked=False: table_copy.copy_text(address))
 
 
 def keep_on_screen(window):
@@ -1365,7 +1365,7 @@ class DisplayWarningDialog(QDialog):
             self.command.setReadOnly(True)
             self.command.setCursorPosition(0)
             row.addWidget(self.command, 1)
-            copy = QPushButton("Copiar")
+            copy = QPushButton(table_copy.COPY)
             copy.clicked.connect(lambda: cast(QClipboard, QApplication.clipboard()).setText(command))
             row.addWidget(copy)
             layout.addLayout(row)
