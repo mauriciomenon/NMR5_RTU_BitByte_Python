@@ -21,6 +21,11 @@ QMenuBar {
     max-height: 28px;
 }
 
+/* Open menus, right-click menus and hover texts in the same role as the Rust app (main.rs menus and tooltips). */
+QMenu, QToolTip {
+    background: $menu;
+}
+
 QLabel#sectionTitle {
     font-weight: 700;
 }

@@ -6,6 +6,7 @@ import re
 import sys
 from functools import partial
 from pathlib import Path
+from string import Template
 from typing import cast
 
 from PyQt6.QtCore import (
@@ -328,14 +329,17 @@ class GuideWindow(QMainWindow):
         self.browser = GuideBrowser()
         self.browser.setObjectName("guideBrowser")
         self.browser.setSearchPaths([str(GUIDE_DIR)])
-        # The guide is a fixed light page (scroll bars and button included), also under a dark app or Windows theme.
+        # The guide is a light page in every theme, in the colors of the default theme (Rust guide_window.rs
+        # THEMES[DEFAULT]); the scroll bars, which the Rust guide does not draw, keep their own two grays.
         self.setStyleSheet(
-            "QMainWindow, QWidget, QTextBrowser { background: #ffffff; color: #1d232b; border: 0; font-size: 14px; }"
-            "QPushButton { border: 1px solid #a9b2bd; border-radius: 2px; padding: 6px 12px; }"
-            "QPushButton:hover { background: #e8edf3; }"
-            "QScrollBar:vertical, QScrollBar:horizontal { background: #eef1f5; width: 12px; height: 12px; }"
-            "QScrollBar::handle { background: #b4bcc6; border-radius: 4px; min-height: 24px; min-width: 24px; }"
-            "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
+            Template(
+                "QMainWindow, QWidget, QTextBrowser { background: $dialog; color: $text; border: 0; font-size: 14px; }"
+                "QPushButton { border: 1px solid $button_border; border-radius: 2px; padding: 6px 12px; }"
+                "QPushButton:hover { background: $hover; }"
+                "QScrollBar:vertical, QScrollBar:horizontal { background: #eef1f5; width: 12px; height: 12px; }"
+                "QScrollBar::handle { background: #b4bcc6; border-radius: 4px; min-height: 24px; min-width: 24px; }"
+                "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
+            ).substitute(theme.THEMES[theme.DEFAULT][1])
         )
         self.browser.setSource(QUrl.fromLocalFile(str(GUIDE_DIR / "guia.html")))
         # As the Rust app: "Abrir no navegador" at the top right of the guide.
@@ -578,6 +582,10 @@ class DataTable(QTableWidget):
     def row_tip(self, row):
         """Hover text of row `row` on screen (None: no hover text)."""
 
+    def mark_room(self, column) -> int:
+        """Pixels `column` needs beyond its text for a mark drawn in it."""
+        return 0
+
     def refill(self):
         self.shown = self.view()
         self.setRowCount(len(self.shown))
@@ -652,9 +660,7 @@ class DataTable(QTableWidget):
             delegate = self.itemDelegateForColumn(column)
             if isinstance(delegate, SwatchDelegate):
                 delegate.block = swatch_block([row[column] for row in rows])
-            # Open/close mark of a cable group on its pair number.
-            if any(text.startswith((CABLE_GROUP_CLOSED, CABLE_GROUP_OPEN)) for text in shown):
-                need[column] += 16
+            need[column] += self.mark_room(column)
         widths = [int(w) for w in fit_widths(need, viewport.width())]
         # The rounding leftovers go to the last column, so the columns end at the border.
         widths[-1] += max(viewport.width() - sum(widths), 0)
@@ -708,6 +714,10 @@ class CableTable(DataTable):
     def row_tip(self, row):
         group = self.groups[row]
         return None if group is None else CABLE_GROUP_TIPS[group in self.open_groups]
+
+    def mark_room(self, column):
+        # From the data, as the Rust app (main.rs table): the open/close mark of the group rows on their pair number.
+        return 16 if column == CABLE_PAIR_COLUMN and any(group is not None for group in self.groups) else 0
 
     def toggle(self, row, _column=0):
         group = self.groups[row]

@@ -57,6 +57,12 @@ def test_int16_and_hex16_are_the_twos_complement_pair():
         assert calc.text["hex16"] == f"0x{hex_text}"
         calc.edit("hex16", hex_text)
         assert calc.text["int16"] == str(raw)
+    # The typed count is the result: the float round trip would give 206 for 207 (4712 counts are like this).
+    for raw in range(-32768, 32768):
+        calc.edit("int16", str(raw))
+        assert calc.text["hex16"] == f"0x{raw & 0xFFFF:04x}", raw
+    calc.edit("hex16", "00cf")
+    assert calc.text["int16"] == "207"
     assert calc_at("0", "10", "hex16", "0xe667").status == "Fora da escala (4-20 mA Unipolar)"
     assert calc_at("0", "10", "int16", " -32768 ").text["hex16"] == "0x8000"
     assert calc_at("0", "10", "hex16", " 0XFFFF ").text["int16"] == "-1"
@@ -105,6 +111,8 @@ def test_ends_of_the_range_are_inside_the_scale():
     for eng, status in (("10", ""), ("0", ""), ("10.001", "Fora da escala (4-20 mA Unipolar)"), ("-0.001", "Fora da escala (4-20 mA Unipolar)")):
         calc.edit("eng", eng)
         assert calc.status == status, eng
+    # The top of this range is 20.000000000000004 mA in floats: still inside (tolerance of 1e-9 of the span).
+    assert calc_at("675.156", "2520", "eng", "2520", transducer="0-20 mA").status == ""
 
 
 def test_decimal_comma_and_whitespace_are_accepted():

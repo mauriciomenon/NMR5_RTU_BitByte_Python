@@ -638,7 +638,10 @@ def test_open_cable_groups_stay_together_when_sorted(window):
     for wires in ("51-59", "91-99", "01-09"):
         table.cellClicked.emit(table.findItems(wires, Qt.MatchFlag.MatchExactly)[0].row(), 0)
     assert table.rowCount() == 42 + 27
+    table.setCurrentCell(5, 0)
     table.horizontalHeader().setSortIndicator(3, Qt.SortOrder.DescendingOrder)
+    # Rows moved: the selected row index would now point elsewhere, so sorting clears it (Rust sort_by).
+    assert not table.selectedItems()
     rows = cable_rows(table)
     for wires, first in (("51-59", 51), ("91-99", 91), ("01-09", 1)):
         start = [row[3] for row in rows].index(wires)

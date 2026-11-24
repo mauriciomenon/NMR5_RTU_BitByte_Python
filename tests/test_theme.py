@@ -35,6 +35,10 @@ def test_the_seven_themes_of_the_rust_app_fill_the_style_sheet():
     for key in theme.THEMES:
         theme.choose(key)
         assert theme.current() == key and "$" not in theme.style_sheet()
+    # Owner rule: the accent color only on the theme square, never as a highlight anywhere else.
+    rules = theme.STYLE_PATH.read_text(encoding="utf-8").split("}")
+    accented = [rule.split("{")[0].strip() for rule in rules if "$accent" in rule]
+    assert accented and all(selector.endswith(("#themeCycleButton", "#themeCycleButton:hover")) for selector in accented)
     # An unknown saved value: the default theme, the Rust app's light one in every app.
     theme.choose("no-such-theme")
     assert theme.current() == theme.DEFAULT == "rust"

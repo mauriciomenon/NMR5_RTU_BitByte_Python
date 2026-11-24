@@ -83,7 +83,7 @@ THEMES = {
 }  # fmt: skip
 # Theme of a first run (or of an unknown saved value), the same in every app: the light theme of the Rust app.
 DEFAULT = "rust"
-STYLE = Template(Path(__file__).with_name("style.qss").read_text(encoding="utf-8"))
+STYLE_PATH = Path(__file__).with_name("style.qss")
 _current = DEFAULT
 
 
@@ -104,4 +104,5 @@ def choose(key):
 
 def style_sheet():
     """The app's style sheet in the colors of the theme on screen."""
-    return STYLE.substitute(palette())
+    # Read here, not at import: a missing or broken style.qss then reaches the error log hook of main().
+    return Template(STYLE_PATH.read_text(encoding="utf-8")).substitute(palette())
