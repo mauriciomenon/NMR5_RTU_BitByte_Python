@@ -30,11 +30,11 @@ def test_clean_cell_replaces_tab_and_line_breaks():
 def test_rows_to_text_uses_tab_between_cells_and_one_line_per_row():
     assert table_copy.rows_to_text([ROWS[0]]) == "UTR101\tCasa de Forca\t108"
     assert table_copy.rows_to_text(ROWS[:2], HEADERS) == (
-        "UTR\tLocal\tCota [m]\nUTR101\tCasa de Forca\t108\nUTR202\tGIS 500 kV\t127,6"
+        os.linesep.join(["UTR\tLocal\tCota [m]", "UTR101\tCasa de Forca\t108", "UTR202\tGIS 500 kV\t127,6"])
     )
     # A TAB or line break inside a value never adds a column or a row.
     text = table_copy.rows_to_text(ROWS)
-    assert [line.count("\t") for line in text.split("\n")] == [2, 2, 2]
+    assert [line.count("\t") for line in text.split(os.linesep)] == [2, 2, 2]
     # Empty cells keep their column.
     assert table_copy.rows_to_text([["a", "", "c"]]) == "a\t\tc"
     assert table_copy.rows_to_text([]) == ""
@@ -68,7 +68,7 @@ def test_copy_value_copies_the_current_cell_or_the_selected_cells(table, qapp):
     table.clearSelection()
     for row, column in ((2, 0), (0, 2), (0, 0)):
         table.item(row, column).setSelected(True)
-    assert table_copy.value_text(table) == "UTR101\t108\nSEMD1"
+    assert table_copy.value_text(table) == os.linesep.join(["UTR101\t108", "SEMD1"])
 
 
 def test_copy_rows_copies_every_selected_row(table, qapp):
@@ -78,7 +78,8 @@ def test_copy_rows_copies_every_selected_row(table, qapp):
 
     table.item(2, 1).setSelected(True)
     table_copy.copy_rows(table)
-    assert qapp.clipboard().text() == "UTR101\tCasa de Forca\t108\nSEMD1\tlinha 1 linha 2\t-"
+    # The line end of the system between rows (Windows CRLF, else LF).
+    assert qapp.clipboard().text() == os.linesep.join(["UTR101\tCasa de Forca\t108", "SEMD1\tlinha 1 linha 2\t-"])
 
 
 def test_copy_selection_is_the_cells_or_the_whole_table_after_select_all(table, qapp):
@@ -87,7 +88,7 @@ def test_copy_selection_is_the_cells_or_the_whole_table_after_select_all(table, 
     assert qapp.clipboard().text() == "127,6"
     table.selectAll()
     table_copy.copy_selection(table)
-    assert qapp.clipboard().text().split("\n") == [
+    assert qapp.clipboard().text().split(os.linesep) == [
         "UTR\tLocal\tCota [m]",
         "UTR101\tCasa de Forca\t108",
         "UTR202\tGIS 500 kV\t127,6",
@@ -100,7 +101,7 @@ def test_search_leaves_only_the_matching_rows_and_copies_those(table):
     table.filter("  UTR ")
     assert table.rowCount() == 2 and table.shown == ROWS[:2]
     table.selectAll()
-    assert table_copy.rows_text(table).split("\n") == [
+    assert table_copy.rows_text(table).split(os.linesep) == [
         "UTR101\tCasa de Forca\t108",
         "UTR202\tGIS 500 kV\t127,6",
     ]

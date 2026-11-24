@@ -81,6 +81,7 @@ Interface nova, a mesma do app Rust 1.0.0.
   erro. Um erro inesperado nao fecha mais o app.
 - Ordenar uma tabela ou abrir e fechar um grupo de cabos tira a selecao (as linhas mudam de lugar), como no app
   Rust; valores iguais ficam na ordem dos dados nos dois sentidos.
+- Copiar linhas e tabelas usa o fim de linha do sistema (Windows CRLF, antes LF; Linux e macOS LF), como o app Rust.
 
 ### Removido
 - Limites de corrente livres, a lista `Entrada`, os botoes `Calcular` e `Range pelo BIAS/SCALE` e as janelas de

@@ -1,6 +1,7 @@
 """Copy value / row / table, shared by every table of the app (SCADA_NMR5_tool.DataTable). What is copied is the
 clean data of the rows on screen (DataTable.shown), as the Rust app's table_data: never a mark of the screen."""
 
+import os
 import re
 from functools import partial
 
@@ -16,7 +17,8 @@ def clean_cell(text):
 def rows_to_text(rows, headers=None):
     """Rows as text: TAB between cells, one line per row, optional header line first."""
     lines = ([headers] if headers else []) + list(rows)
-    return "\n".join("\t".join(clean_cell(cell) for cell in line) for line in lines)
+    # The system's line end, the one its spreadsheets and editors expect (Windows CRLF, else LF): Qt copies text as is.
+    return os.linesep.join("\t".join(clean_cell(cell) for cell in line) for line in lines)
 
 
 def _selected_cells(table):
