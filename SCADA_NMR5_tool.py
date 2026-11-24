@@ -1072,7 +1072,7 @@ class App(QMainWindow):
             QSettings.Format.IniFormat, QSettings.Scope.UserScope, SETTINGS_ORG, APP_SLUG
         )
         self.theme_actions = {}
-        self.guide_window = None
+        self.guide_window = self.about_dialog = None
 
         self.analog_tab = AnalogTab()
         self.digital_tab = DigitalTab()
@@ -1195,6 +1195,10 @@ class App(QMainWindow):
         cast(QApplication, QApplication.instance()).setStyleSheet(theme.style_sheet())
         for name, action in self.theme_actions.items():
             action.setChecked(name == theme.current())
+        # An open Sobre follows the theme (Rust about.rs reads p() when drawing): its links are rich text.
+        if self.about_dialog is not None:
+            for link in self.about_dialog.findChildren(QLabel, "aboutLink"):
+                link.setText(self.about_link(link.property("url")))
         # The new font metrics change what each column needs; the chart window's values are rich text in its colors.
         for table in self.tables:
             table.fit()
@@ -1214,20 +1218,6 @@ class App(QMainWindow):
         keys = list(theme.THEMES)
         self.set_theme(keys[(keys.index(theme.current()) + 1) % len(keys)])
 
-    def about_text(self):
-        versions = self.about_versions
-        lines = [
-            APP_TITLE,
-            f"Versão {APP_VERSION} - {build_label()}",
-            APP_FUNCTION,
-            f"Python {versions['python']}, PyQt6 {versions['pyqt6']} (Qt {versions['qt']})",
-            f"Autor: {APP_AUTHOR}",
-            f"Licença: {APP_LICENSE}",
-            f"GitHub: {APP_URL}",
-            f"GitLab: {APP_GITLAB_URL}",
-        ]
-        return "\n".join(lines)
-
     def about_link(self, url):
         return f'<a style="color: {theme.palette()["accent"]};" href="{url}">{url}</a>'
 
@@ -1245,8 +1235,12 @@ class App(QMainWindow):
         guide.activateWindow()
 
     def show_about(self):
-        """Sobre, laid out as in the Rust app: name, version, function, versions, author, license, then the code
-        links and OK."""
+        """Sobre, its own window as in the Rust app (about.rs): opening it while it is open brings it to the front, OK
+        closes it. Laid out as there: name, version, function, versions, author, license, the code links and OK."""
+        if self.about_dialog is not None:
+            self.about_dialog.raise_()
+            self.about_dialog.activateWindow()
+            return
         versions = self.about_versions
         dialog = QDialog(self)
         dialog.setWindowTitle(f"Sobre - {APP_SHORT_NAME}")
@@ -1288,6 +1282,7 @@ class App(QMainWindow):
             label.setMinimumHeight(LINE_14)
             link = QLabel(self.about_link(url))
             link.setObjectName("aboutLink")
+            link.setProperty("url", url)
             link.setTextFormat(Qt.TextFormat.RichText)
             link.setOpenExternalLinks(True)
             link.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
@@ -1306,9 +1301,10 @@ class App(QMainWindow):
         layout.addLayout(ok_row)
         layout.addStretch(1)
         self.about_dialog = dialog
-        # Window-modal without a nested event loop: the main window stays responsive to automation.
+        # Not modal, as the Rust window: the main window goes on working while it is open.
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        dialog.open()
+        dialog.finished.connect(lambda _result: setattr(self, "about_dialog", None))
+        dialog.show()
 
     def reset_all(self):
         self.digital_tab.reset()

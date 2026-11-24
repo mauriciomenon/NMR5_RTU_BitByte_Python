@@ -54,6 +54,8 @@ Interface nova, a mesma do app Rust 1.0.0.
 - Medidas iguais as do app Rust: altura das linhas das tabelas e dos cabecalhos, espacos entre blocos, largura das
   colunas pela mesma regra, menus em blocos de 80 px, margem de 16 px e conteudo de no maximo 1240 px.
 - Sobre no formato do app Rust; titulos das janelas terminam em "- NMR5 RTU BitByte".
+- Sobre em janela propria e nao modal, como no app Rust: a janela principal segue usavel com ele aberto, e abrir de
+  novo traz a mesma janela para a frente.
 - O botao de trocar o tema virou um quadradinho.
 - Tabelas sem a coluna de numero da linha e sem barra de rolagem, como no app Rust (a roda do mouse e as teclas
   continuam rolando).

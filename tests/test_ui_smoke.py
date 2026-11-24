@@ -86,25 +86,30 @@ def texts(table):
 def test_title_and_about_name_the_app_language_and_version(window):
     version = app_info.APP_VERSION
     assert window.windowTitle() == f"NMR5 RTU BitByte {version} - Python"
-    about = window.about_text().splitlines()
-    assert about[:3] == [
+    # Sobre as in the Rust app (about.rs): its own window, not modal, the same lines in the same order, the code
+    # links and OK; opening it again while open brings the same window back.
+    window.show_about()
+    dialog = window.about_dialog
+    assert dialog.windowTitle() == "Sobre - NMR5 RTU BitByte" and not dialog.isModal() and dialog.isVisible()
+    labels = [label.text() for label in dialog.findChildren(QLabel)]
+    assert labels[:3] == [
         "NMR5 RTU BitByte (Python)",
         f"Versão {version} - dev",
         "Conversão BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5.",
     ]
-    assert "Licença: GPL v2 ou posterior" in about
-    # Sobre as in the Rust app: the same lines in the same order, then the code links and OK.
-    window.show_about()
-    dialog = window.about_dialog
-    assert dialog.windowTitle() == "Sobre - NMR5 RTU BitByte"
-    labels = [label.text() for label in dialog.findChildren(QLabel)]
-    assert labels[:3] == about[:3] and labels[4:7] == ["Autor: Mauricio Menon", "Licença: GPL v2 ou posterior", "Código"]
+    assert labels[4:7] == ["Autor: Mauricio Menon", "Licença: GPL v2 ou posterior", "Código"]
     assert labels[3].startswith("Python ") and labels[7] == "GitHub" and labels[9] == "GitLab"
     links = dialog.findChildren(QLabel, "aboutLink")
     for link, url in zip(links, (app_info.APP_URL, app_info.APP_GITLAB_URL), strict=True):
         assert link.openExternalLinks() and f'href="{url}">{url}</a>' in link.text()
     assert [button.text() for button in dialog.findChildren(QPushButton)] == ["OK"]
-    dialog.close()
+    window.show_about()
+    assert window.about_dialog is dialog
+    # An open Sobre follows a theme change: the links in the new accent color.
+    window.apply_theme("dracula")
+    assert theme.THEMES["dracula"][1]["accent"] in links[0].text()
+    dialog.findChildren(QPushButton)[0].click()
+    assert window.about_dialog is None
 
 
 def test_build_label_is_the_full_commit_and_date_written_by_the_build(tmp_path):
