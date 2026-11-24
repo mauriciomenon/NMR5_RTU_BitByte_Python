@@ -287,7 +287,7 @@ release saem sempre dos atalhos da raiz.
 ## Validacao
 
 ```bash
-uv run python -m py_compile SCADA_NMR5_tool.py analog_chart.py bitbyte_logic.py bitbyte_data.py analog_logic.py table_copy.py display_mode.py theme.py search.py
+uv run python -m py_compile SCADA_NMR5_tool.py app_info.py analog_chart.py bitbyte_logic.py bitbyte_data.py analog_logic.py table_copy.py display_mode.py theme.py search.py
 uv run ruff check .
 uv run ty check .
 QT_QPA_PLATFORM=offscreen uv run pytest tests

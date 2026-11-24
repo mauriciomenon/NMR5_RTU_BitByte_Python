@@ -8,10 +8,15 @@ sys.path.insert(0, str(ROOT))
 
 from bitbyte_data import (
     CABLE_GROUP_RINGS,
+    CODE_CELL,
+    EMPTY_CELL,
+    NUMBER_CELL,
     RTU_CHANNEL_HEADERS,
+    TEXT_CELL,
     cable_group_rows,
     cable_rows,
     cable_shown,
+    cell_kind,
     channel_rows,
     rtu_rows,
     sort_key,
@@ -116,3 +121,18 @@ def test_search_ignores_case_and_accents_both_ways() -> None:
     assert matching_rows(rows, "forca") == [0] and matching_rows(rows, " FORÇA ") == [0]
     assert matching_rows(rows, "itaipu") == [2] and matching_rows(rows, "utr5") == [0, 1]
     assert matching_rows(rows, "") == [0, 1, 2] and matching_rows(rows, "forte") == []
+
+
+def test_cell_kind_gives_the_column_alignment():
+    # Same vectors as the Rust app (data.rs cell_kind), plus the cells of this app's tables.
+    kinds = {
+        EMPTY_CELL: ("", "-", "--", " "),
+        NUMBER_CELL: ("0", "-25", "37.4981", "-0.00152593", "1.23457e+06", "1e-05", "+5"),
+        CODE_CELL: ("0-2047", "10000-11023", "10.000-11.023", "0x4ccc", "172.31.93.14", "10.0.0.1"),
+        TEXT_CELL: ("UTR501", "A001R001", "C-D", "IEC 60870-5-101", "25%", "PNTNO = 2·d", "inf", "127,6", ".-."),
+    }
+    for kind, cells in kinds.items():
+        for cell in cells:
+            assert cell_kind(cell) == kind, cell
+    # A column of ranges with one "-" (pseudo point) stays a centered code column.
+    assert max(cell_kind("-"), cell_kind("0-2047")) == CODE_CELL

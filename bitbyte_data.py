@@ -1,4 +1,5 @@
 import csv
+import re
 from pathlib import Path
 
 RTU_HEADERS = ["UTR", "SOM", "Logic", "Link", "Localização", "Unidade", "Cota [m]", "Eixo"]
@@ -71,6 +72,23 @@ def sorted_rows(rows, sort=None):
         column, descending = sort
         order.sort(key=lambda index: sort_key(rows[index][column]), reverse=descending)
     return order
+
+
+# REGRA_VISUAL kind of a cell (Rust data.rs cell_kind): a column takes the highest kind of its cells; numbers and codes
+# (range 0-2047 or 10.000-11.023, hex 0x4ccc, IP) centered, text left. "", "-" and "--" do not decide the column.
+EMPTY_CELL, NUMBER_CELL, CODE_CELL, TEXT_CELL = range(4)
+CODE_PATTERN = re.compile(r"[.0-9]*[0-9][.0-9]*-[.0-9]*[0-9][.0-9]*|0x[0-9a-fA-F]+|[0-9]+(?:\.[0-9]+){3}")
+# As the number fields: point only, no decimal comma ("127,6" is text here, a number only to sort_key).
+NUMBER_PATTERN = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:e[+-]?[0-9]+)?")
+
+
+def cell_kind(text):
+    text = text.strip()
+    if text in ("", "-", "--"):
+        return EMPTY_CELL
+    if CODE_PATTERN.fullmatch(text):
+        return CODE_CELL
+    return NUMBER_CELL if NUMBER_PATTERN.fullmatch(text) else TEXT_CELL
 
 
 # Copy of data/rtu_channel_rows.csv (made by tools/gen_rtu_channel_table.py); tests/test_rtu_tables.py compares both.

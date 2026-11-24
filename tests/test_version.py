@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import SCADA_NMR5_tool
+import app_info
 
 
 def test_version_matches_pyproject_everywhere():
@@ -15,7 +15,7 @@ def test_version_matches_pyproject_everywhere():
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     version = pyproject["project"]["version"]
 
-    assert SCADA_NMR5_tool.APP_VERSION == version
+    assert app_info.APP_VERSION == version
 
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     readme_versions = re.findall(r"Versao atual do pacote: `([^`]+)`", readme)
@@ -31,22 +31,22 @@ def test_error_log_creates_its_folder_and_appends(tmp_path, monkeypatch, capsys)
     # Same rule as the Rust app (lib.rs log_dir/append_log and the panic hook), in a test folder.
     for name in ("LOCALAPPDATA", "XDG_STATE_HOME"):
         monkeypatch.setenv(name, str(tmp_path / "state"))
-    folder = SCADA_NMR5_tool.log_dir()
+    folder = app_info.log_dir()
     assert folder.parent == tmp_path / "state" and folder.name.lower() == "nmr5"
-    SCADA_NMR5_tool.log_error("primeiro")
+    app_info.log_error("primeiro")
     try:
         raise ValueError("segundo")
     except ValueError as error:
-        SCADA_NMR5_tool.log_exception(ValueError, error, error.__traceback__)
+        app_info.log_exception(ValueError, error, error.__traceback__)
     lines = (folder / "nmr5-rtu-bitbyte-python-erro.log").read_text(encoding="utf-8").splitlines()
     assert [line.startswith("---- ") for line in lines[:3]] == [True, False, True]
-    assert lines[0].endswith(f", versao {SCADA_NMR5_tool.APP_VERSION}") and lines[1] == "primeiro"
+    assert lines[0].endswith(f", versao {app_info.APP_VERSION}") and lines[1] == "primeiro"
     assert lines[3] == "Traceback (most recent call last):" and lines[-1] == "ValueError: segundo"
     # stderr still gets both: the message, and the traceback from Python's own hook.
     err = capsys.readouterr().err
     assert err.startswith("primeiro\n") and err.rstrip().endswith("ValueError: segundo")
     # A folder that cannot be created (a file is in the way): said on stderr, the app goes on.
-    SCADA_NMR5_tool.append_log(folder / "nmr5-rtu-bitbyte-python-erro.log" / "x", "nada")
+    app_info.append_log(folder / "nmr5-rtu-bitbyte-python-erro.log" / "x", "nada")
     assert "log not written" in capsys.readouterr().err
 
 
@@ -58,7 +58,7 @@ def test_license_is_gpl_2_or_later_everywhere():
     assert tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["license"] == (
         "GPL-2.0-or-later"
     )
-    assert SCADA_NMR5_tool.APP_LICENSE == "GPL v2 ou posterior"
+    assert app_info.APP_LICENSE == "GPL v2 ou posterior"
     # Every product carries LICENSE: the Windows app folder and the Linux PyInstaller folder.
     assert 'Join-Path $RootDir "LICENSE"' in (ROOT / "scripts/python/build_python_w11.ps1").read_text(encoding="utf-8")
     common = (ROOT / "scripts/python/lib/build_common.sh").read_text(encoding="utf-8")
@@ -86,11 +86,11 @@ def test_names_match_everywhere():
         return (ROOT / name).read_text(encoding="utf-8")
 
     assert tomllib.loads(read("pyproject.toml"))["project"]["name"] == slug
-    assert SCADA_NMR5_tool.APP_SLUG == slug
-    assert SCADA_NMR5_tool.APP_TITLE == display
-    assert SCADA_NMR5_tool.APP_URL == "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"
+    assert app_info.APP_SLUG == slug
+    assert app_info.APP_TITLE == display
+    assert app_info.APP_URL == "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"
     # Qt application name: settings and data paths depend on it, so the rename must not touch it.
-    assert SCADA_NMR5_tool.APP_NAME == "NMR5 RTU"
+    assert app_info.APP_NAME == "NMR5 RTU"
 
     common = read("scripts/python/lib/build_common.sh")
     assert f'app_slug="{slug}"\n' in common

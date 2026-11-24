@@ -28,6 +28,7 @@ from PyQt6.QtWidgets import (
 )
 
 import analog_chart
+import app_info
 import bitbyte_logic
 import SCADA_NMR5_tool
 import table_copy
@@ -83,7 +84,7 @@ def texts(table):
 
 
 def test_title_and_about_name_the_app_language_and_version(window):
-    version = SCADA_NMR5_tool.APP_VERSION
+    version = app_info.APP_VERSION
     assert window.windowTitle() == f"NMR5 RTU BitByte {version} - Python"
     about = window.about_text().splitlines()
     assert about[:3] == [
@@ -100,7 +101,7 @@ def test_title_and_about_name_the_app_language_and_version(window):
     assert labels[:3] == about[:3] and labels[4:7] == ["Autor: Mauricio Menon", "Licença: GPL v2 ou posterior", "Código"]
     assert labels[3].startswith("Python ") and labels[7] == "GitHub" and labels[9] == "GitLab"
     links = dialog.findChildren(QLabel, "aboutLink")
-    for link, url in zip(links, (SCADA_NMR5_tool.APP_URL, SCADA_NMR5_tool.APP_GITLAB_URL), strict=True):
+    for link, url in zip(links, (app_info.APP_URL, app_info.APP_GITLAB_URL), strict=True):
         assert link.openExternalLinks() and f'href="{url}">{url}</a>' in link.text()
     assert [button.text() for button in dialog.findChildren(QPushButton)] == ["OK"]
     dialog.close()
@@ -110,11 +111,11 @@ def test_build_label_is_the_full_commit_and_date_written_by_the_build(tmp_path):
     info = tmp_path / "build_info.json"
     commit = "0123456789abcdef0123456789abcdef01234567"
     info.write_text(f'{{"build": 310, "commit": "{commit}", "date": "2026-11-20"}}', encoding="utf-8")
-    assert SCADA_NMR5_tool.build_label(info) == f"commit {commit} - 2026-11-20"
+    assert app_info.build_label(info) == f"commit {commit} - 2026-11-20"
     for broken in ('{"commit": "abc", "date": "2026-11-20"}', f'{{"commit": "{commit}", "date": "20/11"}}', "{}", "x"):
         info.write_text(broken, encoding="utf-8")
-        assert SCADA_NMR5_tool.build_label(info) == "dev", broken
-    assert SCADA_NMR5_tool.build_label(tmp_path / "missing.json") == "dev"
+        assert app_info.build_label(info) == "dev", broken
+    assert app_info.build_label(tmp_path / "missing.json") == "dev"
 
 
 def test_menus_tabs_and_their_shortcuts(window):
@@ -708,18 +709,6 @@ def test_a_maximized_window_keeps_the_layout(window, qapp):
     assert window.digital_tab.height() == SCADA_NMR5_tool.MAX_TAB_H
 
 
-def test_cell_kind_gives_the_column_alignment():
-    kinds = {
-        SCADA_NMR5_tool.EMPTY_CELL: ("", "-", "--", " "),
-        SCADA_NMR5_tool.NUMBER_CELL: ("0", "-25", "127,6", "37.4981", "1e-05", "+5"),
-        SCADA_NMR5_tool.CODE_CELL: ("0-2047", "10000-11023", "0x4ccc", "172.31.93.14"),
-        SCADA_NMR5_tool.TEXT_CELL: ("UTR501", "A001R001", "C-D", "IEC 60870-5-101", "25%", "PNTNO = 2·d"),
-    }
-    for kind, cells in kinds.items():
-        for cell in cells:
-            assert SCADA_NMR5_tool.cell_kind(cell) == kind, cell
-
-
 def test_no_old_name_database_date_or_unaccented_word_is_on_screen(window):
     window.analog_tab.show_chart()
     shown = [label.text() for label in window.findChildren(QLabel)]
@@ -747,7 +736,7 @@ def test_display_warning_dialog_lines_copy_and_help(window, qapp, tmp_path, monk
         monkeypatch.setenv(name, str(tmp_path))
     warning = display_mode.preview_warning('PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nID=debian')
     SCADA_NMR5_tool.show_display_warning(window, warning)
-    log = (SCADA_NMR5_tool.log_dir() / SCADA_NMR5_tool.LOG_FILE).read_text(encoding="utf-8")
+    log = (app_info.log_dir() / app_info.LOG_FILE).read_text(encoding="utf-8")
     assert log.endswith(warning.text() + "\n")
     dialog = window.display_warning
     assert dialog.isVisible() and dialog.windowTitle() == "Modo de exibição - NMR5 RTU BitByte"
