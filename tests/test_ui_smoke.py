@@ -637,6 +637,20 @@ def test_cable_group_double_click_opens_once_and_copies(window):
     assert QApplication.clipboard().text() == "91-99"
 
 
+def test_capture_flags_as_the_rust_app(window, monkeypatch):
+    # The same flags as the Rust app (main.rs), so the screenshot scripts drive both apps alike.
+    argv = ["app", "--bitbyt", "20001", "--pntno", "4097", "--eng", "50", "--search", "UTR50", "--sort", "0,0"]
+    monkeypatch.setattr(sys, "argv", argv)
+    window.tabs.setCurrentIndex(2)
+    SCADA_NMR5_tool.capture_arguments(window)
+    for (entry, result, _message), typed in zip(window.digital_tab.converters, ("20001", "4097"), strict=True):
+        assert entry.text() == typed and result.text() != ""
+    assert (window.analog_tab.calc.text["eng"], window.analog_tab.calc.text["int16"]) == ("50", "19660")
+    table = window.rtu_table
+    assert table.marked == "UTR50" and 0 < table.rowCount() < len(table.rows)
+    assert table.sort == (0, True)
+
+
 def test_open_cable_groups_stay_together_when_sorted(window):
     # Every column and direction: tests/test_rtu_tables.py (cable_shown). Here the header click reaches it.
     table = window.cable_table

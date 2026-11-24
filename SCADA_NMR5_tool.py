@@ -1394,10 +1394,51 @@ def show_display_warning(window, warning):
 
 def argument(name):
     """Value after `name` on the command line, or None. Capture scripts: "--tab N" opens tab N (0-4) and
-    "--theme NAME" a theme for this run; "--chart" / "--about" open the chart window / Ajuda > Sobre, as the Rust
-    app."""
+    "--theme NAME" a theme for this run, as the Rust app; the other flags: capture_arguments."""
     args = sys.argv
     return args[args.index(name) + 1] if name in args[:-1] else None
+
+
+def capture_arguments(window):
+    """Capture scripts, no clicking, the same flags as the Rust app (main.rs): "--bitbyt N" / "--pntno N" convert N,
+    "--eng X" types X in Valor de ENG, "--search TEXT" searches Localização das UTRs and presses Ir, "--sort 6" /
+    "--sort 6,6" click header 6 of the tab's table once / twice, "--menu N" opens menu N (0-4) of the bar ("--menu 3
+    --themes" with Tema open), "--chart" / "--guide" / "--about" open those windows."""
+    for index, name in enumerate(("--bitbyt", "--pntno")):
+        if argument(name) is not None:
+            entry = window.digital_tab.converters[index][0]
+            entry.setText(argument(name))
+            entry.returnPressed.emit()
+    if argument("--eng") is not None:
+        window.analog_tab.fields["eng"].setText(argument("--eng"))
+        window.analog_tab.edit("eng", argument("--eng"))
+    if argument("--search") is not None and window.rtu_tab.search is not None:
+        window.rtu_tab.search.input.setText(argument("--search"))
+        window.rtu_tab.search.select()
+    table = window.tables[window.tabs.currentIndex()]
+    header = cast(QHeaderView, table.horizontalHeader())
+    for column in (argument("--sort") or "").split(","):
+        if column.isdigit() and int(column) < table.columnCount():
+            # A second click on the same header sorts descending, as a click on the header does.
+            again = header.sortIndicatorSection() == int(column)
+            down = again and header.sortIndicatorOrder() == Qt.SortOrder.AscendingOrder
+            header.setSortIndicator(int(column), Qt.SortOrder.DescendingOrder if down else Qt.SortOrder.AscendingOrder)
+    menus = cast(QMenuBar, window.menuBar()).actions()
+    menu = argument("--menu") or ""
+    if menu.isdigit() and int(menu) < len(menus):
+        cast(QMenuBar, window.menuBar()).setActiveAction(menus[int(menu)])
+        if "--themes" in sys.argv:
+            opened = cast(QMenu, menus[int(menu)].menu())
+            tema = next((action for action in opened.actions() if action.text() == "Tema"), None)
+            if tema is not None:
+                opened.setActiveAction(tema)
+                cast(QMenu, tema.menu()).popup(opened.mapToGlobal(opened.actionGeometry(tema).topRight()))
+    if "--chart" in sys.argv:
+        window.analog_tab.show_chart()
+    if "--guide" in sys.argv:
+        window.show_guide()
+    if "--about" in sys.argv:
+        window.show_about()
 
 
 def main():
@@ -1423,12 +1464,9 @@ def main():
     if tab.isdigit() and int(tab) < len(TAB_NAMES):
         window.tabs.setCurrentIndex(int(tab))
     window.show()
-    if "--chart" in sys.argv:
-        window.analog_tab.show_chart()
-    if "--about" in sys.argv:
-        window.show_about()
+    capture_arguments(window)
     warning = None
-    if os.environ.get(display_mode.PREVIEW_VAR) == "1":
+    if "--display-warning" in sys.argv or os.environ.get(display_mode.PREVIEW_VAR) == "1":
         warning = display_mode.preview_warning()
     elif choice is not None and choice.backend is not None and app.platformName() != "xcb":
         warning = choice.warning
