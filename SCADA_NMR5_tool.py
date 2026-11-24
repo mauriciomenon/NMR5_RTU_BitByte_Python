@@ -91,11 +91,16 @@ from app_info import (
 )
 from bitbyte_data import (
     CABLE_COLOR_COLUMNS,
+    CABLE_GROUP_CLOSED,
+    CABLE_GROUP_OPEN,
+    CABLE_GROUP_TIPS,
     CABLE_HEADERS,
+    CABLE_PAIR,
     CABLE_TITLE,
     CODE_CELL,
     COLOR_SWATCH,
     EMPTY_CELL,
+    NOTE_MARK,
     NUMBER_CELL,
     RTU_CHANNEL_HEADERS,
     RTU_CHANNEL_NOTES,
@@ -104,6 +109,7 @@ from bitbyte_data import (
     cable_rows,
     cable_shown,
     cell_kind,
+    channel_address,
     channel_rows,
     channel_tip,
     rtu_rows,
@@ -111,15 +117,6 @@ from bitbyte_data import (
 )
 from bitbyte_logic import bitbyte_from_ptno, ptno_from_bitbyte
 
-# Marks of a cable group row (Laranja/Violeta), closed and open: on screen only, never copied.
-CABLE_GROUP_CLOSED = "▸ "
-CABLE_GROUP_OPEN = "▾ "
-# The expand arrow is shown on the number: the Par cell of the group row (e.g. "37-40").
-CABLE_PAIR_COLUMN = 2
-# Hover text of a group row, closed and open (the Rust app's texts); click, Enter or Espaço toggle it.
-CABLE_GROUP_TIPS = {False: "Abrir os 9 condutores do grupo", True: "Fechar o grupo"}
-# After a value that a note under the table explains (the IEC 104 UTRs): on screen only, never copied.
-NOTE_MARK = "*"
 # Guia NMR5 (same generated content in the 5 apps), next to this file in the source tree and in every build.
 GUIDE_DIR = Path(__file__).with_name("guia")
 GUIDE_TITLE = "Guia NMR5"
@@ -706,7 +703,7 @@ class CableTable(DataTable):
 
     def cell_text(self, row, column):
         text, group = super().cell_text(row, column), self.groups[row]
-        if group is None or column != CABLE_PAIR_COLUMN:
+        if group is None or column != CABLE_PAIR:
             return text
         return (CABLE_GROUP_OPEN if group in self.open_groups else CABLE_GROUP_CLOSED) + text
 
@@ -716,7 +713,7 @@ class CableTable(DataTable):
 
     def mark_room(self, column):
         # From the data, as the Rust app (main.rs table): the open/close mark of the group rows on their pair number.
-        return 16 if column == CABLE_PAIR_COLUMN and any(group is not None for group in self.groups) else 0
+        return 16 if column == CABLE_PAIR and any(group is not None for group in self.groups) else 0
 
     def toggle(self, row, _column=0):
         group = self.groups[row]
@@ -1316,9 +1313,9 @@ class App(QMainWindow):
 
     def channel_menu_extra(self, menu, item):
         """IP and Porta are not columns: the rows that have them get a copy entry."""
-        row = self.channel_table.shown[item.row()] if item is not None else None
-        if row and row[8]:
-            address = f"{row[8]}:{row[9]}"
+        address = None if item is None else channel_address(self.channel_table.shown[item.row()])
+        if address is not None:
+            address = ":".join(address)
             menu.addSeparator()
             menu.addAction(table_copy.COPY_ADDRESS).triggered.connect(lambda _checked=False: table_copy.copy_text(address))
 

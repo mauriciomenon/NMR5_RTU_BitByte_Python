@@ -29,6 +29,7 @@ from PyQt6.QtWidgets import (
 
 import analog_chart
 import app_info
+import bitbyte_data
 import bitbyte_logic
 import SCADA_NMR5_tool
 import table_copy
@@ -569,7 +570,7 @@ def test_cable_table_shows_color_squares_and_the_group_rows_have_no_special_look
     plain = table.item(0, 0)
     for column in range(6):
         item = table.item(group, column)
-        assert item.toolTip() == SCADA_NMR5_tool.CABLE_GROUP_TIPS[False] == "Abrir os 9 condutores do grupo"
+        assert item.toolTip() == bitbyte_data.CABLE_GROUP_TIPS[False] == "Abrir os 9 condutores do grupo"
         assert item.font() == plain.font() and item.background() == plain.background()
     # The hover text follows the state, as the Rust app.
     table.toggle(group)
@@ -589,7 +590,7 @@ def test_cable_table_shows_color_squares_and_the_group_rows_have_no_special_look
 
 def test_cable_group_opens_and_closes_on_click_and_keys(window):
     table = window.cable_table
-    closed, opened = SCADA_NMR5_tool.CABLE_GROUP_CLOSED.strip(), SCADA_NMR5_tool.CABLE_GROUP_OPEN.strip()
+    closed, opened = bitbyte_data.CABLE_GROUP_CLOSED.strip(), bitbyte_data.CABLE_GROUP_OPEN.strip()
     assert table.rowCount() == 42
     before = cable_rows(table)
     # One arrow, on the number (Par cell); the first cell has no arrow.

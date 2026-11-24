@@ -5,6 +5,8 @@ from pathlib import Path
 RTU_HEADERS = ["UTR", "SOM", "Logic", "Link", "Localização", "Unidade", "Cota [m]", "Eixo"]
 
 CABLE_HEADERS = ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor Anilha"]
+# Columns of a cable row read by the group rules (Par, Fio, Anilha, Cor Anilha).
+CABLE_PAIR, CABLE_WIRE, CABLE_RING, CABLE_RING_COLOR = 2, 3, 4, 5
 CABLE_TITLE = "Código e Cores dos Cabos de UTRs (6006-DC-7199-E R1)"
 # Columns that hold a color name (Cor, P&B, Cor Anilha): a small square of the color comes before the name.
 CABLE_COLOR_COLUMNS = (0, 1, 5)
@@ -25,6 +27,10 @@ COLOR_SWATCH = {
 }
 # Ring colors whose rows are one row per group of 9 conductors (4 pairs + Ciano).
 CABLE_GROUP_RINGS = ("Laranja", "Violeta")
+# Marks of a group row, closed and open, before its Par value: on screen only, never copied (Rust data.rs).
+CABLE_GROUP_CLOSED, CABLE_GROUP_OPEN = "▸ ", "▾ "
+# Hover text of a group row, closed and open; a click, Enter or Espaço toggles it.
+CABLE_GROUP_TIPS = {False: "Abrir os 9 condutores do grupo", True: "Fechar o grupo"}
 
 
 def cable_group_rows(cables, group_row):
@@ -33,12 +39,13 @@ def cable_group_rows(cables, group_row):
     Colors repeat the Rosa pattern; pairs and wires count from the first of the group's ranges
     ("17-20" and "51-59" give pairs 17,17,18,18,...,20,- and wires 51..59).
     """
-    first_pair = int(group_row[2].split("-")[0])
-    first_wire = int(group_row[3].split("-")[0])
+    first_pair = int(group_row[CABLE_PAIR].split("-")[0])
+    first_wire = int(group_row[CABLE_WIRE].split("-")[0])
+    ring = group_row[CABLE_RING:]
     rows = []
     for index, (color, black_white) in enumerate(row[:2] for row in cables[:9]):
         pair = "-" if index == 8 else str(first_pair + index // 2)
-        rows.append([color, black_white, pair, f"{first_wire + index:02d}", group_row[4], group_row[5]])
+        rows.append([color, black_white, pair, f"{first_wire + index:02d}", *ring])
     return rows
 
 
@@ -49,7 +56,7 @@ def cable_shown(cables, sort, open_groups):
     shown = []
     for index in sorted_rows(cables, sort):
         row = cables[index]
-        shown.append((index if row[5] in CABLE_GROUP_RINGS else None, row))
+        shown.append((index if row[CABLE_RING_COLOR] in CABLE_GROUP_RINGS else None, row))
         if index in open_groups:
             shown += [(None, conductor) for conductor in cable_group_rows(cables, row)]
     return shown
@@ -113,9 +120,19 @@ RTU_CHANNEL_NOTES = (
 )
 
 
+# After a value that a note under the table explains (the IEC 104 UTRs): on screen only, never copied.
+NOTE_MARK = "*"
+
+
+def channel_address(row):
+    """(IP, port) of a channel row with an IEC 104 address (UTR506, UTR506-1), None for serial rows."""
+    return (row[8], row[9]) if row[8] else None
+
+
 def channel_tip(row):
-    """Hover text of a channel row with an IEC 104 address (UTR506, UTR506-1), None for serial rows."""
-    return f"IEC 104 (TCP): IP {row[8]}, porta {row[9]}" if row[8] else None
+    """Hover text of a channel row with an IEC 104 address, None for serial rows."""
+    address = channel_address(row)
+    return None if address is None else "IEC 104 (TCP): IP {}, porta {}".format(*address)
 
 # The three tables come from the CSV files of data/, built into every product (the Rust app embeds the same files
 # with include_str!): one source, no copy in code and no file looked up elsewhere.
