@@ -227,14 +227,14 @@ def note_line(left="", right="", muted=False):
     return box
 
 
-def legend(texts, tabs):
-    """One legend line under a table, 12 px: `texts` `tabs` tabs apart, with the math of math_html (S_F, d).
-    Returns (layout, labels)."""
+def legend(texts, tabs, math=False):
+    """One legend line under a table, 12 px: `texts` `tabs` tabs apart; `math`: rich text of math_html (S_F, d), else
+    plain text (a rich text label measures a few pixels differently). Returns (layout, labels)."""
     row = QHBoxLayout()
     row.setSpacing(tabs * TAB_W)
-    labels = [QLabel(math_html(text)) for text in texts]
+    labels = [QLabel(math_html(text) if math else text) for text in texts]
     for label in labels:
-        label.setTextFormat(Qt.TextFormat.RichText)
+        label.setTextFormat(Qt.TextFormat.RichText if math else Qt.TextFormat.PlainText)
         label.setObjectName("note")
         label.setMinimumHeight(LINE_12)
         row.addWidget(label)
@@ -997,7 +997,7 @@ class DigitalTab(QWidget):
         table_copy.install(self.table)
         self.table.set_rows(bitbyte_logic.RANGES)
         layout.addWidget(self.table)
-        row, self.legend = legend(bitbyte_logic.RANGE_NOTE, 5)
+        row, self.legend = legend(bitbyte_logic.RANGE_NOTE, 5, math=True)
         layout.addLayout(row)
         layout.addStretch(1)
         layout.addWidget(section(bitbyte_logic.REFERENCE_TITLE))
