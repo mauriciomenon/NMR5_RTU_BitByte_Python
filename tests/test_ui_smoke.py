@@ -622,19 +622,21 @@ def test_cable_group_opens_and_closes_on_click_and_keys(window):
     assert table_copy.value_text(table) == "33-36"
 
 
-def test_cable_group_double_click_opens_once_and_copies(window):
+def test_cable_group_double_click_opens_once_and_copies(window, qapp):
     # Into the window, so Qt itself turns the second click into a double click: the group opens once, as the Rust
     # app, and the cell is copied.
     window.tabs.setCurrentIndex(4)
     window.show()
-    QTest.qWaitForWindowExposed(window)
+    # PyQt6's stubs declare QTest's static functions as instance methods.
+    QTest.qWaitForWindowExposed(window)  # ty: ignore[no-matching-overload]
     table = window.cable_table
     index = table.model().index([row[3] for row in cable_rows(table)].index("91-99"), 3)
     table.scrollTo(index)
     point = table.viewport().mapTo(window, table.visualRect(index).center())
-    QTest.mouseDClick(window.windowHandle(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point)
+    button, modifier = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+    QTest.mouseDClick(window.windowHandle(), button, modifier, point)  # ty: ignore[no-matching-overload]
     assert table.rowCount() == 51
-    assert QApplication.clipboard().text() == "91-99"
+    assert qapp.clipboard().text() == "91-99"
 
 
 def test_capture_flags_as_the_rust_app(window, monkeypatch):
