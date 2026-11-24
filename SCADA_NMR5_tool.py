@@ -24,7 +24,6 @@ from PyQt6.QtCore import (
 from PyQt6.QtGui import (
     QAction,
     QActionGroup,
-    QClipboard,
     QColor,
     QDesktopServices,
     QFont,
@@ -228,6 +227,40 @@ def note_line(left="", right="", muted=False):
     return box
 
 
+def legend(texts, tabs):
+    """One legend line under a table, 12 px: `texts` `tabs` tabs apart, with the math of math_html (S_F, d).
+    Returns (layout, labels)."""
+    row = QHBoxLayout()
+    row.setSpacing(tabs * TAB_W)
+    labels = [QLabel(math_html(text)) for text in texts]
+    for label in labels:
+        label.setTextFormat(Qt.TextFormat.RichText)
+        label.setObjectName("note")
+        label.setMinimumHeight(LINE_12)
+        row.addWidget(label)
+    row.addStretch(1)
+    return row, labels
+
+
+def eng_tip(item, text):
+    """Hover text of every label or header holding "ENG": what the abbreviation means."""
+    if "ENG" in text:
+        item.setToolTip(ENG_TIP)
+
+
+def accent_link(url, text=None):
+    """Rich text link in the theme accent (Qt's default link blue is unreadable on the dark themes)."""
+    return f'<a style="color: {theme.palette()["accent"]};" href="{url}">{text or url}</a>'
+
+
+def bring_to_front(window):
+    """Show `window`, also when minimized, in front of the other windows."""
+    window.setWindowState(window.windowState() & ~Qt.WindowState.WindowMinimized)
+    window.show()
+    window.raise_()
+    window.activateWindow()
+
+
 def segment(text, checkable=True):
     """Option button: the chosen one of a group is filled with the theme's primary color."""
     button = QPushButton(text)
@@ -402,6 +435,21 @@ def fit_widths(need, total):
     return [max(n, share) for n in need]
 
 
+def cell_background(delegate, painter, option, index):
+    """Draw the cell of `index` without its text (background, selection) for a delegate that writes the text itself;
+    returns (text, style option, text color), or None without a painter or a style."""
+    style = option.widget.style() if option.widget is not None else None
+    if painter is None or style is None:
+        return None
+    opt = QStyleOptionViewItem(option)
+    delegate.initStyleOption(opt, index)
+    text, opt.text = opt.text, ""
+    style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, option.widget)
+    selected = bool(opt.state & QStyle.StateFlag.State_Selected)
+    color = opt.palette.color(QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text)
+    return text, opt, color
+
+
 class MathHeader(QHeaderView):
     """Header that writes "S_F" as S with a subscript F."""
 
@@ -430,16 +478,10 @@ class EquationDelegate(QStyledItemDelegate):
     LEFT_W = 50
 
     def paint(self, painter, option, index):
-        style = option.widget.style() if option.widget is not None else None
-        if painter is None or style is None:
+        cell = cell_background(self, painter, option, index)
+        if painter is None or cell is None:
             return
-        opt = QStyleOptionViewItem(option)
-        self.initStyleOption(opt, index)
-        text, opt.text = opt.text, ""
-        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, option.widget)
-        selected = bool(opt.state & QStyle.StateFlag.State_Selected)
-        role = QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text
-        color = opt.palette.color(role)
+        text, opt, color = cell
         rect = QRectF(option.rect).adjusted(CELL_PADDING, 0, -CELL_PADDING, 0)
         left, equals, right = text.partition(" = ")
         if not equals:
@@ -470,21 +512,15 @@ class SwatchDelegate(QStyledItemDelegate):
         self.block = swatch_block(COLOR_SWATCH)
 
     def paint(self, painter, option, index):
-        style = option.widget.style() if option.widget is not None else None
-        if painter is None or style is None:
-            return
-        opt = QStyleOptionViewItem(option)
-        self.initStyleOption(opt, index)
-        name = opt.text.strip()
-        swatch = COLOR_SWATCH.get(name)
+        swatch = COLOR_SWATCH.get(str(index.data()).strip())
         if swatch is None:
             super().paint(painter, option, index)
             return
-        opt.text = ""
-        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, option.widget)
-        selected = bool(opt.state & QStyle.StateFlag.State_Selected)
-        role = QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text
-        text_color = opt.palette.color(role)
+        background = cell_background(self, painter, option, index)
+        if painter is None or background is None:
+            return
+        name, opt, text_color = background
+        name = name.strip()
         cell = QRectF(option.rect)
         left = cell.left() + (cell.width() - self.block) / 2
         square = QRectF(left, cell.center().y() - self.SWATCH / 2, self.SWATCH, self.SWATCH)
@@ -553,8 +589,7 @@ class DataTable(QTableWidget):
         # The header is one row of the table, as in the Rust app.
         header.setFixedHeight(row_height)
         for column, text in enumerate(headers):
-            if "ENG" in text:
-                cast(QTableWidgetItem, self.horizontalHeaderItem(column)).setToolTip(ENG_TIP)
+            eng_tip(cast(QTableWidgetItem, self.horizontalHeaderItem(column)), text)
         vertical = cast(QHeaderView, self.verticalHeader())
         vertical.setMinimumSectionSize(row_height)
         vertical.setDefaultSectionSize(row_height)
@@ -584,8 +619,9 @@ class DataTable(QTableWidget):
         """Text of a cell on screen, exactly as in the data (e.g. "127,6")."""
         return str(self.shown[row][column])
 
-    def row_tip(self, row):
+    def row_tip(self, row) -> str | None:
         """Hover text of row `row` on screen (None: no hover text)."""
+        return None
 
     def mark_room(self, column) -> int:
         """Pixels `column` needs beyond its text for a mark drawn in it."""
@@ -846,19 +882,11 @@ class AnalogTab(QWidget):
 
         self.table = DataTable(ANALOG_HEADERS, scroll=False)
         table_copy.install(self.table)
-        legend = QHBoxLayout()
-        legend.setSpacing(2 * TAB_W)
-        for text in ANALOG_NOTE:
-            note = QLabel(text)
-            note.setObjectName("note")
-            note.setMinimumHeight(LINE_12)
-            legend.addWidget(note)
-        legend.addStretch(1)
         block = QVBoxLayout()
         block.setSpacing(8)
         block.addWidget(section("Tabela"))
         block.addWidget(self.table)
-        block.addLayout(legend)
+        block.addLayout(legend(ANALOG_NOTE, 2)[0])
         layout.addLayout(block)
         layout.addStretch(1)
         self.chart.dragged.connect(lambda raw: self.edit("int16", str(raw)))
@@ -871,8 +899,7 @@ class AnalogTab(QWidget):
             label = QLabel(FIELD_LABELS[name])
             label.setObjectName("fieldLabel")
             label.setFixedHeight(LINE_14)
-            if "ENG" in FIELD_LABELS[name]:
-                label.setToolTip(ENG_TIP)
+            eng_tip(label, FIELD_LABELS[name])
             field = self.fields[name] = QLineEdit(self.calc.text[name])
             field.setAccessibleName(FIELD_LABELS[name])
             table_copy.install_field(field)
@@ -941,10 +968,7 @@ class AnalogTab(QWidget):
             window = self.chart_window = ChartWindow(self.calc)
             window.chart.dragged.connect(lambda raw: self.edit("int16", str(raw)))
         self.chart_window.refresh()
-        self.chart_window.show()
-        self.chart_window.raise_()
-        self.chart_window.activateWindow()
-        self.chart_window.activateWindow()
+        bring_to_front(self.chart_window)
 
 
 class DigitalTab(QWidget):
@@ -973,18 +997,8 @@ class DigitalTab(QWidget):
         table_copy.install(self.table)
         self.table.set_rows(bitbyte_logic.RANGES)
         layout.addWidget(self.table)
-        legend = QHBoxLayout()
-        legend.setSpacing(5 * TAB_W)
-        self.legend = []
-        for text in bitbyte_logic.RANGE_NOTE:
-            note = QLabel(math_html(text))
-            note.setTextFormat(Qt.TextFormat.RichText)
-            note.setObjectName("note")
-            note.setMinimumHeight(LINE_12)
-            legend.addWidget(note)
-            self.legend.append(note)
-        legend.addStretch(1)
-        layout.addLayout(legend)
+        row, self.legend = legend(bitbyte_logic.RANGE_NOTE, 5)
+        layout.addLayout(row)
         layout.addStretch(1)
         layout.addWidget(section(bitbyte_logic.REFERENCE_TITLE))
         self.reference = note_line(bitbyte_logic.SCOPE_LINE, bitbyte_logic.EXCEPTIONS)
@@ -1066,12 +1080,6 @@ class App(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle(APP_WINDOW_TITLE)
-        self.about_versions = {
-            "python": sys.version.split()[0],
-            "pyqt6": PYQT_VERSION_STR,
-            "qt": QT_VERSION_STR,
-        }
-
         # Chosen theme, kept for the next run (ini file in the user's settings folder).
         self.settings = QSettings(
             QSettings.Format.IniFormat, QSettings.Scope.UserScope, SETTINGS_ORG, APP_SLUG
@@ -1200,10 +1208,11 @@ class App(QMainWindow):
         cast(QApplication, QApplication.instance()).setStyleSheet(theme.style_sheet())
         for name, action in self.theme_actions.items():
             action.setChecked(name == theme.current())
-        # An open Sobre follows the theme (Rust about.rs reads p() when drawing): its links are rich text.
+        # An open Sobre follows the theme (Rust about.rs reads p() when drawing). Its links carry their color: Qt's
+        # link palette role does not reach a label already polished by the style sheet.
         if self.about_dialog is not None:
             for link in self.about_dialog.findChildren(QLabel, "aboutLink"):
-                link.setText(self.about_link(link.property("url")))
+                link.setText(accent_link(link.property("url")))
         # The new font metrics change what each column needs; the chart window's values are rich text in its colors.
         for table in self.tables:
             table.fit()
@@ -1223,8 +1232,6 @@ class App(QMainWindow):
         keys = list(theme.THEMES)
         self.set_theme(keys[(keys.index(theme.current()) + 1) % len(keys)])
 
-    def about_link(self, url):
-        return f'<a style="color: {theme.palette()["accent"]};" href="{url}">{url}</a>'
 
     def show_guide(self):
         """One guide window: opening it again brings it back (also from minimized) to the front."""
@@ -1234,19 +1241,14 @@ class App(QMainWindow):
             guide.move(self.frameGeometry().center() - guide.rect().center())
             # Inside the screen (moved left or up when the main window is near an edge).
             keep_on_screen(guide)
-        guide.setWindowState(guide.windowState() & ~Qt.WindowState.WindowMinimized)
-        guide.show()
-        guide.raise_()
-        guide.activateWindow()
+        bring_to_front(guide)
 
     def show_about(self):
         """Sobre, its own window as in the Rust app (about.rs): opening it while it is open brings it to the front, OK
         closes it. Laid out as there: name, version, function, versions, author, license, the code links and OK."""
         if self.about_dialog is not None:
-            self.about_dialog.raise_()
-            self.about_dialog.activateWindow()
+            bring_to_front(self.about_dialog)
             return
-        versions = self.about_versions
         dialog = QDialog(self)
         dialog.setWindowTitle(sub_window_title(ABOUT_TITLE))
         dialog.setFixedSize(560, 412)
@@ -1269,7 +1271,7 @@ class App(QMainWindow):
         line(APP_TITLE, "aboutTitle").setMinimumHeight(32)
         line(f"Versão {APP_VERSION} - {build_label()}", "aboutVersion")
         line(APP_FUNCTION, "aboutMuted")
-        line(f"Python {versions['python']}, PyQt6 {versions['pyqt6']} (Qt {versions['qt']})", top=8)
+        line(f"Python {sys.version.split()[0]}, PyQt6 {PYQT_VERSION_STR} (Qt {QT_VERSION_STR})", top=8)
         line(f"Autor: {APP_AUTHOR}")
         line(f"Licença: {APP_LICENSE}")
         layout.addSpacing(8)
@@ -1285,7 +1287,7 @@ class App(QMainWindow):
             label.setObjectName("aboutMuted")
             label.setFixedWidth(60)
             label.setMinimumHeight(LINE_14)
-            link = QLabel(self.about_link(url))
+            link = QLabel(accent_link(url))
             link.setObjectName("aboutLink")
             link.setProperty("url", url)
             link.setTextFormat(Qt.TextFormat.RichText)
@@ -1372,12 +1374,11 @@ class DisplayWarningDialog(QDialog):
             self.command.setCursorPosition(0)
             row.addWidget(self.command, 1)
             copy = QPushButton(table_copy.COPY)
-            copy.clicked.connect(lambda: cast(QClipboard, QApplication.clipboard()).setText(command))
+            copy.clicked.connect(lambda: table_copy.copy_text(command))
             row.addWidget(copy)
             layout.addLayout(row)
         bottom = QHBoxLayout()
-        # Link in the theme accent (Qt's default link blue is unreadable on the dark themes).
-        self.help_link = QLabel(f'<a style="color: {theme.palette()["accent"]};" href="{display_mode.HELP_URL}">Ajuda</a>')
+        self.help_link = QLabel(accent_link(display_mode.HELP_URL, "Ajuda"))
         self.help_link.setTextFormat(Qt.TextFormat.RichText)
         self.help_link.setOpenExternalLinks(True)
         bottom.addWidget(self.help_link)
@@ -1410,15 +1411,14 @@ def capture_arguments(window):
     "--sort 6,6" click header 6 of the tab's table once / twice, "--menu N" opens menu N (0-4) of the bar ("--menu 3
     --themes" with Tema open), "--chart" / "--guide" / "--about" open those windows."""
     for index, name in enumerate(("--bitbyt", "--pntno")):
-        if argument(name) is not None:
+        if (number := argument(name)) is not None:
             entry = window.digital_tab.converters[index][0]
-            entry.setText(argument(name))
+            entry.setText(number)
             entry.returnPressed.emit()
-    if argument("--eng") is not None:
-        window.analog_tab.fields["eng"].setText(argument("--eng"))
-        window.analog_tab.edit("eng", argument("--eng"))
-    if argument("--search") is not None and window.rtu_tab.search is not None:
-        window.rtu_tab.search.input.setText(argument("--search"))
+    if (eng := argument("--eng")) is not None:
+        window.analog_tab.edit("eng", eng)
+    if (query := argument("--search")) is not None and window.rtu_tab.search is not None:
+        window.rtu_tab.search.input.setText(query)
         window.rtu_tab.search.select()
     table = window.tables[window.tabs.currentIndex()]
     header = cast(QHeaderView, table.horizontalHeader())
@@ -1463,8 +1463,8 @@ def main():
     app.setDesktopFileName(DESKTOP_FILE)
     window = App()
     # A theme asked for one run is not the user's choice: shown, not saved.
-    if argument("--theme") in theme.THEMES:
-        window.apply_theme(argument("--theme"))
+    if (key := argument("--theme")) in theme.THEMES:
+        window.apply_theme(key)
     tab = argument("--tab") or ""
     if tab.isdigit() and int(tab) < len(TAB_NAMES):
         window.tabs.setCurrentIndex(int(tab))

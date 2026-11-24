@@ -159,10 +159,6 @@ QPushButton#themeCycleButton {
     border: 0;
     border-radius: 2px;
     padding: 0;
-    min-width: 14px;
-    max-width: 14px;
-    min-height: 14px;
-    max-height: 14px;
 }
 
 QPushButton#themeCycleButton:hover {
