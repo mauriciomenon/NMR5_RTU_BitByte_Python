@@ -72,7 +72,16 @@ import search
 import table_copy
 import theme
 from analog_chart import CHART_NAME, ChartWidget, ChartWindow
-from analog_logic import FIELD_LABELS, IN_SCALE, TRANSDUCERS, Calc, table_rows
+from analog_logic import (
+    ANALOG_HEADERS,
+    CURRENT_ROW,
+    FIELD_LABELS,
+    IN_SCALE,
+    POLARITIES,
+    TRANSDUCERS,
+    Calc,
+    table_rows,
+)
 from app_info import (
     APP_AUTHOR,
     APP_FUNCTION,
@@ -128,7 +137,6 @@ ABOUT_TITLE = "Sobre"
 ICON_PATH = Path(__file__).parent / "assets" / "process-icon1.ico"
 # Tab names, in order (Exibir menu, Ctrl+1 to Ctrl+5).
 TAB_NAMES = ("Pontos Analógicos", bitbyte_logic.TAB, "Localização das UTRs", "Canais e Protocolos", "Cabos")
-ANALOG_HEADERS = ("Ponto", "Valor de ENG", "Corrente (mA)", "INT16", "HEX16", "SCADA")
 # Legend under the calculator table, two entries two tabs apart.
 ANALOG_NOTE = ("Legenda: Valor de ENG → Valor de Engenharia", "SCADA: SCADA (INT16 → ENG)")
 # Hover text of every "ENG" (engineering units) label.
@@ -799,23 +807,10 @@ class AnalogTab(QWidget):
 
         top = QHBoxLayout()
         top.setSpacing(8)
-        top.addWidget(QLabel("Transdutor"))
-        self.transducer_buttons = {}
-        group = QButtonGroup(self)
-        for name in TRANSDUCERS:
-            button = self.transducer_buttons[name] = segment(name)
-            button.clicked.connect(partial(self.choose, "set_transducer", name))
-            group.addButton(button)
-            top.addWidget(button)
+        self.transducer_buttons = self.choices(top, "Transdutor", {name: name for name in TRANSDUCERS}, self.calc.set_transducer)
         top.addSpacing(16)
-        top.addWidget(QLabel("Faixa"))
-        self.polarity_buttons = {}
-        group = QButtonGroup(self)
-        for name, bipolar in (("Unipolar", False), ("Bipolar", True)):
-            button = self.polarity_buttons[bipolar] = segment(name)
-            button.clicked.connect(partial(self.choose, "set_bipolar", bipolar))
-            group.addButton(button)
-            top.addWidget(button)
+        polarities = {bipolar: POLARITIES[bipolar] for bipolar in (False, True)}
+        self.polarity_buttons = self.choices(top, "Faixa", polarities, self.calc.set_bipolar)
         top.addStretch(1)
         # Right edge of the row, aligned with the table below; opens the chart in its own window.
         self.chart_button = segment("Gráfico", checkable=False)
@@ -898,8 +893,20 @@ class AnalogTab(QWidget):
         self.calc.edit(name, text)
         self.sync()
 
+    def choices(self, row, title, options, setter):
+        """`title` and one option button per {value: text} of `options` in `row`, the chosen one filled; a click
+        passes its value to `setter`. Returns {value: button}."""
+        row.addWidget(QLabel(title))
+        buttons, group = {}, QButtonGroup(self)
+        for value, text in options.items():
+            button = buttons[value] = segment(text)
+            button.clicked.connect(partial(self.choose, setter, value))
+            group.addButton(button)
+            row.addWidget(button)
+        return buttons
+
     def choose(self, setter, value, _checked=False):
-        getattr(self.calc, setter)(value)
+        setter(value)
         self.sync()
 
     def reset(self):
@@ -923,7 +930,7 @@ class AnalogTab(QWidget):
             style.unpolish(self.status)
             style.polish(self.status)
         rows = table_rows(calc)
-        current = next((index for index, row in enumerate(rows) if row[0].startswith("Atual")), None)
+        current = next((index for index, row in enumerate(rows) if row[0].startswith(CURRENT_ROW)), None)
         self.table.set_rows(rows, "label", bold_row=current)
         self.chart.update()
         if self.chart_window is not None:
@@ -1025,8 +1032,9 @@ class DigitalTab(QWidget):
     def convert(self, index, function, _checked=False):
         entry, result, message = self.converters[index]
         value = function(entry.text())
-        result.setText(bitbyte_logic.NO_NUMBER if value < 0 else str(value))
-        message.setText(bitbyte_logic.INVALID_INPUT if value < 0 else "")
+        valid = value >= 0
+        result.setText(str(value) if valid else bitbyte_logic.NO_VALUE)
+        message.setText("" if valid else bitbyte_logic.INVALID_INPUT)
 
     def reset(self):
         for entry, result, message in self.converters:

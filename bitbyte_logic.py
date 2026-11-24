@@ -18,8 +18,6 @@ ASCII_INT = re.compile(r"[+-]?[0-9]+")
 
 
 def parse_input(value):
-    if value is None:
-        return -1
     # str.strip() removes every Unicode whitespace (tab, NBSP, U+3000, ...).
     text = str(value).strip()
     if not ASCII_INT.fullmatch(text):
@@ -83,7 +81,8 @@ EXCEPTIONS = (
 TO_PNTNO = "BITBYTE → PNTNO"
 TO_BITBYT = "PNTNO → BITBYTE"
 CONVERT = "Converter"
-NO_NUMBER = "--"
+# In place of a number that does not exist: the converter result of an invalid input, a count outside 16 bits.
+NO_VALUE = "--"
 RANGE_TITLE = "Faixas definidas"
 # "S_F" is TeX notation: the screen writes S with a subscript F (start of the BITBYTE range of the row).
 RANGE_HEADERS = ("Tipo", "S_F", "BITBYTE", "PNTNO", "Equação")

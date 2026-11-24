@@ -2,7 +2,7 @@ import math
 import re
 from dataclasses import dataclass
 
-from bitbyte_logic import ASCII_INT
+from bitbyte_logic import ASCII_INT, NO_VALUE
 
 RAW_MIN = -(2**15)
 RAW_MAX = 2**15 - 1
@@ -10,13 +10,22 @@ NEAR_ZERO = 1e-12
 # Same grammar as ASCII_INT, plus one decimal separator (the comma is already a point here) or a 0x prefix.
 ASCII_DECIMAL = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)")
 ASCII_HEX = re.compile(r"[+-]?(?:0x)?[0-9a-f]+")
-# Fields of the calculator (Calc) and what the screen calls them, as in the Rust app.
-FIELDS = ("min", "max", "bias", "scale", "eng", "ma", "int16", "hex16")
-MIN_LABEL, MAX_LABEL, ENG_LABEL, MA_LABEL = "Valor de ENG mínimo", "Valor de ENG máximo", "Valor de ENG", "Corrente (mA)"
-FIELD_LABELS = dict(zip(FIELDS, (MIN_LABEL, MAX_LABEL, "BIAS", "SCALE", ENG_LABEL, MA_LABEL, "INT16", "HEX16")))
-TRANSDUCERS = ("0-20 mA", "4-20 mA")
+# Fields of the calculator (Calc) and what the screen calls them, also in their messages, as the Rust Field::label.
+FIELD_LABELS = {
+    "min": "Valor de ENG mínimo", "max": "Valor de ENG máximo", "bias": "BIAS", "scale": "SCALE",
+    "eng": "Valor de ENG", "ma": "Corrente (mA)", "int16": "INT16", "hex16": "HEX16",
+}  # fmt: skip
+FIELDS = tuple(FIELD_LABELS)
+# Transducers (0-20 mA is also the bipolar one) and the two forms of the range, indexed by `bipolar`.
+MA_0_20, MA_4_20 = "0-20 mA", "4-20 mA"
+TRANSDUCERS = (MA_0_20, MA_4_20)
+POLARITIES = ("Unipolar", "Bipolar")
+# Calculator table: its columns and the label of the calculator's own row.
+ANALOG_HEADERS = ("Ponto", *(FIELD_LABELS[field] for field in ("eng", "ma", "int16", "hex16")), "SCADA")
+CURRENT_ROW = "Atual"
 # Status line of the calculator (and the chart window), short, no lecturing; each message defined here only.
 IN_SCALE = "Dentro da escala"
+OUT_OF_SCALE = "Fora da escala ({})"
 SAME_RANGE = "Mínimo igual ao máximo."
 SAME_BIAS_SCALE = "BIAS igual a SCALE."
 INT16_RANGE = f"INT16 fora de {RAW_MIN} a {RAW_MAX}."
@@ -28,11 +37,7 @@ INVALID_SCALE = "Escala inválida."
 
 def invalid(field):
     """"Valor de ENG inválido." for a field named `field`; "Corrente (mA)" is feminine."""
-    return f"{field} {'inválida' if field.startswith('Corrente') else 'inválido'}."
-
-
-def out_of_scale(calc):
-    return f"Fora da escala ({calc.faixa()})"
+    return f"{field} {'inválida' if field == FIELD_LABELS['ma'] else 'inválido'}."
 
 
 @dataclass(frozen=True)
@@ -51,8 +56,13 @@ class Scaling:
     @classmethod
     def new(cls, transducer, bipolar, low, high):
         # Bipolar (dipole, 0-20 mA type) is always -20..+20 mA: min is the value at -20 mA, BIAS the one at 0 mA.
-        lo = -20.0 if bipolar else (4.0 if transducer == TRANSDUCERS[1] else 0.0)
+        lo = -20.0 if bipolar else (4.0 if transducer == MA_4_20 else 0.0)
         return cls(lo, 20.0, low, high, bipolar)
+
+    @property
+    def raw_low(self):
+        """Lowest INT16 the RTU sends for this transducer: -32768 bipolar, 0 unipolar."""
+        return RAW_MIN if self.bipolar else 0
 
     def bias_scale(self):
         # SCALE is max itself (as Java): BIAS + slope loses it when |min| dwarfs max (-1e16..0.1).
@@ -81,8 +91,7 @@ class Scaling:
         """Outside the transducer current range or outside the INT16 the RTU sends."""
         # Float rounding can push an exact full-scale input just past the limit.
         tolerance = abs(self.hi - self.lo) * 1e-9
-        raw_low = RAW_MIN if self.bipolar else 0
-        return not self.lo - tolerance <= ma <= self.hi + tolerance or not raw_low <= raw <= RAW_MAX
+        return not self.lo - tolerance <= ma <= self.hi + tolerance or not self.raw_low <= raw <= RAW_MAX
 
 
 @dataclass(frozen=True)
@@ -115,7 +124,7 @@ def range_from_bias_scale(transducer, bipolar, bias, scale):
     if bipolar:
         # BIAS is the value at 0 mA, the middle of -20..+20 mA.
         return 2 * bias - scale, scale
-    if transducer == TRANSDUCERS[1]:
+    if transducer == MA_4_20:
         return (4 * bias + scale) / 5, scale
     return bias, scale
 
@@ -125,8 +134,8 @@ def fits16(raw):
 
 
 def hex16(raw):
-    """"0x%04x" of a 16-bit count; "--" outside 16 bits (a masked hex would look like a valid reading)."""
-    return f"0x{raw & 0xFFFF:04x}" if fits16(raw) else "--"
+    """"0x%04x" of a 16-bit count; NO_VALUE outside 16 bits (a masked hex would look like a valid reading)."""
+    return f"0x{raw & 0xFFFF:04x}" if fits16(raw) else NO_VALUE
 
 
 def parse_finite_float(value, field):
@@ -194,24 +203,17 @@ def fmt4(value):
 
 def table_rows(calc):
     """Rows of the calculator table: the 5 points (0% to 100% of the range) and the value of the calculator
-    ("Atual"), in INT16 order. A value on one of the points marks that row instead of repeating it."""
+    (CURRENT_ROW), in INT16 order. A value on one of the points marks that row instead of repeating it."""
     rows = []
     for step, row in enumerate(calc.table() or ()):
-        valid = row.int16 is not None
-        cells = [
-            f"{step * 25}%",
-            fmt4(row.eng),
-            fmt4(row.ma),
-            str(row.int16) if valid else "--",
-            hex16(row.int16) if valid else "--",
-            fmt4(row.scada) if valid else "--",
-        ]
-        rows.append((row.int16, cells))
+        int16 = row.int16
+        counts = (NO_VALUE,) * 3 if int16 is None else (str(int16), hex16(int16), fmt4(row.scada))
+        rows.append((int16, [f"{step * 25}%", fmt4(row.eng), fmt4(row.ma), *counts]))
     raw = None if calc.status else calc.int16()
     if rows and raw is not None:
         same = next((cells for int16, cells in rows if int16 == raw), None)
         if same is not None:
-            same[0] = f"Atual ({same[0]})"
+            same[0] = f"{CURRENT_ROW} ({same[0]})"
         else:
             _low, _high, bias, scale = calc.range()
 
@@ -225,7 +227,7 @@ def table_rows(calc):
             at = 0
             while at < len(rows) and rows[at][0] is not None and rows[at][0] < raw:
                 at += 1
-            cells = ["Atual", value("eng"), value("ma"), str(raw), hex16(raw), fmt4(scada_value(bias, scale, raw))]
+            cells = [CURRENT_ROW, value("eng"), value("ma"), str(raw), hex16(raw), fmt4(scada_value(bias, scale, raw))]
             rows.insert(at, (raw, cells))
     return [cells for _int16, cells in rows]
 
@@ -239,7 +241,7 @@ class Calc:
 
     def reset(self):
         """Back to the start (Arquivo > Limpar), in place: the charts keep this object."""
-        self.transducer = TRANSDUCERS[1]
+        self.transducer = MA_4_20
         self.bipolar = False
         self.text: dict[str, str] = dict.fromkeys(FIELDS, "")
         self.text.update(min="0", max="100", eng="0")
@@ -250,20 +252,23 @@ class Calc:
 
     def set_transducer(self, transducer):
         # 4-20 mA has no bipolar form: choosing it while Bipolar switches to Unipolar.
-        self.transducer = transducer
-        if transducer == TRANSDUCERS[1]:
-            self.bipolar = False
-        self.edit("min", self.text["min"])
+        self.choose(transducer, self.bipolar and transducer != MA_4_20)
 
     def set_bipolar(self, bipolar):
         # Bipolar is -20..+20 mA: choosing it forces the 0-20 mA transducer.
-        self.bipolar = bipolar
-        if bipolar:
-            self.transducer = TRANSDUCERS[0]
+        self.choose(MA_0_20 if bipolar else self.transducer, bipolar)
+
+    def choose(self, transducer, bipolar):
+        """Transducer and range form, then everything recomputed from the range fields."""
+        self.transducer, self.bipolar = transducer, bipolar
         self.edit("min", self.text["min"])
 
     def faixa(self):
-        return f"{self.transducer} {'Bipolar' if self.bipolar else 'Unipolar'}"
+        return f"{self.transducer} {POLARITIES[self.bipolar]}"
+
+    def number(self, field):
+        """Value typed in `field`; ValueError with its message (e.g. "Valor de ENG inválido.")."""
+        return parse_finite_float(self.text[field], FIELD_LABELS[field])
 
     def edit(self, field, text):
         """The user typed `text` in `field`: keep it and recompute what depends on it."""
@@ -273,8 +278,7 @@ class Calc:
                 _low, _high, bias, scale = self.range()
                 self.text.update(bias=fmt_num(bias), scale=fmt_num(scale))
             elif field in ("bias", "scale"):
-                bias = parse_finite_float(self.text["bias"], "BIAS")
-                scale = parse_finite_float(self.text["scale"], "SCALE")
+                bias, scale = self.number("bias"), self.number("scale")
                 if abs(scale - bias) <= NEAR_ZERO:
                     raise ValueError(SAME_BIAS_SCALE)
                 low, high = range_from_bias_scale(self.transducer, self.bipolar, bias, scale)
@@ -291,8 +295,7 @@ class Calc:
 
     def scaling(self):
         """Scaling of the range fields; ValueError with the message of the status line."""
-        low = parse_finite_float(self.text["min"], MIN_LABEL)
-        high = parse_finite_float(self.text["max"], MAX_LABEL)
+        low, high = self.number("min"), self.number("max")
         if abs(high - low) <= NEAR_ZERO:
             raise ValueError(SAME_RANGE)
         scaling = Scaling.new(self.transducer, self.bipolar, low, high)
@@ -309,12 +312,8 @@ class Calc:
     def _recompute(self):
         scaling, typed = self.scaling(), self.text[self.source]
         if self.source in ("eng", "ma"):
-            if self.source == "eng":
-                eng = parse_finite_float(typed, ENG_LABEL)
-                ma = scaling.ma_from_eng(eng)
-            else:
-                ma = parse_finite_float(typed, MA_LABEL)
-                eng = scaling.eng_from_ma(ma)
+            value = self.number(self.source)
+            eng, ma = (value, scaling.ma_from_eng(value)) if self.source == "eng" else (scaling.eng_from_ma(value), value)
             # int() of an infinite current would raise OverflowError, of a NaN a ValueError in English.
             if not (math.isfinite(eng) and math.isfinite(ma)):
                 raise ValueError(OUT_OF_NUMBERS)
@@ -329,7 +328,7 @@ class Calc:
         shown = {"eng": fmt_num(eng), "ma": fmt_num(ma), "int16": str(raw), "hex16": hex16(raw)}
         del shown[self.source]
         self.text.update(shown)
-        self.status = out_of_scale(self) if scaling.out_of_scale(ma, raw) else ""
+        self.status = OUT_OF_SCALE.format(self.faixa()) if scaling.out_of_scale(ma, raw) else ""
 
     def table(self):
         """The 5 table rows (TableRow), or None while the range is invalid."""

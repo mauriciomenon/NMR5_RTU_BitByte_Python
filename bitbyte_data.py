@@ -2,6 +2,8 @@ import csv
 import re
 from pathlib import Path
 
+from bitbyte_logic import NO_VALUE
+
 RTU_HEADERS = ["UTR", "SOM", "Logic", "Link", "Localização", "Unidade", "Cota [m]", "Eixo"]
 
 CABLE_HEADERS = ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor Anilha"]
@@ -91,7 +93,7 @@ NUMBER_PATTERN = re.compile(r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:e[+-]?[0-9]+)?
 
 def cell_kind(text):
     text = text.strip()
-    if text in ("", "-", "--"):
+    if text in ("", "-", NO_VALUE):
         return EMPTY_CELL
     if CODE_PATTERN.fullmatch(text):
         return CODE_CELL

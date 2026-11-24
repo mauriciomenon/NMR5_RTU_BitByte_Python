@@ -13,9 +13,9 @@ from analog_logic import (
     FIELD_LABELS,
     INVALID_SCALE,
     RAW_MAX,
-    RAW_MIN,
     fmt4,
     fmt_num,
+    hex16,
     invalid,
     parse_finite_float,
     scada_value,
@@ -105,8 +105,9 @@ def geometry(calc, w, h):
     rows = calc.table()
     if rows is None:
         return None
-    _low, _high, bias, scale = calc.range()
-    low = RAW_MIN if calc.bipolar else 0
+    scaling = calc.scaling()
+    bias, scale = scaling.bias_scale()
+    low = scaling.raw_low
     raw = calc.int16()
     current = None if raw is None else (raw, scada_value(bias, scale, raw))
     # A negative INT16 while unipolar (out of scale) widens the axis, so the point stays inside the plot.
@@ -327,7 +328,7 @@ class ChartWindow(QWidget):
             red = theme.palette()["error"]
             values = (
                 "<b>Valor Calculado:</b>" + gap + pair("INT16:", raw, red),
-                pair("HEX16:", f"0x{raw & 0xFFFF:04x}", red),
+                pair("HEX16:", hex16(raw), red),
                 pair("SCADA:", fmt4(scada_value(bias, scale, raw)), red),
             )
         for label, text in zip(self.summary + self.value, texts + values, strict=True):
