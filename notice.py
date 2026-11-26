@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
 import display
 import table_copy
 from app_info import log_error, sub_window_title
-from ui import accent_link, make_selectable
+from ui import link, make_selectable
 
 
 class NoticeDialog(QDialog):
@@ -27,9 +27,8 @@ class NoticeDialog(QDialog):
         layout.setContentsMargins(18, 16, 18, 14)
         layout.setSpacing(10)
         first = QLabel(display.FIRST_LINE)
-        # The theme's "outside the scale" color, flush with the lines below.
-        first.setObjectName("statusBad")
-        first.setStyleSheet("padding: 0; font-weight: 700;")
+        # Bold, in the theme's "outside the scale" color (style.qss), as the Rust notice.
+        first.setObjectName("noticeTitle")
         cause = QLabel(warning.cause)
         make_selectable(cause)
         layout.addWidget(first)
@@ -38,7 +37,9 @@ class NoticeDialog(QDialog):
         if warning.install:
             name, command = warning.install
             row = QHBoxLayout()
-            row.addWidget(QLabel(f"{name}:"))
+            distro = QLabel(f"{name}:")
+            distro.setObjectName("fieldLabel")
+            row.addWidget(distro)
             self.command = QLineEdit(command)
             # No right-click menu, as the Rust notice: the "Copiar" button copies it.
             self.command.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
@@ -50,12 +51,11 @@ class NoticeDialog(QDialog):
             row.addWidget(copy)
             layout.addLayout(row)
         bottom = QHBoxLayout()
-        self.help_link = QLabel(accent_link(display.HELP_URL, "Ajuda"))
-        self.help_link.setTextFormat(Qt.TextFormat.RichText)
-        self.help_link.setOpenExternalLinks(True)
+        self.help_link = link(display.HELP_URL, "Ajuda")
         bottom.addWidget(self.help_link)
         bottom.addStretch(1)
         ok = QPushButton("OK")
+        ok.setObjectName("primaryButton")
         ok.setDefault(True)
         ok.clicked.connect(self.accept)
         bottom.addWidget(ok)

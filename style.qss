@@ -77,6 +77,12 @@ QLabel#statusBad {
     color: $bad;
 }
 
+/* First line of the Linux notice. */
+QLabel#noticeTitle {
+    color: $bad;
+    font-weight: 700;
+}
+
 QLabel#converterError {
     color: $error;
 }

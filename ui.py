@@ -3,7 +3,7 @@ Rust app they live in main.rs and the windows reach them through crate::; here a
 window modules free of an import of the main module."""
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QFrame
+from PyQt6.QtWidgets import QApplication, QFrame, QLabel
 
 import theme
 
@@ -29,6 +29,26 @@ def rule(parent=None):
 def accent_link(url, text=None):
     """Rich text link in the theme accent (Qt's default link blue is unreadable on the dark themes)."""
     return f'<a style="color: {theme.palette()["accent"]};" href="{url}">{text or url}</a>'
+
+
+def link(url, text=None):
+    """A label with a clickable link to `url` (shown as `text`, else the address), opened in the browser."""
+    label = QLabel(accent_link(url, text))
+    label.setObjectName("link")
+    label.setProperty("url", url)
+    label.setProperty("linkText", text)
+    label.setTextFormat(Qt.TextFormat.RichText)
+    label.setOpenExternalLinks(True)
+    label.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+    return label
+
+
+def relink():
+    """Every open link in the accent of the theme on screen (Rust reads p() when drawing): Qt's link palette role does
+    not reach a label already polished by the style sheet, so each link is written again."""
+    for label in QApplication.allWidgets():
+        if isinstance(label, QLabel) and label.objectName() == "link":
+            label.setText(accent_link(label.property("url"), label.property("linkText")))
 
 
 def bring_to_front(window):

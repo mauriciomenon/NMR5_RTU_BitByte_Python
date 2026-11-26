@@ -95,7 +95,7 @@ def test_title_and_about_name_the_app_language_and_version(window):
     ]
     assert labels[4:7] == ["Autor: Mauricio Menon", "Licença: GPL v2 ou posterior", "Código"]
     assert labels[3].startswith("Python ") and labels[7] == "GitHub" and labels[9] == "GitLab"
-    links = dialog.findChildren(QLabel, "aboutLink")
+    links = dialog.findChildren(QLabel, "link")
     for link, url in zip(links, (app_info.APP_URL, app_info.APP_GITLAB_URL), strict=True):
         assert link.openExternalLinks() and f'href="{url}">{url}</a>' in link.text()
     assert [button.text() for button in dialog.findChildren(QPushButton)] == ["OK"]
@@ -807,5 +807,8 @@ def test_display_warning_dialog_lines_copy_and_help(window, qapp, tmp_path, monk
     assert qapp.clipboard().text() == "sudo apt install xwayland"
     assert dialog.help_link.openExternalLinks()
     assert f'href="{display.HELP_URL}">Ajuda</a>' in dialog.help_link.text()
+    # As the Sobre links, it follows a theme change.
+    window.apply_theme("dracula")
+    assert theme.THEMES["dracula"][1]["accent"] in dialog.help_link.text()
     buttons["OK"].click()
     assert not dialog.isVisible()

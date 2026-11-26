@@ -22,7 +22,7 @@ from app_info import (
     build_label,
     sub_window_title,
 )
-from ui import LINE_14, accent_link, make_selectable, rule
+from ui import LINE_14, link, make_selectable, rule
 
 # Name of the window and of its Ajuda entry.
 NAME = "Sobre"
@@ -69,14 +69,8 @@ class AboutWindow(QDialog):
             label.setObjectName("aboutMuted")
             label.setFixedWidth(60)
             label.setMinimumHeight(LINE_14)
-            link = QLabel(accent_link(url))
-            link.setObjectName("aboutLink")
-            link.setProperty("url", url)
-            link.setTextFormat(Qt.TextFormat.RichText)
-            link.setOpenExternalLinks(True)
-            link.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
             row.addWidget(label)
-            row.addWidget(link, 1)
+            row.addWidget(link(url), 1)
             layout.addLayout(row)
         # OK 12 px under the links (about.rs mt_3), not pushed to the bottom.
         layout.addSpacing(4)

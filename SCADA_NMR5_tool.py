@@ -123,10 +123,10 @@ from data import (
 from ui import (
     LINE_12,
     LINE_14,
-    accent_link,
     bring_to_front,
     keep_on_screen,
     make_selectable,
+    relink,
     rule,
 )
 
@@ -1113,11 +1113,8 @@ class App(QMainWindow):
         cast(QApplication, QApplication.instance()).setStyleSheet(theme.style_sheet())
         for name, action in self.theme_actions.items():
             action.setChecked(name == theme.current())
-        # An open Sobre follows the theme (Rust about.rs reads p() when drawing). Its links carry their color: Qt's
-        # link palette role does not reach a label already polished by the style sheet.
-        if self.about_dialog is not None:
-            for link in self.about_dialog.findChildren(QLabel, "aboutLink"):
-                link.setText(accent_link(link.property("url")))
+        # The links of an open Sobre or Linux notice in the new accent.
+        relink()
         # The new font metrics change what each column needs; the chart window's values are rich text in its colors.
         for table in self.tables:
             table.fit()
