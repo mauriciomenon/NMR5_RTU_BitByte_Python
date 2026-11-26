@@ -42,7 +42,8 @@ Interface nova, a mesma do app Rust 1.0.0.
 - Grupos de cabos: a dica muda com o estado ("Abrir os 9 condutores do grupo" / "Fechar o grupo").
 - `Copiar` sem nada selecionado nao copia mais uma celula invisivel; `Limpar` tira a selecao de todas as tabelas.
 - Linux: a coluna UTR de Canais e Protocolos cortava o "*" de UTR506-1 (a largura nao contava o "*").
-- Janela do grafico independente, como no app Rust: minimiza, maximiza e pode ficar atras da principal; fundo e
+- Janela do grafico independente, como no app Rust: minimiza, maximiza e pode ficar atras da principal; abre
+  centralizada na principal, como o Guia; fundo e
   espacamentos do app Rust. Moldura e tracejados do grafico e borda dos quadradinhos de cor dos Cabos na cor de
   linha do tema.
 - Links legiveis (Sobre, aviso do Linux): Azul #5fa8ff e Cinza #2d4a63 (tambem o quadradinho do tema).

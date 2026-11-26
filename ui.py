@@ -69,8 +69,10 @@ def bring_to_front(window):
     window.activateWindow()
 
 
-def keep_on_screen(window):
-    """Move the window left or up if it ends past the right or bottom edge of its screen."""
+def place(window, parent):
+    """A new window centered on `parent` (REGRA_VISUAL), moved left or up if it ends past the right or bottom edge
+    of its screen (a main window near an edge)."""
+    window.move(parent.frameGeometry().center() - window.rect().center())
     screen = window.screen()
     if screen is None:
         return

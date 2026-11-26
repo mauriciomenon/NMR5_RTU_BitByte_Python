@@ -124,8 +124,8 @@ from ui import (
     LINE_12,
     LINE_14,
     bring_to_front,
-    keep_on_screen,
     make_selectable,
+    place,
     relink,
     rule,
 )
@@ -879,6 +879,7 @@ class AnalogTab(QWidget):
         if self.chart_window is None:
             window = self.chart_window = ChartWindow(self.calc)
             window.chart.dragged.connect(lambda raw: self.edit("int16", str(raw)))
+            place(window, self.window())
         bring_to_front(self.chart_window)
 
 
@@ -1139,9 +1140,7 @@ class App(QMainWindow):
         guide = self.guide_window
         if guide is None:
             guide = self.guide_window = guide_window.GuideWindow()
-            guide.move(self.frameGeometry().center() - guide.rect().center())
-            # Inside the screen (moved left or up when the main window is near an edge).
-            keep_on_screen(guide)
+            place(guide, self)
         bring_to_front(guide)
 
     def show_about(self):
