@@ -43,9 +43,8 @@ Interface nova, a mesma do app Rust 1.0.0.
 - `Copiar` sem nada selecionado nao copia mais uma celula invisivel; `Limpar` tira a selecao de todas as tabelas.
 - Linux: a coluna UTR de Canais e Protocolos cortava o "*" de UTR506-1 (a largura nao contava o "*").
 - Janela do grafico independente, como no app Rust: minimiza, maximiza e pode ficar atras da principal; abre
-  centralizada na principal, como o Guia; fundo e
-  espacamentos do app Rust. Moldura e tracejados do grafico e borda dos quadradinhos de cor dos Cabos na cor de
-  linha do tema.
+  centralizada na principal, como o Guia; fundo e espacamentos do app Rust. Moldura e tracejados do grafico e
+  borda dos quadradinhos de cor dos Cabos na cor de linha do tema.
 - Links legiveis (Sobre, aviso do Linux): Azul #5fa8ff e Cinza #2d4a63 (tambem o quadradinho do tema).
 - Gruvbox: celula selecionada com fundo #504945 (amarelo legivel, 5,2:1; era 3,8:1).
 - Tabelas de UTRs, canais e cabos lidas so dos CSV embutidos no app, como no app Rust. Removido: CSV externo em
