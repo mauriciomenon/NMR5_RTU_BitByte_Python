@@ -694,7 +694,7 @@ class CableTable(DataTable):
     def keyPressEvent(self, e):
         keys = (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space)
         if e is not None and e.key() in keys and self.currentRow() >= 0:
-            self.cellClicked.emit(self.currentRow(), self.currentColumn())
+            self.toggle(self.currentRow())
             return
         super().keyPressEvent(e)
 
