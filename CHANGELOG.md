@@ -68,7 +68,8 @@ Interface nova, a mesma do app Rust 1.0.0.
   dentro e fora da escala.
 - Aviso "Modo de exibição" do Linux com acentos.
 - Guia NMR5 sem o nome nem a data da copia do banco.
-- Sobre: "Versao 2.0.0 - commit <hash completo> - <data>" no build oficial e "Versao 2.0.0 - dev" fora dele.
+- Sobre: "Versao 2.0.0 - commit <hash completo> - <data>" no build oficial (a linha quebra antes da data, que era
+  cortada) e "Versao 2.0.0 - dev" fora dele.
 - Ajuda > Guia no navegador abre o guia no navegador padrao.
 - Texto selecionado nos campos com a cor de selecao do tema, como no app Rust (era um azul fixo, cerca de 2:1 nos
   temas escuros).

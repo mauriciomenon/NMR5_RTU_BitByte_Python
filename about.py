@@ -53,7 +53,9 @@ class AboutWindow(QDialog):
 
         # 20 px title: a GPUI line of 1.618 x 20 = 32 px, as about.rs.
         line(APP_TITLE, "aboutTitle").setMinimumHeight(32)
-        line(f"Versão {APP_VERSION} - {build_label()}", "aboutVersion")
+        # The official build line (commit of 40 digits and date) is wider than the window: it wraps, as in the Rust
+        # window, instead of cutting the date.
+        line(f"Versão {APP_VERSION} - {build_label()}", "aboutVersion").setWordWrap(True)
         line(APP_FUNCTION, "aboutMuted")
         line(f"Python {sys.version.split()[0]}, PyQt6 {PYQT_VERSION_STR} (Qt {QT_VERSION_STR})", top=8)
         line(f"Autor: {APP_AUTHOR}")
