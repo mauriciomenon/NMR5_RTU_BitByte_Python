@@ -342,8 +342,7 @@ Os modulos tem os nomes dos arquivos do app Rust (`src/<nome>.rs`):
 - `table_copy.py`: copiar valor, linha ou tabela, comum a todas as tabelas.
 - `style.qss`: folha de estilo do app, preenchida com as cores da paleta do tema.
 - `data/*.csv`: as tabelas, embutidas no app (iguais aos CSV dos apps Rust e C++).
-- `tests/`: testes (`pytest`, um arquivo por modulo); `test_version.py` confere versao, nomes e manifesto de
-  ferramentas.
+- `tests/`: testes (`pytest`); `test_version.py` confere versao, nomes e manifesto de ferramentas.
 - `scripts/python/`: scripts de build; `tools/sfx/`: launcher do arquivo unico (igual nos tres repos);
   `tools/versions.env`: versoes fixadas.
 - `assets/`: icones; `docs/`: fontes dos dados.
