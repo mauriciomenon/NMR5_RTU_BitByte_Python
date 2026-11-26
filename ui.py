@@ -3,6 +3,7 @@ Rust app they live in main.rs and the windows reach them through crate::; here a
 window modules free of an import of the main module."""
 
 from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QFrame
 
 import theme
 
@@ -15,6 +16,14 @@ def make_selectable(label):
     label.setTextInteractionFlags(
         Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard
     )
+
+
+def rule(parent=None):
+    """The 1 px line in the theme's line color (under the menu bar and the block titles, in Sobre and the chart)."""
+    line = QFrame(parent)
+    line.setObjectName("sectionLine")
+    line.setFixedHeight(1)
+    return line
 
 
 def accent_link(url, text=None):

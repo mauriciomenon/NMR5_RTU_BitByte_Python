@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 import theme
 from analog import (
@@ -20,6 +20,7 @@ from analog import (
     scada_value,
 )
 from app_info import sub_window_title
+from ui import rule
 
 # Plot size in the chart window; height of the small chart beside the fields.
 W, H = 760, 400
@@ -285,10 +286,7 @@ class ChartWindow(QWidget):
         layout.addLayout(body)
         self.chart = ChartWidget(calc, full=True)
         body.addWidget(self.chart, 0, Qt.AlignmentFlag.AlignHCenter)
-        separator = QFrame()
-        separator.setObjectName("sectionLine")
-        separator.setFixedHeight(1)
-        body.addWidget(separator)
+        body.addWidget(rule())
         # Three groups a tab apart on each line.
         self.summary = [QLabel() for _ in range(3)]
         self.value = [QLabel() for _ in range(3)]

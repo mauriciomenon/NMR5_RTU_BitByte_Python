@@ -5,7 +5,6 @@ import sys
 from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR, Qt
 from PyQt6.QtWidgets import (
     QDialog,
-    QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -23,7 +22,7 @@ from app_info import (
     build_label,
     sub_window_title,
 )
-from ui import LINE_14, accent_link, make_selectable
+from ui import LINE_14, accent_link, make_selectable, rule
 
 # Name of the window and of its Ajuda entry.
 NAME = "Sobre"
@@ -61,10 +60,7 @@ class AboutWindow(QDialog):
         line(f"Autor: {APP_AUTHOR}")
         line(f"Licença: {APP_LICENSE}")
         layout.addSpacing(8)
-        rule = QFrame()
-        rule.setObjectName("sectionLine")
-        rule.setFixedHeight(1)
-        layout.addWidget(rule)
+        layout.addWidget(rule())
         line("Código")
         for name, url in (("GitHub", APP_URL), ("GitLab", APP_GITLAB_URL)):
             row = QHBoxLayout()

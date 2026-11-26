@@ -44,7 +44,6 @@ from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QButtonGroup,
-    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -128,6 +127,7 @@ from ui import (
     bring_to_front,
     keep_on_screen,
     make_selectable,
+    rule,
 )
 
 # Icon of every window (16 to 256 px; 16-24 px only "NMR5"); the builds copy it to assets/ beside this file.
@@ -186,11 +186,8 @@ def section(title):
     label = QLabel(title)
     label.setObjectName("sectionTitle")
     label.setFixedHeight(LINE_14)
-    line = QFrame()
-    line.setObjectName("sectionLine")
-    line.setFixedHeight(1)
     layout.addWidget(label)
-    layout.addWidget(line)
+    layout.addWidget(rule())
     return box
 
 
@@ -265,8 +262,7 @@ class Centered(QWidget):
     # maximized window would become its minimum size.
     def __init__(self, child):
         super().__init__()
-        self.line = QFrame(self)
-        self.line.setObjectName("sectionLine")
+        self.line = rule(self)
         self.child = child
         child.setParent(self)
 
