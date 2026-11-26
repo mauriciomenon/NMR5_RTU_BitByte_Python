@@ -85,6 +85,11 @@ Interface nova, a mesma do app Rust 1.0.0.
 - Linux: o comentario do menu de aplicativos e a descricao do `.deb` sao a frase do `Sobre` ("Conversão
   BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5."), como no app Rust; antes diziam BITBYT,
   "Raw Counts" e nao tinham acento.
+- Linux: com `QT_QPA_PLATFORM` escolhido pelo usuario, a abertura nao consulta mais o servidor X (um `DISPLAY`
+  remoto sem resposta podia segurar a abertura).
+- Aviso "Modo de exibição": OK na cor primaria e nome da distro na cor dos rotulos, como no Sobre e no app Rust.
+- Grafico: so o botao esquerdo arrasta o ponto vermelho, como no app Rust.
+- Busca: o leitor de tela le "Buscar na tabela", o texto da tela (lia "Pesquisar").
 - Ordenar uma tabela ou abrir e fechar um grupo de cabos tira a selecao (as linhas mudam de lugar), como no app
   Rust; valores iguais ficam na ordem dos dados nos dois sentidos.
 - Copiar linhas e tabelas usa o fim de linha do sistema (Windows CRLF, antes LF; Linux e macOS LF), como o app Rust.
