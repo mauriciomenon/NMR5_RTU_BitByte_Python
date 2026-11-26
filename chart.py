@@ -143,7 +143,8 @@ class ChartWidget(QWidget):
 
     def mousePressEvent(self, e):
         g = self.geometry_now()
-        if self.full and e is not None and g is not None and g.current is not None:
+        # Only the left button drags, as the Rust chart.
+        if self.full and e is not None and e.button() == Qt.MouseButton.LeftButton and g is not None and g.current:
             at = e.position()
             self.dragging = abs(at.x() - g.x(g.current[0])) <= GRAB and abs(at.y() - g.y(g.current[1])) <= GRAB
 

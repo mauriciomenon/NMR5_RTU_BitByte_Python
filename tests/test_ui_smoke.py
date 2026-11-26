@@ -301,10 +301,13 @@ def test_chart_follows_the_calculator_and_the_red_point_can_be_dragged(window, q
     big = chart_window.chart
     g = big.geometry_now()
 
-    def mouse(kind, x, y, buttons=Qt.MouseButton.LeftButton):
+    def mouse(kind, x, y, button=Qt.MouseButton.LeftButton):
         at = QPointF(x, y)
-        return QMouseEvent(kind, at, at, Qt.MouseButton.LeftButton, buttons, Qt.KeyboardModifier.NoModifier)
+        return QMouseEvent(kind, at, at, button, button, Qt.KeyboardModifier.NoModifier)
 
+    # The right button does not catch the point, as the Rust chart.
+    big.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, g.x(16383), g.y(g.current[1]), Qt.MouseButton.RightButton))
+    assert not big.dragging
     big.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, g.x(16383) + 5, g.y(g.current[1]) - 5))
     big.mouseMoveEvent(mouse(QEvent.Type.MouseMove, g.x(26213), 50))
     assert tab.fields["int16"].text() == "26213" and tab.fields["eng"].text() == "74.9977"
