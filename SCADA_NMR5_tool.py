@@ -287,8 +287,6 @@ class MenuBarStyle(QProxyStyle):
     """Menu bar of the Rust app: each menu in a MENU_SLOT px slot (wider for a longer name), its name 12 px in, the
     bar MENU_BAR_H px high with 8 px before the first menu."""
 
-    installed = False
-
     def sizeFromContents(self, kind, option, size, widget=None):
         if kind == QStyle.ContentsType.CT_MenuBarItem and isinstance(option, QStyleOptionMenuItem):
             text = option.fontMetrics.horizontalAdvance(option.text.replace("&", ""))
@@ -1056,11 +1054,6 @@ class App(QMainWindow):
 
     def _setup_menus(self):
         menu_bar = cast(QMenuBar, self.menuBar())
-        # The application's style (it only changes menu bar items), so the theme style sheet on the QApplication
-        # wraps it as every other widget: a style set on the menu bar alone missed the theme text color.
-        if not MenuBarStyle.installed:
-            QApplication.setStyle(MenuBarStyle())
-            MenuBarStyle.installed = True
         file_menu = cast(QMenu, menu_bar.addMenu("Arquivo"))
         file_menu.addAction("Limpar filtros/cálculos", self.reset_all)
         file_menu.addAction("Sair", QKeySequence("Ctrl+Q"), self.close)
@@ -1258,6 +1251,9 @@ def main():
     # Exact scale factors (125%, 150%): Qt draws text and widgets at the real DPI, no rounding nor bitmap stretch.
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
     app = QApplication(sys.argv)
+    # The application's style (it only changes menu bar items), so the theme style sheet on the QApplication wraps
+    # it as every other widget: a style set on the menu bar alone missed the theme text color.
+    app.setStyle(MenuBarStyle())
     # No application display name: Qt would append it to every window title; each title is set in full instead.
     app.setApplicationName(APP_NAME)
     app.setWindowIcon(QIcon(str(ICON_PATH)))

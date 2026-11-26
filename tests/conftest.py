@@ -14,9 +14,14 @@ if sys.platform == "win32":
 from PyQt6.QtCore import QSettings
 from PyQt6.QtWidgets import QApplication
 
+from SCADA_NMR5_tool import MenuBarStyle
+
 
 @pytest.fixture(scope="session")
 def qapp(tmp_path_factory):
     # The saved theme goes to a test folder, never to the user's settings.
     QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(tmp_path_factory.mktemp("settings")))
-    return QApplication.instance() or QApplication([])
+    app = QApplication.instance() or QApplication([])
+    # The style main() gives the app.
+    QApplication.setStyle(MenuBarStyle())
+    return app
