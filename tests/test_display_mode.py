@@ -65,10 +65,20 @@ def test_dead_x_server_is_the_cause():
     assert (choice.backend, choice.warning.cause) == ("wayland", "Servidor X sem resposta (DISPLAY=:0)")
 
 
-def test_user_choice_is_kept_without_warning():
+def test_user_choice_is_kept_without_warning_and_without_probing_x(monkeypatch):
+    import display_mode
+
+    def probe():
+        raise AssertionError("X probed")
+
+    # A dead remote DISPLAY could block the start: with QT_QPA_PLATFORM set, X is not even probed.
+    monkeypatch.setattr(display_mode, "missing_x11_libraries", probe)
+    monkeypatch.setattr(display_mode, "x_server_answers", probe)
+    monkeypatch.setenv("DISPLAY", "host:0")
     for value in ("wayland", "xcb", "offscreen", ""):
-        assert decide({**WSL, "QT_QPA_PLATFORM": value}, DEBIAN, [], True).backend is None
-        assert decide({"QT_QPA_PLATFORM": value}, DEBIAN, [], False).error == ""
+        monkeypatch.setenv("QT_QPA_PLATFORM", value)
+        assert display_mode.choose() == display_mode.Choice(None)
+        assert display_mode.os.environ["QT_QPA_PLATFORM"] == value
 
 
 def test_neither_x11_nor_wayland_is_an_error():
