@@ -7,7 +7,6 @@ from PyQt6.QtWidgets import (
     QDialog,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QVBoxLayout,
 )
 
@@ -22,7 +21,7 @@ from app_info import (
     build_label,
     sub_window_title,
 )
-from ui import LINE_14, link, make_selectable, rule
+from ui import LINE_14, link, make_selectable, ok_box, rule
 
 # Name of the window and of its Ajuda entry.
 NAME = "Sobre"
@@ -74,12 +73,5 @@ class AboutWindow(QDialog):
             layout.addLayout(row)
         # OK 12 px under the links (about.rs mt_3), not pushed to the bottom.
         layout.addSpacing(4)
-        ok = QPushButton("OK")
-        ok.setObjectName("primaryButton")
-        ok.setDefault(True)
-        ok.clicked.connect(self.accept)
-        ok_row = QHBoxLayout()
-        ok_row.addStretch(1)
-        ok_row.addWidget(ok)
-        layout.addLayout(ok_row)
+        layout.addWidget(ok_box(self))
         layout.addStretch(1)

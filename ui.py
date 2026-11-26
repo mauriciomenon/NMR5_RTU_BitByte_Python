@@ -2,8 +2,10 @@
 Rust app they live in main.rs and the windows reach them through crate::; here a module of their own keeps the
 window modules free of an import of the main module."""
 
+from typing import cast
+
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QApplication, QFrame, QLabel
+from PyQt6.QtWidgets import QApplication, QDialogButtonBox, QFrame, QLabel, QPushButton
 
 import theme
 
@@ -24,6 +26,14 @@ def rule(parent=None):
     line.setObjectName("sectionLine")
     line.setFixedHeight(1)
     return line
+
+
+def ok_box(dialog):
+    """Qt's own OK of a dialog (default button, Enter; Esc closes the dialog), at the right, in the primary color."""
+    box = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
+    cast(QPushButton, box.button(QDialogButtonBox.StandardButton.Ok)).setObjectName("primaryButton")
+    box.accepted.connect(dialog.accept)
+    return box
 
 
 def accent_link(url, text=None):

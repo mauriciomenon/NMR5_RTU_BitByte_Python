@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
 import display
 import table_copy
 from app_info import log_error, sub_window_title
-from ui import link, make_selectable
+from ui import link, make_selectable, ok_box
 
 
 class NoticeDialog(QDialog):
@@ -54,11 +54,7 @@ class NoticeDialog(QDialog):
         self.help_link = link(display.HELP_URL, "Ajuda")
         bottom.addWidget(self.help_link)
         bottom.addStretch(1)
-        ok = QPushButton("OK")
-        ok.setObjectName("primaryButton")
-        ok.setDefault(True)
-        ok.clicked.connect(self.accept)
-        bottom.addWidget(ok)
+        bottom.addWidget(ok_box(self))
         layout.addSpacing(4)
         layout.addLayout(bottom)
 
