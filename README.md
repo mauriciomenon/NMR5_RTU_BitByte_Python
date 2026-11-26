@@ -13,7 +13,7 @@ por sistema: confere as ferramentas, roda os testes, gera os pacotes e so no fim
 
 | Sistema | Comando | Produtos | Ultima conferencia |
 |---|---|---|---|
-| Windows 11 amd64 | `pwsh -NoProfile -File .\build_w11_amd64.ps1` | `dist\w11\amd64\`: `.exe` unico, `.zip`, instalador | 2026-11-24, 1 min 38 s a 2 min 34 s |
+| Windows 11 amd64 | `pwsh -NoProfile -File .\build_w11_amd64.ps1` | `dist\w11\amd64\`: `.exe` unico, `.zip`, instalador | 2026-11-26, 1 min 51 s |
 | Windows 11 arm64 | `pwsh -NoProfile -File .\build_w11_arm64.ps1` | `dist\w11\arm64\` | so em maquina arm64 |
 | Debian 13 amd64 (do Windows, via WSL) | `pwsh -NoProfile -File .\build_debian_amd64_wsl.ps1` | `dist\debian\amd64\`: `.deb`, `.run`, `.zip` | 2026-11-18 (1.6.0) |
 | Debian 13 amd64 / arm64 | `./build_debian_amd64.sh` / `./build_debian_arm64.sh` | `dist/debian/<arch>/` | amd64 2026-11-18 |
@@ -178,6 +178,8 @@ O `.deb` ja instala as bibliotecas; o `.zip` e o `.run` usam as do sistema. O av
 
 | O que | Onde | Data | Resultado |
 | --- | --- | --- | --- |
+| `.exe` unico 2.0.0 | Windows 11 Pro 10.0.26300 amd64 | 2026-11-26 | Build oficial bf11804 com os 100 testes passando. Capturas nativas por PrintWindow (cliente 1060 x 760) nos 7 temas com `Editar`, `Configurações > Tema` e o clique direito abertos, e de `Sobre`, aviso "Modo de exibição", `Gráfico da escala`, `Guia NMR5` e `Cabos`. Uma copia do app sem `Qt6Core.dll` grava o `ImportError` no log de erro |
+| Testes automatizados 2.0.0 | Windows 11 | 2026-11-26 | 100 testes `pytest`: conversor com os vetores 6.2/6.3 e a ida e volta dos 3072 enderecos, gramatica dos campos, BIAS/SCALE contra o SCADA NMR5 e a planilha original, tabela da calculadora, CSV de canais contra o extrato do banco (`RANGER_SORTU` + `RANGER_SOPCP`), Logic e Link contra `RANGER_SORTU`, cabos contra o documento 6006-DC-7199-E, busca, copia, temas e contraste, log de erro, interface offscreen |
 | `.exe` unico 1.6.0 | Windows 11 Pro 10.0.26300 amd64 | 2026-11-18 | Build 9f612a9 acionado por UI Automation, capturas por PrintWindow: BITBYT 36086 -> PNTNO 5798 com o novo tooltip do `?`; PNTNO 2 -> BITBYT 10001 com "Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."; 4-20 mA, 0..100, valor 50 -> BIAS -25, SCALE 100, INT16 19660, 0x4ccc; `Grafico` com ENG no eixo; `Ajuda > Guia NMR5`; janela maximizada (Gruvbox) e padrao (Claro); tabelas com numeros a direita e faixas centralizadas |
 | `.deb`/`.run`/`.zip` 1.6.0 | Debian 13.7 amd64 (WSL2, WSLg) | 2026-11-18 | Build oficial 9f612a9 com os 442 testes passando. Abre em X11 sem aviso; `env -u DISPLAY` cai no Wayland com o aviso "Modo de exibicao" no terminal; dialogo do aviso conferido sobre X11 com `NMR5_DISPLAY_WARNING_PREVIEW=1`; sem `DISPLAY` e sem `WAYLAND_DISPLAY` sai com codigo 2. Janela do modo Wayland nao conferida na tela |
 | `.exe` unico 1.5.0 | Windows 11 Pro 10.0.26300 amd64 | 2026-11-17 | Campo e botoes acionados por UI Automation, capturas por PrintWindow nos temas Claro e Gruvbox: BITBYT 36086 -> PNTNO 5798 (rotulo "PNTNO do BITBYT 36086") e o `?` com as excecoes; app do zip (build 596e8d1) aberto por UI Automation: janela padrao e maximizada, `Ajuda > Guia NMR5` nao modal com a janela principal usavel, processo DPI per-monitor, captura tambem com QT_SCALE_FACTOR=1.5 |
