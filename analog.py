@@ -77,9 +77,9 @@ class Scaling:
 
     def int16_from_ma(self, ma):
         """Spreadsheet: INT() on the positive side, ROUNDDOWN() on the negative side; not limited to 16 bits. None
-        past the float limit (a finite current whose count is infinite), as analog.rs."""
+        past i64, as analog.rs: the same "Resultado fora da faixa numérica." instead of a count of 20 digits."""
         count = ma / self.hi * self._factor(ma < 0)
-        return int(count) if math.isfinite(count) else None
+        return int(count) if -(2.0**63) <= count < 2.0**63 else None
 
     def ma_from_int16(self, raw):
         return raw * self.hi / self._factor(raw < 0)

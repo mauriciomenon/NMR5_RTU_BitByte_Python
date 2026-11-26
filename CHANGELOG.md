@@ -93,6 +93,8 @@ Interface nova, a mesma do app Rust 1.0.0.
 - Ordenar uma tabela ou abrir e fechar um grupo de cabos tira a selecao (as linhas mudam de lugar), como no app
   Rust; valores iguais ficam na ordem dos dados nos dois sentidos.
 - Copiar linhas e tabelas usa o fim de linha do sistema (Windows CRLF, antes LF; Linux e macOS LF), como o app Rust.
+- Calculadora: um valor cuja contagem passa de 19 digitos (ex.: Valor de ENG 100000000000000000 numa faixa 0..100)
+  mostra "Resultado fora da faixa numérica.", como o app Rust, em vez de um INT16 de 20 digitos.
 
 ### Removido
 - Limites de corrente livres, a lista `Entrada`, os botoes `Calcular` e `Range pelo BIAS/SCALE` e as janelas de

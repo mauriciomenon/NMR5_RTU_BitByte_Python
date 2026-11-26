@@ -77,6 +77,10 @@ def test_non_numbers_are_refused_with_the_field_name():
     assert calc_at("0", "0.00000000001", "eng", "1" + "0" * 308).status == "Resultado fora da faixa numérica."
     # 16e305 mA is a float, its count (x 32767 / 20) is not: the same message, no exception.
     assert calc_at("0", "1", "eng", "1" + "0" * 305).status == "Resultado fora da faixa numérica."
+    # ENG 1e17 of 0..100 is 2.6e19 counts, past i64: the Rust message, and the INT16 field keeps its value.
+    calc = calc_at("0", "100", "eng", "0")
+    calc.edit("eng", "1" + "0" * 17)
+    assert (calc.status, calc.text["int16"]) == ("Resultado fora da faixa numérica.", "6553")
     # Bipolar 0..8e306: BIAS and SCALE are finite, the count of the 75% row is not; that cell is empty, no exception.
     rows = calc_at("0", "8" + "0" * 306, "eng", "0", "0-20 mA", True).table()
     assert rows is not None and rows[3].int16 is None
