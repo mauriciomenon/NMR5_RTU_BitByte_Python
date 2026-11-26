@@ -806,7 +806,6 @@ class AnalogTab(QWidget):
         block.addLayout(legend(ANALOG_NOTE, 2)[0])
         layout.addLayout(block)
         layout.addStretch(1)
-        self.chart.dragged.connect(lambda raw: self.edit("int16", str(raw)))
         self.sync()
 
     def field_row(self, names):
