@@ -754,13 +754,23 @@ def test_no_old_name_database_date_or_unaccented_word_is_on_screen(window):
 
 
 def test_only_a_critical_error_ends_the_app(qapp, monkeypatch):
-    # Owner rule: an error inside an action goes to the log and the app goes on; out of memory ends it (exit 1).
+    # Owner rule: an error inside an action goes to the log and the app goes on; out of memory and a broken
+    # invariant end it (exit 1).
     logged, exits = [], []
     monkeypatch.setattr(SCADA_NMR5_tool, "log_exception", lambda kind, _value, _tb: logged.append(kind))
     monkeypatch.setattr(QApplication, "exit", lambda code=0: exits.append(code))
-    for kind in (ValueError, KeyError, MemoryError):
+    for kind in (ValueError, KeyError, MemoryError, AssertionError):
         SCADA_NMR5_tool.handle_exception(kind, kind(), None)
-    assert (logged, exits) == ([ValueError, KeyError, MemoryError], [1])
+    assert (logged, exits) == ([ValueError, KeyError, MemoryError, AssertionError], [1, 1])
+
+    # Out of memory for real: writing the log fails too, and the app still ends.
+    def no_memory(*_args):
+        raise MemoryError
+
+    monkeypatch.setattr(SCADA_NMR5_tool, "log_exception", no_memory)
+    with pytest.raises(MemoryError):
+        SCADA_NMR5_tool.handle_exception(MemoryError, MemoryError(), None)
+    assert exits == [1, 1, 1]
 
 
 def test_display_warning_dialog_lines_copy_and_help(window, qapp, tmp_path, monkeypatch):

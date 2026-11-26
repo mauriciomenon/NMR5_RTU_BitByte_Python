@@ -1448,11 +1448,13 @@ def capture_arguments(window):
 
 def handle_exception(kind, value, tb):
     """sys.excepthook (owner rule: close only on a critical event): every unexpected error goes to the log and the
-    app goes on, except out of memory, which ends it with exit code 1. A failure before the main window ends the run
-    anyway (the error leaves main())."""
-    log_exception(kind, value, tb)
-    if issubclass(kind, MemoryError):
-        QApplication.exit(1)
+    app goes on, except out of memory and a broken invariant (assert), which end it with exit code 1, also when the
+    log itself fails. A failure before the main window ends the run anyway (the error leaves main())."""
+    try:
+        log_exception(kind, value, tb)
+    finally:
+        if issubclass(kind, (MemoryError, AssertionError)):
+            QApplication.exit(1)
 
 
 def main():
