@@ -883,7 +883,6 @@ class AnalogTab(QWidget):
         if self.chart_window is None:
             window = self.chart_window = ChartWindow(self.calc)
             window.chart.dragged.connect(lambda raw: self.edit("int16", str(raw)))
-        self.chart_window.refresh()
         bring_to_front(self.chart_window)
 
 
