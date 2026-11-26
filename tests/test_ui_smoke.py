@@ -36,10 +36,12 @@ from PyQt6.QtWidgets import (
     QTableWidget,
 )
 
-import analog_chart
 import app_info
-import bitbyte_data
-import bitbyte_logic
+import bitbyte
+import chart
+import data
+import guide_window
+import notice
 import SCADA_NMR5_tool
 import table_copy
 import theme
@@ -179,7 +181,7 @@ def test_guide_is_one_non_modal_window_and_the_main_window_stays_usable(window, 
 def test_guide_html_loads_with_all_figures_and_internal_links(window, qapp, monkeypatch):
     window.show_guide()
     browser = window.guide_window.browser
-    html = (SCADA_NMR5_tool.GUIDE_DIR / "guia.html").read_text(encoding="ascii")
+    html = (guide_window.GUIDE_DIR / "guia.html").read_text(encoding="ascii")
     assert "Guia NMR5" in browser.toPlainText() and "Mauricio" not in html
     figures = re.findall(r'<img src="([^"]+)"', html)
     assert len(figures) == 11
@@ -189,7 +191,7 @@ def test_guide_html_loads_with_all_figures_and_internal_links(window, qapp, monk
     # HiDPI: the @2x file, twice as wide.
     monkeypatch.setattr(browser, "devicePixelRatioF", lambda: 2.0)
     sharp = browser.loadResource(QTextDocument.ResourceType.ImageResource.value, QUrl(figures[0]))
-    assert sharp.width() == 2 * QImage(str(SCADA_NMR5_tool.GUIDE_DIR / figures[0])).width()
+    assert sharp.width() == 2 * QImage(str(guide_window.GUIDE_DIR / figures[0])).width()
     monkeypatch.undo()
     # A contents link (#digitais) scrolls the same page.
     bar = browser.verticalScrollBar()
@@ -285,11 +287,11 @@ def test_calculator_table_marks_the_current_row_in_bold(window):
 def test_chart_follows_the_calculator_and_the_red_point_can_be_dragged(window, qapp):
     tab = window.analog_tab
     calc = tab.calc
-    assert analog_chart.caption(calc) == "BIAS: -25   SCALE: 100   (6553, 0)"
+    assert chart.caption(calc) == "BIAS: -25   SCALE: 100   (6553, 0)"
     type_in(tab.fields["int16"], "abc")
-    assert analog_chart.caption(calc) == "BIAS: -25   SCALE: 100"
+    assert chart.caption(calc) == "BIAS: -25   SCALE: 100"
     type_in(tab.fields["max"], "0")
-    assert analog_chart.caption(calc) is None and analog_chart.geometry(calc, 500, 210) is None
+    assert chart.caption(calc) is None and chart.geometry(calc, 500, 210) is None
     type_in(tab.fields["max"], "100")
     type_in(tab.fields["int16"], "16383")
 
@@ -299,11 +301,11 @@ def test_chart_follows_the_calculator_and_the_red_point_can_be_dragged(window, q
     # Its own window, as the Rust app: no owner keeping it on top, closing it never ends the app.
     assert chart_window.isWindow() and chart_window.parent() is None
     assert not chart_window.testAttribute(Qt.WidgetAttribute.WA_QuitOnClose)
-    assert analog_chart.TITLE == "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia"
+    assert chart.TITLE == "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia"
     labels = [label.text() for label in chart_window.findChildren(QLabel) if label.isVisibleTo(chart_window)]
     plain = [re.sub(r"<[^>]+>|&nbsp;", " ", text).split() for text in labels]
     assert plain == [
-        analog_chart.TITLE.split(),
+        chart.TITLE.split(),
         ["Faixa:", "4-20", "mA", "Unipolar"],
         ["mín:", "0", "máx:", "100"],
         ["BIAS:", "-25", "SCALE:", "100"],
@@ -312,26 +314,26 @@ def test_chart_follows_the_calculator_and_the_red_point_can_be_dragged(window, q
         ["SCADA:", "37.4981"],
     ]
     # A press on the red point, then a move: the INT16 under the mouse goes to the calculator as if typed.
-    chart = chart_window.chart
-    g = chart.geometry_now()
+    big = chart_window.chart
+    g = big.geometry_now()
 
     def mouse(kind, x, y, buttons=Qt.MouseButton.LeftButton):
         at = QPointF(x, y)
         return QMouseEvent(kind, at, at, Qt.MouseButton.LeftButton, buttons, Qt.KeyboardModifier.NoModifier)
 
-    chart.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, g.x(16383) + 5, g.y(g.current[1]) - 5))
-    chart.mouseMoveEvent(mouse(QEvent.Type.MouseMove, g.x(26213), 50))
+    big.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, g.x(16383) + 5, g.y(g.current[1]) - 5))
+    big.mouseMoveEvent(mouse(QEvent.Type.MouseMove, g.x(26213), 50))
     assert tab.fields["int16"].text() == "26213" and tab.fields["eng"].text() == "74.9977"
     assert [row[0] for row in texts(tab.table)] == ["0%", "25%", "50%", "Atual (75%)", "100%"]
     # Past the end of the axis the point stops at the last count of the transducer.
-    chart.mouseMoveEvent(mouse(QEvent.Type.MouseMove, 5000, 50))
+    big.mouseMoveEvent(mouse(QEvent.Type.MouseMove, 5000, 50))
     assert tab.fields["int16"].text() == "32767"
-    chart.mouseReleaseEvent(mouse(QEvent.Type.MouseButtonRelease, 5000, 50))
-    chart.mouseMoveEvent(mouse(QEvent.Type.MouseMove, g.x(0), 50))
+    big.mouseReleaseEvent(mouse(QEvent.Type.MouseButtonRelease, 5000, 50))
+    big.mouseMoveEvent(mouse(QEvent.Type.MouseMove, g.x(0), 50))
     assert tab.fields["int16"].text() == "32767"
     # A press away from the point does not catch it.
-    chart.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, g.x(0), g.y(0)))
-    chart.mouseMoveEvent(mouse(QEvent.Type.MouseMove, g.x(6553), 50))
+    big.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, g.x(0), g.y(0)))
+    big.mouseMoveEvent(mouse(QEvent.Type.MouseMove, g.x(6553), 50))
     assert tab.fields["int16"].text() == "32767"
     type_in(tab.fields["int16"], "x")
     assert [label.text() for label in chart_window.value if not label.isHidden()] == ["INT16 inválido."]
@@ -340,10 +342,10 @@ def test_chart_follows_the_calculator_and_the_red_point_can_be_dragged(window, q
 
 def test_axis_labels_never_overlap_and_keep_the_ends():
     # Same vectors as the Rust app (chart.rs).
-    assert analog_chart.spaced([0, 10, 30, 100], 16) == [True, False, True, True]
-    assert analog_chart.spaced([100, 0, 90, 50], 16) == [True, True, False, True]
-    assert analog_chart.spaced([5], 16) == [True]
-    assert analog_chart.spaced([], 16) == []
+    assert chart.spaced([0, 10, 30, 100], 16) == [True, False, True, True]
+    assert chart.spaced([100, 0, 90, 50], 16) == [True, True, False, True]
+    assert chart.spaced([5], 16) == [True]
+    assert chart.spaced([], 16) == []
 
 
 def test_converter_has_one_line_per_direction_and_only_the_short_error(window):
@@ -380,7 +382,7 @@ def test_ranges_table_legend_and_reference_are_the_approved_texts(window):
     table = tab.table
     headers = [table.horizontalHeaderItem(column).text() for column in range(table.columnCount())]
     assert headers == ["Tipo", "S_F", "BITBYTE", "PNTNO", "Equação"]
-    assert texts(table) == [list(row) for row in bitbyte_logic.RANGES]
+    assert texts(table) == [list(row) for row in bitbyte.RANGES]
     assert table.objectName() == "rangesTable" and not table.isSortingEnabled()
     center = Qt.AlignmentFlag.AlignHCenter
     assert [bool(table.item(1, column).textAlignment() & center) for column in range(5)] == [False, True, True, True, False]
@@ -579,7 +581,7 @@ def test_cable_table_shows_color_squares_and_the_group_rows_have_no_special_look
     plain = table.item(0, 0)
     for column in range(6):
         item = table.item(group, column)
-        assert item.toolTip() == bitbyte_data.CABLE_GROUP_TIPS[False] == "Abrir os 9 condutores do grupo"
+        assert item.toolTip() == data.CABLE_GROUP_TIPS[False] == "Abrir os 9 condutores do grupo"
         assert item.font() == plain.font() and item.background() == plain.background()
     # The hover text follows the state, as the Rust app.
     table.toggle(group)
@@ -599,7 +601,7 @@ def test_cable_table_shows_color_squares_and_the_group_rows_have_no_special_look
 
 def test_cable_group_opens_and_closes_on_click_and_keys(window):
     table = window.cable_table
-    closed, opened = bitbyte_data.CABLE_GROUP_CLOSED.strip(), bitbyte_data.CABLE_GROUP_OPEN.strip()
+    closed, opened = data.CABLE_GROUP_CLOSED.strip(), data.CABLE_GROUP_OPEN.strip()
     assert table.rowCount() == 42
     before = cable_rows(table)
     # One arrow, on the number (Par cell); the first cell has no arrow.
@@ -797,13 +799,13 @@ def test_qt_warnings_reach_the_log(qapp, tmp_path, monkeypatch):
 
 
 def test_display_warning_dialog_lines_copy_and_help(window, qapp, tmp_path, monkeypatch):
-    import display_mode
+    import display
 
     # The warning also goes to the error log: a test folder, never the user's.
     for name in ("LOCALAPPDATA", "XDG_STATE_HOME"):
         monkeypatch.setenv(name, str(tmp_path))
-    warning = display_mode.preview_warning('PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nID=debian')
-    SCADA_NMR5_tool.show_display_warning(window, warning)
+    warning = display.preview_warning('PRETTY_NAME="Debian GNU/Linux 13 (trixie)"\nID=debian')
+    notice.show(window, warning)
     log = (app_info.log_dir() / app_info.LOG_FILE).read_text(encoding="utf-8")
     assert log.endswith(warning.text() + "\n")
     dialog = window.display_warning
@@ -820,6 +822,6 @@ def test_display_warning_dialog_lines_copy_and_help(window, qapp, tmp_path, monk
     buttons["Copiar"].click()
     assert qapp.clipboard().text() == "sudo apt install xwayland"
     assert dialog.help_link.openExternalLinks()
-    assert f'href="{display_mode.HELP_URL}">Ajuda</a>' in dialog.help_link.text()
+    assert f'href="{display.HELP_URL}">Ajuda</a>' in dialog.help_link.text()
     buttons["OK"].click()
     assert not dialog.isVisible()

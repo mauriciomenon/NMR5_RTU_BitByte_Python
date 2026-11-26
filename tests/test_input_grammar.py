@@ -11,8 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 
-from analog_logic import parse_finite_float, parse_hex16_to_int, parse_int16
-from bitbyte_logic import bitbyte_from_ptno, parse_input, ptno_from_bitbyte
+from analog import parse_finite_float, parse_hex16_to_int, parse_int16
+from bitbyte import bitbyte_from_pntno, parse_input, pntno_from_bitbyte
 
 ACCEPTED = [
     (" 7 ", 7),
@@ -38,25 +38,21 @@ REJECTED = [
 ]
 
 
-@pytest.mark.parametrize(("text", "expected"), ACCEPTED)
-def test_every_number_field_accepts(text: str, expected: int) -> None:
-    assert parse_input(text) == expected
-    assert parse_int16(text) == expected
-    assert parse_hex16_to_int(text) == expected
-    assert parse_finite_float(text, "Valor") == expected
+def test_every_number_field_accepts() -> None:
+    for text, expected in ACCEPTED:
+        assert parse_input(text) == parse_int16(text) == parse_hex16_to_int(text) == expected, repr(text)
+        assert parse_finite_float(text, "Valor") == expected, repr(text)
 
 
-@pytest.mark.parametrize("text", REJECTED)
-def test_every_number_field_rejects(text: str) -> None:
-    assert parse_input(text) == -1
-    assert bitbyte_from_ptno(text) == -1
-    assert ptno_from_bitbyte(text) == -1
-    with pytest.raises(ValueError, match="^INT16 fora de -32768 a 32767.$"):
-        parse_int16(text)
-    with pytest.raises(ValueError, match="^HEX16 fora de 0x0000 a 0xffff.$"):
-        parse_hex16_to_int(text)
-    with pytest.raises(ValueError, match="^Valor inválido.$"):
-        parse_finite_float(text, "Valor")
+def test_every_number_field_rejects() -> None:
+    for text in REJECTED:
+        assert parse_input(text) is pntno_from_bitbyte(text) is bitbyte_from_pntno(text) is None, repr(text)
+        with pytest.raises(ValueError, match="^INT16 fora de -32768 a 32767.$"):
+            parse_int16(text)
+        with pytest.raises(ValueError, match="^HEX16 fora de 0x0000 a 0xffff.$"):
+            parse_hex16_to_int(text)
+        with pytest.raises(ValueError, match="^Valor inválido.$"):
+            parse_finite_float(text, "Valor")
 
 
 def test_decimal_field_takes_one_comma_or_point_and_nothing_else() -> None:

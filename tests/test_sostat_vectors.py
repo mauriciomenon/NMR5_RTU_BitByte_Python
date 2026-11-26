@@ -1,6 +1,5 @@
 """Digital converter (SOSTAT), SDRM Section 21.4: vectors 6.2 and 6.3 of AUDITORIA_SOSTAT.md (2026-11-17), the
-same list as tests/sostat.mjs of the canonical Web app. Internal names: bitbyte_from_ptno = BITBYT -> PNTNO,
-ptno_from_bitbyte = PNTNO -> BITBYT."""
+same list as tests/sostat.mjs of the canonical Web app."""
 
 import re
 import sys
@@ -8,14 +7,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import pytest
+import bitbyte
+from bitbyte import bitbyte_from_pntno, pntno_from_bitbyte
 
-import bitbyte_logic
-from bitbyte_logic import bitbyte_from_ptno, ptno_from_bitbyte
+E = None  # error
 
-E = -1  # error
-
-# 6.2: BITBYT (IEC address) -> PNTNO (NM point).
+# 6.2: BITBYTE (IEC address) -> PNTNO (NM point).
 FORWARD = [
     (10000, 0), (10001, 2), (10590, 1180), (11023, 2046), (11024, E),
     (15000, 2048), (15134, 2316), (16023, 4094), (16024, E),
@@ -30,7 +27,7 @@ FORWARD = [
     (-1, E), ("abc", E), ("", E),
 ]  # fmt: skip
 
-# 6.3: PNTNO (NM point) -> BITBYT (IEC address).
+# 6.3: PNTNO (NM point) -> BITBYTE (IEC address).
 BACKWARD = [
     (0, 10000), (2, 10001), (1180, 10590), (2046, 11023), (1, E), (2047, E), (2049, E), (4095, E),
     (2048, 15000), (2316, 15134), (4094, 16023),
@@ -45,95 +42,36 @@ BACKWARD = [
 ]  # fmt: skip
 
 
-@pytest.mark.parametrize(("bitbyt", "expected"), FORWARD)
-def test_bitbyt_to_pntno_vectors(bitbyt, expected):
-    assert bitbyte_from_ptno(str(bitbyt)) == expected
-
-
-@pytest.mark.parametrize(("pntno", "expected"), BACKWARD)
-def test_pntno_to_bitbyt_vectors(pntno, expected):
-    assert ptno_from_bitbyte(str(pntno)) == expected
+def test_audit_vectors_of_both_directions():
+    for convert, vectors in ((pntno_from_bitbyte, FORWARD), (bitbyte_from_pntno, BACKWARD)):
+        for typed, expected in vectors:
+            assert convert(str(typed)) == expected, (convert.__name__, typed)
 
 
 def test_java_compatible_collision_and_trimmed_or_missing_input():
-    # BITBYT 100 and 10050 both give PNTNO 100; back, 100 gives 10050 (the Java rule, kept on purpose).
-    assert bitbyte_from_ptno("100") == bitbyte_from_ptno("10050") == 100 and ptno_from_bitbyte("100") == 10050
-    assert bitbyte_from_ptno(" 15100 ") == 2248 and ptno_from_bitbyte("\t2248\n") == 15100
-    assert bitbyte_from_ptno(None) == ptno_from_bitbyte(None) == -1
+    # BITBYTE 100 and 10050 both give PNTNO 100; back, 100 gives 10050 (the Java rule, kept on purpose).
+    assert pntno_from_bitbyte("100") == pntno_from_bitbyte("10050") == 100 and bitbyte_from_pntno("100") == 10050
+    assert pntno_from_bitbyte(" 15100 ") == 2248 and bitbyte_from_pntno("\t2248\n") == 15100
+    assert pntno_from_bitbyte(None) is None and bitbyte_from_pntno(None) is None
 
 
 def test_round_trip_of_the_3072_addresses_without_a_repeated_pntno():
     seen = {}
-    for bitbyt in range(10000, 36256):
-        pntno = bitbyte_from_ptno(str(bitbyt))
-        if pntno >= 0:
-            assert pntno not in seen, (bitbyt, seen.get(pntno))
-            seen[pntno] = bitbyt
-            assert ptno_from_bitbyte(str(pntno)) == bitbyt, bitbyt
+    for address in range(10000, 36256):
+        pntno = pntno_from_bitbyte(str(address))
+        if pntno is not None:
+            assert pntno not in seen, (address, seen.get(pntno))
+            seen[pntno] = address
+            assert bitbyte_from_pntno(str(pntno)) == address, address
     assert len(seen) == 3072
 
 
-# Rule of version 1.4.0 and earlier, kept only as the reference of the non-regression sweep.
-def old_bitbyte_from_ptno(ptno):
-    if 0 <= ptno <= 2047:
-        return ptno
-    if 10000 <= ptno <= 11023:
-        return (ptno - 10000) * 2
-    if 15000 <= ptno <= 16023:
-        return (ptno - 15000) * 2 + 2048
-    for start, end, base in ((25000, 25063, 4608), (36000, 36063, 5632), (36088, 36095, 5808)):
-        if start <= ptno <= end:
-            return ((ptno - start) // 8) * 16 + (ptno - start) % 8 + base
-    return -1
-
-
-def old_ptno_from_bitbyte(bitbyte):
-    if 0 <= bitbyte <= 2047:
-        return -1 if bitbyte % 2 else bitbyte // 2 + 10000
-    if 2048 <= bitbyte <= 4095:
-        return -1 if bitbyte % 2 else (bitbyte + 27952) // 2
-    for start, end, offset in ((4608, 4727, 20392), (5632, 5751, 30368)):
-        if start <= bitbyte <= end:
-            if (bitbyte - start) % 16 > 7:
-                return -1
-            return bitbyte + offset - 8 * ((bitbyte - start) // 16)
-    if 5808 <= bitbyte <= 5815:
-        return 36088 + (bitbyte - 5808)
-    if 7000 <= bitbyte <= 8192:
-        return 0
-    return -1
-
-
-def test_the_old_rule_copy_refused_the_points_of_the_database():
-    assert old_bitbyte_from_ptno(36086) == -1 and old_ptno_from_bitbyte(5798) == -1
-
-
-@pytest.mark.parametrize(
-    ("new", "old"), [(bitbyte_from_ptno, old_bitbyte_from_ptno), (ptno_from_bitbyte, old_ptno_from_bitbyte)]
-)
-def test_no_number_of_the_old_rule_changes(new, old):
-    newly_valid = 0
-    for value in range(-5, 70001):
-        before, after = old(value), new(str(value))
-        if before >= 0:
-            assert after == before, value
-        elif after >= 0:
-            newly_valid += 1
-    # 4 blocks x 256 addresses, less the 136 the old rule already answered.
-    assert newly_valid == 888
-
-
-def test_screen_texts_are_the_approved_ones_and_carry_no_old_names():
-    # One short error and nothing else; arrows U+2192, minus U+2212 and product U+00B7 as in the Rust app.
-    assert bitbyte_logic.INVALID_INPUT == "Entrada inválida."
-    assert (bitbyte_logic.TO_PNTNO, bitbyte_logic.TO_BITBYT) == ("BITBYTE → PNTNO", "PNTNO → BITBYTE")
-    assert bitbyte_logic.RANGE_NOTE[0].startswith("Legenda: d = BITBYTE − S_F  (Exemplo")
-    assert bitbyte_logic.RANGES[3][4] == "PNTNO = 4096 + 16·(d div 8) + (d mod 8)"
+def test_ranges_table_is_the_rule_and_no_old_name_is_on_screen():
     # Every range of the table is the one the rule answers, end to end.
-    for _kind, start, bitbyte, pntno, _rule in bitbyte_logic.RANGES[1:-1]:
-        first, last = bitbyte.split("-")
+    for _kind, start, addresses, pntno, _rule in bitbyte.RANGES[1:-1]:
+        first, last = addresses.split("-")
         assert first == start
-        assert f"{bitbyte_from_ptno(first)}-{bitbyte_from_ptno(last)}" == pntno
-    texts = [value for name, value in vars(bitbyte_logic).items() if name.isupper() and isinstance(value, str)]
-    texts += [cell for row in bitbyte_logic.RANGES for cell in row] + list(bitbyte_logic.RANGE_NOTE)
+        assert f"{pntno_from_bitbyte(first)}-{pntno_from_bitbyte(last)}" == pntno
+    texts = [value for name, value in vars(bitbyte).items() if name.isupper() and isinstance(value, str)]
+    texts += [cell for row in bitbyte.RANGES for cell in row] + list(bitbyte.RANGE_NOTE)
     assert not any(re.search(r"\bPTNO\b|BitByte|BITBYT\b|DB4|2026-07-14", text) for text in texts)

@@ -9,7 +9,7 @@ from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 import theme
-from analog_logic import (
+from analog import (
     FIELD_LABELS,
     INVALID_SCALE,
     RAW_MAX,

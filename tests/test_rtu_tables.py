@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from bitbyte_data import (
+from data import (
     CABLE_GROUP_RINGS,
     CODE_CELL,
     EMPTY_CELL,
@@ -18,10 +18,10 @@ from bitbyte_data import (
     cable_shown,
     cell_kind,
     channel_rows,
+    parse_csv,
     rtu_rows,
     sort_key,
     sorted_rows,
-    table_rows,
 )
 from search import fold, matching_rows
 
@@ -49,8 +49,8 @@ def test_channel_table_rows() -> None:
 def test_csv_reading_as_the_rust_parse_csv(tmp_path: Path, monkeypatch) -> None:
     # BOM, quoted decimal comma, spaces around fields and blank lines, as an Excel-saved file.
     (tmp_path / "t.csv").write_text('﻿utr,cota\n UTR9 ,"127,6"\n\n,\n', encoding="utf-8")
-    monkeypatch.setattr("bitbyte_data.DATA_DIR", tmp_path)
-    assert table_rows("t.csv") == [["UTR9", "127,6"]]
+    monkeypatch.setattr("data.DATA_DIR", tmp_path)
+    assert parse_csv("t.csv") == [["UTR9", "127,6"]]
 
 
 def test_cable_groups_expand_to_the_document_rows() -> None:

@@ -13,12 +13,9 @@ import os
 import re
 from functools import partial
 from pathlib import Path
-from string import Template
 from typing import cast
 
 from PyQt6.QtCore import (
-    PYQT_VERSION_STR,
-    QT_VERSION_STR,
     QAbstractItemModel,
     QItemSelection,
     QItemSelectionModel,
@@ -28,19 +25,16 @@ from PyQt6.QtCore import (
     Qt,
     QTimer,
     QtMsgType,
-    QUrl,
     qInstallMessageHandler,
 )
 from PyQt6.QtGui import (
     QAction,
     QActionGroup,
     QColor,
-    QDesktopServices,
     QFont,
     QFontMetrics,
     QFontMetricsF,
     QIcon,
-    QImage,
     QKeySequence,
     QPainter,
     QPalette,
@@ -50,7 +44,6 @@ from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QButtonGroup,
-    QDialog,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -70,18 +63,19 @@ from PyQt6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
-    QTextBrowser,
     QVBoxLayout,
     QWidget,
 )
 
-import bitbyte_logic
-import display_mode
+import about
+import bitbyte
+import display
+import guide_window
+import notice
 import search
 import table_copy
 import theme
-from analog_chart import CHART_NAME, ChartWidget, ChartWindow
-from analog_logic import (
+from analog import (
     ANALOG_HEADERS,
     CURRENT_ROW,
     FIELD_LABELS,
@@ -89,27 +83,19 @@ from analog_logic import (
     POLARITIES,
     TRANSDUCERS,
     Calc,
-    table_rows,
+    analog_rows,
 )
 from app_info import (
-    APP_AUTHOR,
-    APP_FUNCTION,
-    APP_GITLAB_URL,
-    APP_LICENSE,
     APP_NAME,
     APP_SLUG,
-    APP_TITLE,
-    APP_URL,
-    APP_VERSION,
     APP_WINDOW_TITLE,
     DESKTOP_FILE,
     SETTINGS_ORG,
-    build_label,
     log_error,
     log_exception,
-    sub_window_title,
 )
-from bitbyte_data import (
+from chart import CHART_NAME, ChartWidget, ChartWindow
+from data import (
     CABLE_COLOR_COLUMNS,
     CABLE_GROUP_CLOSED,
     CABLE_GROUP_OPEN,
@@ -135,17 +121,19 @@ from bitbyte_data import (
     rtu_rows,
     sorted_rows,
 )
-from bitbyte_logic import bitbyte_from_ptno, ptno_from_bitbyte
+from ui import (
+    LINE_12,
+    LINE_14,
+    accent_link,
+    bring_to_front,
+    keep_on_screen,
+    make_selectable,
+)
 
-# Guia NMR5 (same generated content in the 5 apps), next to this file in the source tree and in every build.
-GUIDE_DIR = Path(__file__).with_name("guia")
-GUIDE_TITLE = "Guia NMR5"
-# Name of the Sobre window and of its menu entry.
-ABOUT_TITLE = "Sobre"
 # Icon of every window (16 to 256 px; 16-24 px only "NMR5"); the builds copy it to assets/ beside this file.
 ICON_PATH = Path(__file__).parent / "assets" / "process-icon1.ico"
 # Tab names, in order (Exibir menu, Ctrl+1 to Ctrl+5).
-TAB_NAMES = ("Pontos Analógicos", bitbyte_logic.TAB, "Localização das UTRs", "Canais e Protocolos", "Cabos")
+TAB_NAMES = ("Pontos Analógicos", bitbyte.TAB, "Localização das UTRs", "Canais e Protocolos", "Cabos")
 # Legend under the calculator table, two entries two tabs apart.
 ANALOG_NOTE = ("Legenda: Valor de ENG → Valor de Engenharia", "SCADA: SCADA (INT16 → ENG)")
 # Hover text of every "ENG" (engineering units) label.
@@ -160,20 +148,11 @@ MAX_TAB_H = 680
 FIELD_W = 140
 # Calculator field of the Rust app: the text line, 4 px above and below it and the border.
 FIELD_H = 33
-# Heights of the Rust app (GPUI lays a line of text out 1.618 times its font size high: 22.65 px for 14 px text).
-LINE_14, LINE_12 = 23, 19
 # Table rows: the text line, 4 px above and below it and the line under the row (31.65 and 30 px in the Rust app).
 ROW_14, ROW_13 = 32, 30
 # Menu bar of the Rust app: 28 px and the line under it; every menu in an 80 px slot, its name 12 px in.
 MENU_BAR_H = 28
 MENU_SLOT = 80
-
-
-def make_selectable(label):
-    """Text that can be selected with the mouse or keyboard and copied (Ctrl+C or right click)."""
-    label.setTextInteractionFlags(
-        Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard
-    )
 
 
 def math_html(text):
@@ -256,19 +235,6 @@ def eng_tip(item, text):
     """Hover text of every label or header holding "ENG": what the abbreviation means."""
     if "ENG" in text:
         item.setToolTip(ENG_TIP)
-
-
-def accent_link(url, text=None):
-    """Rich text link in the theme accent (Qt's default link blue is unreadable on the dark themes)."""
-    return f'<a style="color: {theme.palette()["accent"]};" href="{url}">{text or url}</a>'
-
-
-def bring_to_front(window):
-    """Show `window`, also when minimized, in front of the other windows."""
-    window.setWindowState(window.windowState() & ~Qt.WindowState.WindowMinimized)
-    window.show()
-    window.raise_()
-    window.activateWindow()
 
 
 def segment(text, checkable=True):
@@ -354,65 +320,6 @@ class MenuBarStyle(QProxyStyle):
         painter.setPen(option.palette.color(QPalette.ColorRole.ButtonText))
         flags = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextShowMnemonic
         painter.drawText(option.rect.adjusted(12, 0, 0, 0), int(flags), option.text)
-
-
-class GuideBrowser(QTextBrowser):
-    def loadResource(self, kind, url):
-        # Sharp figures on HiDPI screens: the <img> tags give the logical size, the @2x file has twice the pixels.
-        if kind == QTextDocument.ResourceType.ImageResource.value and self.devicePixelRatioF() > 1:
-            hidpi = GUIDE_DIR / "img" / url.fileName().replace(".png", "@2x.png")
-            if hidpi.is_file():
-                return QImage(str(hidpi))
-        return super().loadResource(kind, url)
-
-
-class GuideWindow(QMainWindow):
-    """Guia NMR5 in its own non-modal window (minimize, maximize, close); the main window stays usable."""
-
-    def __init__(self):
-        super().__init__()
-        self.setWindowTitle(sub_window_title(GUIDE_TITLE))
-        # Closing the main window still ends the app while the guide is open.
-        self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
-        self.browser = GuideBrowser()
-        self.browser.setObjectName("guideBrowser")
-        self.browser.setSearchPaths([str(GUIDE_DIR)])
-        # The guide is a light page in every theme, in the colors of the default theme (Rust guide_window.rs
-        # THEMES[DEFAULT]); the scroll bars, which the Rust guide does not draw, keep their own two grays.
-        self.setStyleSheet(
-            Template(
-                "QMainWindow, QWidget, QTextBrowser { background: $dialog; color: $text; border: 0; font-size: 14px; }"
-                "QPushButton { border: 1px solid $button_border; border-radius: 4px; padding: 6px 12px; }"
-                "QPushButton:hover { background: $hover; }"
-                "QScrollBar:vertical, QScrollBar:horizontal { background: #eef1f5; width: 12px; height: 12px; }"
-                "QScrollBar::handle { background: #b4bcc6; border-radius: 4px; min-height: 24px; min-width: 24px; }"
-                "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
-            ).substitute(theme.THEMES[theme.DEFAULT][1])
-        )
-        self.browser.setSource(QUrl.fromLocalFile(str(GUIDE_DIR / "guia.html")))
-        # As the Rust app: "Abrir no navegador" at the top right of the guide.
-        self.browser_button = QPushButton("Abrir no navegador")
-        self.browser_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.browser_button.clicked.connect(open_guide_in_browser)
-        bar = QHBoxLayout()
-        bar.setContentsMargins(24, 16, 24, 0)
-        bar.addStretch(1)
-        bar.addWidget(self.browser_button)
-        page = QWidget()
-        layout = QVBoxLayout(page)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        layout.addLayout(bar)
-        layout.addWidget(self.browser, 1)
-        self.setCentralWidget(page)
-        self.resize(840, 760)
-
-
-def open_guide_in_browser():
-    """The same guide in the default browser (Ajuda > Guia no navegador and the button of the guide window)."""
-    page = GUIDE_DIR / "guia.html"
-    if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(page))):
-        log_error(f"Guia NMR5: no browser opened {page}")
 
 
 def column_needs(headers, rows):
@@ -966,7 +873,7 @@ class AnalogTab(QWidget):
         if style is not None:
             style.unpolish(self.status)
             style.polish(self.status)
-        rows = table_rows(calc)
+        rows = analog_rows(calc)
         current = next((index for index, row in enumerate(rows) if row[0].startswith(CURRENT_ROW)), None)
         self.table.set_rows(rows, "label", bold_row=current)
         self.chart.update()
@@ -990,28 +897,25 @@ class DigitalTab(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 24, 0, 0)
         layout.setSpacing(8)
-        layout.addWidget(section(bitbyte_logic.TITLE))
+        layout.addWidget(section(bitbyte.TITLE))
         # (input, output, message) of BITBYTE → PNTNO and of PNTNO → BITBYTE.
         self.converters = []
-        for label, function in (
-            (bitbyte_logic.TO_PNTNO, bitbyte_from_ptno),
-            (bitbyte_logic.TO_BITBYT, ptno_from_bitbyte),
-        ):
+        for label, function in bitbyte.DIRECTIONS:
             layout.addLayout(self.converter_line(label, function))
         # The ranges sit halfway between the converter and the reference, which is at the bottom.
         layout.addStretch(1)
-        layout.addWidget(section(bitbyte_logic.RANGE_TITLE))
-        self.table = DataTable(bitbyte_logic.RANGE_HEADERS, scroll=False, row_height=ROW_13)
+        layout.addWidget(section(bitbyte.RANGE_TITLE))
+        self.table = DataTable(bitbyte.RANGE_HEADERS, scroll=False, row_height=ROW_13)
         self.table.setObjectName("rangesTable")
-        self.table.setItemDelegateForColumn(len(bitbyte_logic.RANGE_HEADERS) - 1, EquationDelegate(self.table))
+        self.table.setItemDelegateForColumn(len(bitbyte.RANGE_HEADERS) - 1, EquationDelegate(self.table))
         table_copy.install(self.table)
-        self.table.set_rows(bitbyte_logic.RANGES)
+        self.table.set_rows(bitbyte.RANGES)
         layout.addWidget(self.table)
-        row, self.legend = legend(bitbyte_logic.RANGE_NOTE, 5, math=True)
+        row, self.legend = legend(bitbyte.RANGE_NOTE, 5, math=True)
         layout.addLayout(row)
         layout.addStretch(1)
-        layout.addWidget(section(bitbyte_logic.REFERENCE_TITLE))
-        self.reference = note_line(bitbyte_logic.SCOPE_LINE, bitbyte_logic.EXCEPTIONS)
+        layout.addWidget(section(bitbyte.REFERENCE_TITLE))
+        self.reference = note_line(bitbyte.SCOPE_LINE, bitbyte.EXCEPTIONS)
         layout.addWidget(self.reference)
 
     def converter_line(self, label, function):
@@ -1024,7 +928,7 @@ class DigitalTab(QWidget):
         entry.setAccessibleName(label)
         table_copy.install_field(entry)
         entry.setFixedWidth(170)
-        button = QPushButton(bitbyte_logic.CONVERT)
+        button = QPushButton(bitbyte.CONVERT)
         button.setObjectName("primaryButton")
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         result = QLineEdit()
@@ -1056,9 +960,8 @@ class DigitalTab(QWidget):
     def convert(self, index, function, _checked=False):
         entry, result, message = self.converters[index]
         value = function(entry.text())
-        valid = value >= 0
-        result.setText(str(value) if valid else bitbyte_logic.NO_VALUE)
-        message.setText("" if valid else bitbyte_logic.INVALID_INPUT)
+        result.setText(bitbyte.NO_VALUE if value is None else str(value))
+        message.setText(bitbyte.INVALID_INPUT if value is None else "")
 
     def reset(self):
         for entry, result, message in self.converters:
@@ -1186,9 +1089,9 @@ class App(QMainWindow):
             self.theme_actions[name] = action
 
         help_menu = cast(QMenu, menu_bar.addMenu("Ajuda"))
-        help_menu.addAction(GUIDE_TITLE, QKeySequence("F1"), self.show_guide)
-        help_menu.addAction("Guia no navegador", open_guide_in_browser)
-        help_menu.addAction(ABOUT_TITLE, self.show_about)
+        help_menu.addAction(guide_window.NAME, QKeySequence("F1"), self.show_guide)
+        help_menu.addAction("Guia no navegador", guide_window.open_in_browser)
+        help_menu.addAction(about.NAME, self.show_about)
 
     def current_table(self):
         """Table the Editar menu copies from: the one of the tab on screen."""
@@ -1242,86 +1145,22 @@ class App(QMainWindow):
         keys = list(theme.THEMES)
         self.set_theme(keys[(keys.index(theme.current()) + 1) % len(keys)])
 
-
     def show_guide(self):
         """One guide window: opening it again brings it back (also from minimized) to the front."""
         guide = self.guide_window
         if guide is None:
-            guide = self.guide_window = GuideWindow()
+            guide = self.guide_window = guide_window.GuideWindow()
             guide.move(self.frameGeometry().center() - guide.rect().center())
             # Inside the screen (moved left or up when the main window is near an edge).
             keep_on_screen(guide)
         bring_to_front(guide)
 
     def show_about(self):
-        """Sobre, its own window as in the Rust app (about.rs): opening it while it is open brings it to the front, OK
-        closes it. Laid out as there: name, version, function, versions, author, license, the code links and OK."""
-        if self.about_dialog is not None:
-            bring_to_front(self.about_dialog)
-            return
-        dialog = QDialog(self)
-        dialog.setWindowTitle(sub_window_title(ABOUT_TITLE))
-        dialog.setFixedSize(560, 412)
-        layout = QVBoxLayout(dialog)
-        layout.setContentsMargins(20, 20, 20, 20)
-        layout.setSpacing(8)
-
-        def line(text, name="", top=0):
-            label = QLabel(text)
-            label.setObjectName(name)
-            label.setMinimumHeight(LINE_14)
-            # Every text can be selected and copied.
-            make_selectable(label)
-            if top:
-                layout.addSpacing(top)
-            layout.addWidget(label)
-            return label
-
-        # 20 px title: a GPUI line of 1.618 x 20 = 32 px, as about.rs.
-        line(APP_TITLE, "aboutTitle").setMinimumHeight(32)
-        line(f"Versão {APP_VERSION} - {build_label()}", "aboutVersion")
-        line(APP_FUNCTION, "aboutMuted")
-        line(f"Python {sys.version.split()[0]}, PyQt6 {PYQT_VERSION_STR} (Qt {QT_VERSION_STR})", top=8)
-        line(f"Autor: {APP_AUTHOR}")
-        line(f"Licença: {APP_LICENSE}")
-        layout.addSpacing(8)
-        rule = QFrame()
-        rule.setObjectName("sectionLine")
-        rule.setFixedHeight(1)
-        layout.addWidget(rule)
-        line("Código")
-        for name, url in (("GitHub", APP_URL), ("GitLab", APP_GITLAB_URL)):
-            row = QHBoxLayout()
-            row.setSpacing(8)
-            label = QLabel(name)
-            label.setObjectName("aboutMuted")
-            label.setFixedWidth(60)
-            label.setMinimumHeight(LINE_14)
-            link = QLabel(accent_link(url))
-            link.setObjectName("aboutLink")
-            link.setProperty("url", url)
-            link.setTextFormat(Qt.TextFormat.RichText)
-            link.setOpenExternalLinks(True)
-            link.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
-            row.addWidget(label)
-            row.addWidget(link, 1)
-            layout.addLayout(row)
-        # OK 12 px under the links (about.rs mt_3), not pushed to the bottom.
-        layout.addSpacing(4)
-        ok = QPushButton("OK")
-        ok.setObjectName("primaryButton")
-        ok.setDefault(True)
-        ok.clicked.connect(dialog.accept)
-        ok_row = QHBoxLayout()
-        ok_row.addStretch(1)
-        ok_row.addWidget(ok)
-        layout.addLayout(ok_row)
-        layout.addStretch(1)
-        self.about_dialog = dialog
-        # Not modal, as the Rust window: the main window goes on working while it is open.
-        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        dialog.finished.connect(lambda _result: setattr(self, "about_dialog", None))
-        dialog.show()
+        """One Sobre window (about.py): opening it while it is open brings it to the front."""
+        if self.about_dialog is None:
+            self.about_dialog = about.AboutWindow(self)
+            self.about_dialog.finished.connect(lambda _result: setattr(self, "about_dialog", None))
+        bring_to_front(self.about_dialog)
 
     def reset_all(self):
         self.digital_tab.reset()
@@ -1339,73 +1178,6 @@ class App(QMainWindow):
             address = ":".join(address)
             menu.addSeparator()
             menu.addAction(table_copy.COPY_ADDRESS).triggered.connect(lambda _checked=False: table_copy.copy_text(address))
-
-
-def keep_on_screen(window):
-    """Move the window left or up if it ends past the right or bottom edge of its screen."""
-    screen = window.screen()
-    if screen is None:
-        return
-    available = screen.availableGeometry()
-    right = window.frameGeometry().right() - available.right()
-    bottom = window.frameGeometry().bottom() - available.bottom()
-    if right > 0 or bottom > 0:
-        window.move(max(available.left(), window.x() - max(right, 0)), max(available.top(), window.y() - max(bottom, 0)))
-
-
-class DisplayWarningDialog(QDialog):
-    """Linux, Wayland used as fallback: 3 short lines, the command selectable with Copiar, a clickable Ajuda, OK."""
-
-    def __init__(self, parent, warning):
-        super().__init__(parent)
-        self.setWindowTitle(sub_window_title(display_mode.TITLE))
-        # Room for the usual command (xwayland); a long package list scrolls inside its field.
-        self.setMinimumWidth(620)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 16, 18, 14)
-        layout.setSpacing(10)
-        first = QLabel(display_mode.FIRST_LINE)
-        # The theme's "outside the scale" color, flush with the lines below.
-        first.setObjectName("statusBad")
-        first.setStyleSheet("padding: 0; font-weight: 700;")
-        cause = QLabel(warning.cause)
-        make_selectable(cause)
-        layout.addWidget(first)
-        layout.addWidget(cause)
-        self.command = None
-        if warning.install:
-            name, command = warning.install
-            row = QHBoxLayout()
-            row.addWidget(QLabel(f"{name}:"))
-            self.command = QLineEdit(command)
-            # No right-click menu, as the Rust notice: the "Copiar" button copies it.
-            self.command.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
-            self.command.setReadOnly(True)
-            self.command.setCursorPosition(0)
-            row.addWidget(self.command, 1)
-            copy = QPushButton(table_copy.COPY)
-            copy.clicked.connect(lambda: table_copy.copy_text(command))
-            row.addWidget(copy)
-            layout.addLayout(row)
-        bottom = QHBoxLayout()
-        self.help_link = QLabel(accent_link(display_mode.HELP_URL, "Ajuda"))
-        self.help_link.setTextFormat(Qt.TextFormat.RichText)
-        self.help_link.setOpenExternalLinks(True)
-        bottom.addWidget(self.help_link)
-        bottom.addStretch(1)
-        ok = QPushButton("OK")
-        ok.setDefault(True)
-        ok.clicked.connect(self.accept)
-        bottom.addWidget(ok)
-        layout.addSpacing(4)
-        layout.addLayout(bottom)
-
-
-def show_display_warning(window, warning):
-    # Terminal, log file and the dialog: the same text, repeated at every start while the cause stays.
-    log_error(warning.text())
-    window.display_warning = DisplayWarningDialog(window, warning)
-    window.display_warning.open()
 
 
 def argument(name):
@@ -1479,7 +1251,7 @@ def main():
     qInstallMessageHandler(qt_message)
     choice = None
     if sys.platform.startswith("linux"):
-        choice = display_mode.choose()
+        choice = display.choose()
         if choice.error:
             log_error(choice.error)
             sys.exit(2)
@@ -1501,12 +1273,12 @@ def main():
     # From the event loop, as any other action: an error there goes to the log and the open window stays.
     QTimer.singleShot(0, lambda: capture_arguments(window))
     warning = None
-    if "--display-warning" in sys.argv or os.environ.get(display_mode.PREVIEW_VAR) == "1":
-        warning = display_mode.preview_warning()
+    if "--display-warning" in sys.argv or os.environ.get(display.PREVIEW_VAR) == "1":
+        warning = display.preview_warning()
     elif choice is not None and choice.backend is not None and app.platformName() != "xcb":
         warning = choice.warning
     if warning is not None:
-        QTimer.singleShot(0, lambda: show_display_warning(window, warning))
+        QTimer.singleShot(0, lambda: notice.show(window, warning))
     sys.exit(app.exec())
 
 

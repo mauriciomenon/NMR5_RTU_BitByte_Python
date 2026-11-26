@@ -207,7 +207,7 @@ Runtime dentro dos produtos: Python 3.15.2, PyQt6 6.12.0, Qt 6.12.0.
 | Canais e Protocolos | Banco do SCADA NMR5, `RANGER_SORTU` + `RANGER_SOPCP` (extrato em `docs/banco_scada/`) | `data/rtu_channel_rows.csv` e gerado por `tools/gen_rtu_channel_table.py`; `tests/test_rtu_tables.py` confere 66 linhas |
 | Localizacao das UTRs | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` conferidos com o banco do SCADA nas UTRs IEC 60870-5-101; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico (1 e 48, como na versao Java), com observacao abaixo da tabela de Canais e Protocolos |
 
-Os dados ficam em `bitbyte_data.py`. Ao alterar uma tabela, cite a fonte aqui e atualize o teste correspondente.
+Os dados ficam em `data.py`. Ao alterar uma tabela, cite a fonte aqui e atualize o teste correspondente.
 Para gerar de novo `data/rtu_channel_rows.csv` a partir do extrato da base e de `data/rtu_rows.csv`:
 
 ```bash
@@ -304,7 +304,7 @@ release saem sempre dos atalhos da raiz.
 ## Validacao
 
 ```bash
-uv run python -m py_compile SCADA_NMR5_tool.py app_info.py analog_chart.py bitbyte_logic.py bitbyte_data.py analog_logic.py table_copy.py display_mode.py theme.py search.py
+uv run python -m py_compile *.py
 uv run ruff check .
 uv run ty check .
 QT_QPA_PLATFORM=offscreen uv run pytest tests
@@ -318,21 +318,26 @@ tabelas, copiar, busca); `tests/test_theme.py` confere as paletas e o contraste 
 Versao atual do pacote: `2.0.0`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
-`SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;
+`app_info.py` e a linha acima devem repetir o mesmo valor;
 `tests/test_version.py` falha se algum deles divergir. Historico em `CHANGELOG.md`.
 
 ## Arquivos principais
 
-- `SCADA_NMR5_tool.py`: janela PyQt6 (menus, temas, as cinco abas, tabelas).
-- `analog_chart.py`: grafico da escala (o pequeno da aba e a janela grande).
-- `bitbyte_logic.py`: regras e textos do conversor BITBYT/PNTNO (SDRM Secao 21), iguais nos 5 apps.
-- `analog_logic.py`: calculadora analogica BIAS/SCALE (base: `indicador_v1.12.py` do repo
+Os modulos tem os nomes dos arquivos do app Rust (`src/<nome>.rs`):
+
+- `SCADA_NMR5_tool.py` (Rust `main.rs`): janela principal PyQt6 (menus, temas, as cinco abas, tabelas).
+- `app_info.py` (Rust `lib.rs`): nome, versao, links, rotulo do build e log de erro.
+- `analog.py`: calculadora analogica BIAS/SCALE (base: `indicador_v1.12.py` do repo
   `RawCountsBIASscale`).
-- `bitbyte_data.py`: leitura das tabelas de `data/`, cabecalhos, cores, grupos de cabos e ordenacao das linhas.
+- `bitbyte.py`: regras e textos do conversor BITBYTE/PNTNO (SDRM Secao 21), iguais nos 5 apps.
+- `chart.py`: grafico da escala (o pequeno da aba e a janela grande).
+- `data.py`: leitura das tabelas de `data/`, cabecalhos, cores, grupos de cabos e ordenacao das linhas.
+- `display.py`: modo de exibicao no Linux (X11 primeiro, Wayland como reserva) e o texto do aviso.
 - `search.py`: busca da tabela de UTRs (sem diferenca de maiusculas e acentos).
-- `table_copy.py`: copiar valor, linha ou tabela, comum a todas as tabelas.
-- `display_mode.py`: modo de exibicao no Linux (X11 primeiro, Wayland como reserva) e o texto do aviso.
 - `theme.py`: os 7 temas (paleta com os papeis do app Rust) e o tema na tela.
+- `about.py`, `guide_window.py`, `notice.py`: janelas Sobre, Guia NMR5 e aviso do Linux.
+- `ui.py`: funcoes de widget comuns a essas janelas e a principal (no Rust ficam em `main.rs`).
+- `table_copy.py`: copiar valor, linha ou tabela, comum a todas as tabelas.
 - `style.qss`: folha de estilo do app, preenchida com as cores da paleta do tema.
 - `data/*.csv`: as tabelas, embutidas no app (iguais aos CSV dos apps Rust e C++).
 - `tests/`: testes (`pytest`); `test_version.py` confere versao, nomes e manifesto de ferramentas.

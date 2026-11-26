@@ -2,7 +2,7 @@ import math
 import re
 from dataclasses import dataclass
 
-from bitbyte_logic import ASCII_INT, NO_VALUE
+from bitbyte import ASCII_INT, NO_VALUE
 
 RAW_MIN = -(2**15)
 RAW_MAX = 2**15 - 1
@@ -198,7 +198,7 @@ def fmt4(value):
     return "0" if fixed == "-0" else fixed
 
 
-def table_rows(calc):
+def analog_rows(calc):
     """Rows of the calculator table: the 5 points (0% to 100% of the range) and the value of the calculator
     (CURRENT_ROW), in INT16 order. A value on one of the points marks that row instead of repeating it."""
     rows = []

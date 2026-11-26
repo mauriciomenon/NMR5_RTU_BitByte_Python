@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from display_mode import HELP_URL, decide, preview_warning
+from display import HELP_URL, decide, preview_warning
 
 WSL = {"DISPLAY": ":0", "WAYLAND_DISPLAY": "wayland-0"}
 NO_X = {"WAYLAND_DISPLAY": "wayland-0"}
@@ -66,19 +66,19 @@ def test_dead_x_server_is_the_cause():
 
 
 def test_user_choice_is_kept_without_warning_and_without_probing_x(monkeypatch):
-    import display_mode
+    import display
 
     def probe():
         raise AssertionError("X probed")
 
     # A dead remote DISPLAY could block the start: with QT_QPA_PLATFORM set, X is not even probed.
-    monkeypatch.setattr(display_mode, "missing_x11_libraries", probe)
-    monkeypatch.setattr(display_mode, "x_server_answers", probe)
+    monkeypatch.setattr(display, "missing_x11_libraries", probe)
+    monkeypatch.setattr(display, "x_server_answers", probe)
     monkeypatch.setenv("DISPLAY", "host:0")
     for value in ("wayland", "xcb", "offscreen", ""):
         monkeypatch.setenv("QT_QPA_PLATFORM", value)
-        assert display_mode.choose() == display_mode.Choice(None)
-        assert display_mode.os.environ["QT_QPA_PLATFORM"] == value
+        assert display.choose() == display.Choice(None)
+        assert display.os.environ["QT_QPA_PLATFORM"] == value
 
 
 def test_neither_x11_nor_wayland_is_an_error():
@@ -94,11 +94,11 @@ def test_preview_is_the_no_display_warning():
 
 
 def test_choose_sets_the_platform_list_only_when_the_user_did_not(monkeypatch):
-    import display_mode
+    import display
 
-    monkeypatch.setattr(display_mode, "read_os_release", lambda: DEBIAN)
-    monkeypatch.setattr(display_mode, "missing_x11_libraries", list)
-    monkeypatch.setattr(display_mode, "x_server_answers", lambda: True)
+    monkeypatch.setattr(display, "read_os_release", lambda: DEBIAN)
+    monkeypatch.setattr(display, "missing_x11_libraries", list)
+    monkeypatch.setattr(display, "x_server_answers", lambda: True)
     for env, expected in (
         (WSL, "xcb;wayland"),
         (NO_X, "wayland;xcb"),
@@ -108,5 +108,5 @@ def test_choose_sets_the_platform_list_only_when_the_user_did_not(monkeypatch):
             monkeypatch.delenv(name, raising=False)
         for name, value in env.items():
             monkeypatch.setenv(name, value)
-        display_mode.choose()
-        assert display_mode.os.environ["QT_QPA_PLATFORM"] == expected
+        display.choose()
+        assert display.os.environ["QT_QPA_PLATFORM"] == expected

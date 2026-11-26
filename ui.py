@@ -1,0 +1,42 @@
+"""Widget helpers shared by the main window and the other windows (Sobre, Guia, the Linux notice, the chart): in the
+Rust app they live in main.rs and the windows reach them through crate::; here a module of their own keeps the
+window modules free of an import of the main module."""
+
+from PyQt6.QtCore import Qt
+
+import theme
+
+# Heights of the Rust app (GPUI lays a line of text out 1.618 times its font size high: 22.65 px for 14 px text).
+LINE_14, LINE_12 = 23, 19
+
+
+def make_selectable(label):
+    """Text that can be selected with the mouse or keyboard and copied (Ctrl+C or right click)."""
+    label.setTextInteractionFlags(
+        Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard
+    )
+
+
+def accent_link(url, text=None):
+    """Rich text link in the theme accent (Qt's default link blue is unreadable on the dark themes)."""
+    return f'<a style="color: {theme.palette()["accent"]};" href="{url}">{text or url}</a>'
+
+
+def bring_to_front(window):
+    """Show `window`, also when minimized, in front of the other windows."""
+    window.setWindowState(window.windowState() & ~Qt.WindowState.WindowMinimized)
+    window.show()
+    window.raise_()
+    window.activateWindow()
+
+
+def keep_on_screen(window):
+    """Move the window left or up if it ends past the right or bottom edge of its screen."""
+    screen = window.screen()
+    if screen is None:
+        return
+    available = screen.availableGeometry()
+    right = window.frameGeometry().right() - available.right()
+    bottom = window.frameGeometry().bottom() - available.bottom()
+    if right > 0 or bottom > 0:
+        window.move(max(available.left(), window.x() - max(right, 0)), max(available.top(), window.y() - max(bottom, 0)))

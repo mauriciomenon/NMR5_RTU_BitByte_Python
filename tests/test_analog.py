@@ -5,7 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 
-from analog_logic import (
+from analog import (
     RAW_MAX,
     Calc,
     Scaling,
