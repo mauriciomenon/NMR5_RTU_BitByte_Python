@@ -325,11 +325,12 @@ def column_needs(headers, rows):
     return [count * 8 + 28 for count in chars]
 
 
-def swatch_block(names):
-    """Width of the square-and-name block of a color column (Rust app: 7.5 px per character of its longest color
-    name): the same in the whole column, so the squares line up."""
-    longest = max((len(name) for name in names if name in COLOR_SWATCH), default=0)
-    return SwatchDelegate.SWATCH + SwatchDelegate.GAP + longest * 7.5
+def swatch_block(names, font):
+    """Width of the square-and-name block of a color column, its longest color name measured in `font`: the same in
+    the whole column, so the squares line up."""
+    metrics = QFontMetricsF(font)
+    longest = max((metrics.horizontalAdvance(name) for name in names if name in COLOR_SWATCH), default=0)
+    return SwatchDelegate.SWATCH + SwatchDelegate.GAP + longest
 
 
 def fit_widths(need, total):
@@ -420,7 +421,8 @@ class SwatchDelegate(QStyledItemDelegate):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.block = swatch_block(COLOR_SWATCH)
+        # Set by DataTable.fit, which knows the font and the names of the column.
+        self.block = 0
 
     def paint(self, painter, option, index):
         swatch = COLOR_SWATCH.get(str(index.data()).strip())
@@ -611,7 +613,7 @@ class DataTable(QTableWidget):
             need[column] = max(need[column], max(map(metrics.horizontalAdvance, texts)) + 2 * CELL_PADDING + 4)
             delegate = self.itemDelegateForColumn(column)
             if isinstance(delegate, SwatchDelegate):
-                delegate.block = swatch_block([row[column] for row in rows])
+                delegate.block = swatch_block([row[column] for row in rows], self.font())
             need[column] += self.mark_room(column)
         widths = [int(w) for w in fit_widths(need, viewport.width())]
         # The rounding leftovers go to the last column, so the columns end at the border.

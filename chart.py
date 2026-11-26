@@ -5,7 +5,7 @@ window, where the red point can be dragged along the line."""
 from dataclasses import dataclass
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen
+from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 import theme
@@ -228,8 +228,9 @@ class ChartWidget(QWidget):
         painter.setFont(font)
         center, right = Qt.AlignmentFlag.AlignHCenter, Qt.AlignmentFlag.AlignRight
         # "INT16" and "mA" end just left of the first tick label, so they never overlap a long first number.
-        first_chars = max(len(str(labeled[0][0])), len(fmt4(labeled[0][2])))
-        names_right = max(LEFT - first_chars * axis_px * 0.6 / 2 - 12, 0)
+        metrics = QFontMetricsF(font)
+        first = max(metrics.horizontalAdvance(str(labeled[0][0])), metrics.horizontalAdvance(fmt4(labeled[0][2])))
+        names_right = max(LEFT - first / 2 - 12, 0)
         top = y1 + 6
         painter.drawText(QRectF(0, top, names_right, row_gap), right, "INT16")
         painter.setPen(muted)
