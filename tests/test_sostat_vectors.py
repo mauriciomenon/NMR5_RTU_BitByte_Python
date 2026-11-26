@@ -2,10 +2,6 @@
 same list as tests/sostat.mjs of the canonical Web app."""
 
 import re
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import bitbyte
 from bitbyte import bitbyte_from_pntno, pntno_from_bitbyte

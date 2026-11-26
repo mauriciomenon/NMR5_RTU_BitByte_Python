@@ -1,10 +1,8 @@
 """RTU table, channel/protocol table and the cable groups, as read from the CSV files built into the app."""
 
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
 
 from data import (
     CABLE_GROUP_RINGS,

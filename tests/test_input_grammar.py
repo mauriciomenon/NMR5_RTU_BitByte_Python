@@ -4,10 +4,7 @@ Accepted: any Unicode whitespace around (trimmed), one optional sign, ASCII digi
 the hex digits of the field). Everything else is rejected.
 """
 
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 

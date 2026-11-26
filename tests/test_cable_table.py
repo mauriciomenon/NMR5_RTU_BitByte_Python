@@ -1,9 +1,6 @@
 """Cable color table must match the source document 6006-DC-7199-E R1 (Itaipu, TADMIC/SCADA)."""
 
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from data import cable_rows
 

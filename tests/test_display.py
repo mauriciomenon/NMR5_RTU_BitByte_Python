@@ -1,9 +1,6 @@
 """REGRA_X11.md decision: (environment, os-release, X11 libraries missing, X server answered) -> backend and text."""
 
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from display import HELP_URL, decide, preview_warning
 

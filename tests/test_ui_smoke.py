@@ -1,21 +1,12 @@
-import os
 import re
 import sys
-from pathlib import Path
 from unittest.mock import patch
-
-os.environ["QT_QPA_PLATFORM"] = "offscreen"
-if sys.platform == "win32":
-    # The offscreen platform finds no fonts on Windows by itself; without them every text measures as boxes.
-    os.environ.setdefault("QT_QPA_FONTDIR", str(Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 from PyQt6 import sip
 from PyQt6.QtCore import (
     QEvent,
     QPointF,
-    QSettings,
     Qt,
     QUrl,
     qDebug,
@@ -46,13 +37,6 @@ import SCADA_NMR5_tool
 import table_copy
 import theme
 from SCADA_NMR5_tool import fit_widths
-
-
-@pytest.fixture(scope="module")
-def qapp(tmp_path_factory):
-    # The saved theme goes to a test folder, never to the user's settings.
-    QSettings.setPath(QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(tmp_path_factory.mktemp("settings")))
-    return QApplication.instance() or QApplication([])
 
 
 @pytest.fixture
