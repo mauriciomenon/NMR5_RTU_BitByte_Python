@@ -46,14 +46,14 @@ class GuideWindow(QMainWindow):
         self.browser.setObjectName("guideBrowser")
         self.browser.setSearchPaths([str(GUIDE_DIR)])
         # The guide is a light page in every theme, in the colors of the default theme (Rust guide_window.rs
-        # THEMES[DEFAULT]); the scroll bars, which the Rust guide does not draw, keep their own two grays.
+        # THEMES[DEFAULT]), also its scroll bars (the Rust guide draws none).
         self.setStyleSheet(
             Template(
                 "QMainWindow, QWidget, QTextBrowser { background: $dialog; color: $text; border: 0; font-size: 14px; }"
                 "QPushButton { border: 1px solid $button_border; border-radius: 4px; padding: 6px 12px; }"
                 "QPushButton:hover { background: $hover; }"
-                "QScrollBar:vertical, QScrollBar:horizontal { background: #eef1f5; width: 12px; height: 12px; }"
-                "QScrollBar::handle { background: #b4bcc6; border-radius: 4px; min-height: 24px; min-width: 24px; }"
+                "QScrollBar:vertical, QScrollBar:horizontal { background: $bg; width: 12px; height: 12px; }"
+                "QScrollBar::handle { background: $field_border; border-radius: 4px; min-height: 24px; min-width: 24px; }"
                 "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
             ).substitute(theme.THEMES[theme.DEFAULT][1])
         )
