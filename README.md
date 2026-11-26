@@ -204,17 +204,19 @@ Runtime dentro dos produtos: Python 3.15.2, PyQt6 6.12.0, Qt 6.12.0.
 | Tabela | Fonte | Verificacao |
 |---|---|---|
 | Codigo e cores dos cabos de UTRs | Documento Itaipu `6006-DC-7199-E R1`, "Tabla de correspondencia para diagramas de interconexiones - cables para TADMIC y SCADA", copia em `docs/6006-DC-7199-E_R1.pdf` | `tests/test_cable_table.py` fixa as linhas agrupadas do documento; em 2026-11-13 o fio do grupo II Laranja foi corrigido de 61-99 para 61-69 |
-| Canais e Protocolos | Banco do SCADA NMR5, `RANGER_SORTU` + `RANGER_SOPCP` (extrato em `docs/banco_scada/`) | `data/rtu_channel_rows.csv` e gerado por `tools/gen_rtu_channel_table.py`; `tests/test_rtu_tables.py` confere 66 linhas |
-| Localizacao das UTRs | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` conferidos com o banco do SCADA nas UTRs IEC 60870-5-101; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico (1 e 48, como na versao Java), com observacao abaixo da tabela de Canais e Protocolos |
+| Canais e Protocolos | Banco do SCADA NMR5, `RANGER_SORTU` + `RANGER_SOPCP` (extrato em `docs/banco_scada/`) | `data/rtu_channel_rows.csv` e gerado por `tools/gen_rtu_channel_table.py`; `tests/test_rtu_tables.py` compara as 66 linhas com a juncao do extrato (`rows_from_db` do mesmo script) |
+| Localizacao das UTRs | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` do extrato `RANGER_SORTU`, conferidos por `tests/test_rtu_tables.py`; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico (1 e 48, como na versao Java), com observacao abaixo da tabela de Canais e Protocolos |
 
-Os dados ficam em `data.py`. Ao alterar uma tabela, cite a fonte aqui e atualize o teste correspondente.
+Os dados ficam em `data/*.csv` (lidos por `data.py`). Ao alterar uma tabela, cite a fonte aqui e atualize o teste
+correspondente.
 Para gerar de novo `data/rtu_channel_rows.csv` a partir do extrato da base e de `data/rtu_rows.csv`:
 
 ```bash
 uv run --no-project python tools/gen_rtu_channel_table.py
 ```
 O app le `data/rtu_channel_rows.csv` direto (embutido no pacote): nao ha copia das linhas no codigo.
-O script e identico nos tres repos.
+O teste usa a mesma juncao do script (`rows_from_db`): uma edicao a mao do CSV ou um extrato novo sem gerar de novo
+falha no teste.
 
 ## Gerar o build e limpar
 
