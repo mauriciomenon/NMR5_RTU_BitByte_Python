@@ -100,7 +100,7 @@ def cell_kind(text):
     return NUMBER_CELL if NUMBER_PATTERN.fullmatch(text) else TEXT_CELL
 
 
-# Copy of data/rtu_channel_rows.csv (made by tools/gen_rtu_channel_table.py); tests/test_rtu_tables.py compares both.
+# Headers of the channel table, one per column of data/rtu_channel_rows.csv (tools/gen_rtu_channel_table.py).
 RTU_CHANNEL_HEADERS = [
     "UTR",
     "Logic",

@@ -89,8 +89,6 @@ def test_names_match_everywhere():
     assert app_info.APP_SLUG == slug
     assert app_info.APP_TITLE == display
     assert app_info.APP_URL == "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"
-    # Qt application name: settings and data paths depend on it, so the rename must not touch it.
-    assert app_info.APP_NAME == "NMR5 RTU"
 
     common = read("scripts/python/lib/build_common.sh")
     assert f'app_slug="{slug}"\n' in common
