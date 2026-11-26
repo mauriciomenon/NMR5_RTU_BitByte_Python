@@ -92,8 +92,6 @@ def family(os_release):
 
 def decide(env, os_release, missing, x_server):
     """(environment, /etc/os-release text, X11 libraries that do not load, X server answered) -> Choice."""
-    if "QT_QPA_PLATFORM" in env:
-        return Choice(None)
     display, wayland = env.get("DISPLAY", ""), env.get("WAYLAND_DISPLAY", "")
     if not display:
         cause = "Servidor X não definido (DISPLAY)"
@@ -152,6 +150,9 @@ def read_os_release():
 def choose():
     """Decision for this Linux machine; sets QT_QPA_PLATFORM when the user did not."""
     env = dict(os.environ)
+    # The user's choice is kept without probing X (a dead remote DISPLAY could block the start).
+    if "QT_QPA_PLATFORM" in env:
+        return Choice(None)
     missing = missing_x11_libraries() if env.get("DISPLAY") else []
     answers = bool(env.get("DISPLAY")) and not missing and x_server_answers()
     choice = decide(env, read_os_release(), missing, answers)

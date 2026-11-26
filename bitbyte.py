@@ -1,15 +1,15 @@
-"""BITBYT/PNTNO calculations: SDRM Section 21 (IEC-870-5 unbalanced), same rule and texts in the five apps.
+"""Digital point converter (SOSTAT): SDRM Section 21 (IEC-870-5 unbalanced), same rule and texts in the five apps.
 
-The internal names stay from the first version: "ptno" is the IEC address (screen: BITBYTE, database: BITBYT) and
-"bitbyte" is the Network Manager point (screen and database: PNTNO). The reverse conversion is not a strict
-inverse: BITBYT 0-2047 is returned unchanged (analog branch) and PNTNO 0-2047 is read back as 2WAY.
+BITBYTE is the IEC address (database column BITBYT), PNTNO the Network Manager point. Not a strict inverse:
+BITBYTE 0-2047 (analog identity) and the 2WAY block share PNTNO values.
 """
 
 import re
 
-# (first IEC address, last IEC address, first NM point) - SDRM 21.4 a: 2WAY without and with timestamp.
+# (first BITBYTE, last BITBYTE, first PNTNO) of the 1-bit blocks, SDRM 21.4 a: 2WAY without and with timestamp.
 ONE_BIT_BLOCKS = ((10000, 11023, 0), (15000, 16023, 2048))
-# SDRM 21.4 b/c: 4WAY and LACH, without and with timestamp; 8 IEC addresses per group of 16 NM points.
+# The same for the 2-bit blocks, SDRM 21.4 b/c: 4WAY and LACH, without and with timestamp; 8 BITBYTE per group of
+# 16 PNTNO.
 TWO_BIT_BLOCKS = ((20000, 20255, 4096), (25000, 25255, 4608), (33000, 33255, 5120), (36000, 36255, 5632))
 
 # Number grammar shared by every numeric field: optional sign, ASCII digits only.
@@ -18,53 +18,52 @@ ASCII_INT = re.compile(r"[+-]?[0-9]+")
 
 
 def parse_input(value):
+    """Optional sign and ASCII digits after trimming; None for anything else."""
     # str.strip() removes every Unicode whitespace (tab, NBSP, U+3000, ...).
     text = str(value).strip()
     if not ASCII_INT.fullmatch(text):
-        return -1
+        return None
     try:
         return int(text)
     except ValueError:
         # int() refuses texts above its digit limit (thousands of digits).
-        return -1
+        return None
 
 
-def bitbyte_from_ptno(value):
-    ptno = parse_input(value)
-    if ptno < 0:
-        return -1
-
-    if 0 <= ptno <= 2047:
-        return ptno
-    for start, end, base in ONE_BIT_BLOCKS:
-        if start <= ptno <= end:
-            return (ptno - start) * 2 + base
-    for start, end, base in TWO_BIT_BLOCKS:
-        if start <= ptno <= end:
-            offset = ptno - start
-            return (offset // 8) * 16 + offset % 8 + base
-
-    return -1
-
-
-def ptno_from_bitbyte(value):
+def pntno_from_bitbyte(value):
+    """PNTNO of a typed BITBYTE; None for an invalid input or an address outside the blocks."""
     bitbyte = parse_input(value)
-    if bitbyte < 0:
-        return -1
+    if bitbyte is None:
+        return None
+    if 0 <= bitbyte <= 2047:
+        return bitbyte
+    for first, last, pntno in ONE_BIT_BLOCKS:
+        if first <= bitbyte <= last:
+            return pntno + 2 * (bitbyte - first)
+    for first, last, pntno in TWO_BIT_BLOCKS:
+        if first <= bitbyte <= last:
+            d = bitbyte - first
+            return pntno + 16 * (d // 8) + d % 8
+    return None
 
-    for start, end, base in ONE_BIT_BLOCKS:
-        if base <= bitbyte <= base + (end - start) * 2 + 1:
-            # Only even NM point numbers exist in the 1-bit blocks.
-            return -1 if bitbyte % 2 else start + (bitbyte - base) // 2
-    for start, end, base in TWO_BIT_BLOCKS:
-        if base <= bitbyte <= base + (end - start) // 8 * 16 + 15:
-            offset = bitbyte - base
-            # Only the first 8 NM points of each group of 16 are used.
-            return -1 if offset % 16 > 7 else start + (offset // 16) * 8 + offset % 16
-    if 7000 <= bitbyte <= 8192:
-        return 0
 
-    return -1
+def bitbyte_from_pntno(value):
+    """BITBYTE of a typed PNTNO; 0 for a pseudo point (7000-8192); None for an invalid input or a PNTNO no address
+    gives (odd in a 1-bit block, the last 8 of each group of 16 in a 2-bit block)."""
+    pntno = parse_input(value)
+    if pntno is None:
+        return None
+    # Every block spans two PNTNO per address.
+    for first, last, base in ONE_BIT_BLOCKS:
+        if base <= pntno < base + 2 * (last - first + 1):
+            d = pntno - base
+            return None if d % 2 else first + d // 2
+    for first, last, base in TWO_BIT_BLOCKS:
+        if base <= pntno < base + 2 * (last - first + 1):
+            d = pntno - base
+            # Only the first 8 NM points of each group of 16 exist.
+            return None if d % 16 > 7 else first + d // 16 * 8 + d % 16
+    return 0 if 7000 <= pntno <= 8192 else None
 
 
 # Visible texts of the Pontos Digitais tab, the same as the Rust app (bitbyte.rs). On screen the field is BITBYTE.
@@ -103,3 +102,6 @@ RANGE_NOTE = (
     "Legenda: d = BITBYTE − S_F  (Exemplo: no 4WAY sem timestamp S_F é 20000)",
     "div e mod: quociente e resto da divisão inteira.",
 )
+
+# The two directions of the converter, in the order on screen: (label, conversion).
+DIRECTIONS = ((TO_PNTNO, pntno_from_bitbyte), (TO_BITBYT, bitbyte_from_pntno))

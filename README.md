@@ -13,7 +13,7 @@ por sistema: confere as ferramentas, roda os testes, gera os pacotes e so no fim
 
 | Sistema | Comando | Produtos | Ultima conferencia |
 |---|---|---|---|
-| Windows 11 amd64 | `pwsh -NoProfile -File .\build_w11_amd64.ps1` | `dist\w11\amd64\`: `.exe` unico, `.zip`, instalador | 2026-11-24, 1 min 38 s a 2 min 34 s |
+| Windows 11 amd64 | `pwsh -NoProfile -File .\build_w11_amd64.ps1` | `dist\w11\amd64\`: `.exe` unico, `.zip`, instalador | 2026-11-26, 1 min 51 s |
 | Windows 11 arm64 | `pwsh -NoProfile -File .\build_w11_arm64.ps1` | `dist\w11\arm64\` | so em maquina arm64 |
 | Debian 13 amd64 (do Windows, via WSL) | `pwsh -NoProfile -File .\build_debian_amd64_wsl.ps1` | `dist\debian\amd64\`: `.deb`, `.run`, `.zip` | 2026-11-18 (1.6.0) |
 | Debian 13 amd64 / arm64 | `./build_debian_amd64.sh` / `./build_debian_arm64.sh` | `dist/debian/<arch>/` | amd64 2026-11-18 |
@@ -178,6 +178,8 @@ O `.deb` ja instala as bibliotecas; o `.zip` e o `.run` usam as do sistema. O av
 
 | O que | Onde | Data | Resultado |
 | --- | --- | --- | --- |
+| `.exe` unico 2.0.0 | Windows 11 Pro 10.0.26300 amd64 | 2026-11-26 | Build oficial bf11804 com os 100 testes passando. Capturas nativas por PrintWindow (cliente 1060 x 760) nos 7 temas com `Editar`, `Configurações > Tema` e o clique direito abertos, e de `Sobre`, aviso "Modo de exibição", `Gráfico da escala`, `Guia NMR5` e `Cabos`. Uma copia do app sem `Qt6Core.dll` grava o `ImportError` no log de erro |
+| Testes automatizados 2.0.0 | Windows 11 | 2026-11-26 | 100 testes `pytest`: conversor com os vetores 6.2/6.3 e a ida e volta dos 3072 enderecos, gramatica dos campos, BIAS/SCALE contra o SCADA NMR5 e a planilha original, tabela da calculadora, CSV de canais contra o extrato do banco (`RANGER_SORTU` + `RANGER_SOPCP`), Logic e Link contra `RANGER_SORTU`, cabos contra o documento 6006-DC-7199-E, busca, copia, temas e contraste, log de erro, interface offscreen |
 | `.exe` unico 1.6.0 | Windows 11 Pro 10.0.26300 amd64 | 2026-11-18 | Build 9f612a9 acionado por UI Automation, capturas por PrintWindow: BITBYT 36086 -> PNTNO 5798 com o novo tooltip do `?`; PNTNO 2 -> BITBYT 10001 com "Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."; 4-20 mA, 0..100, valor 50 -> BIAS -25, SCALE 100, INT16 19660, 0x4ccc; `Grafico` com ENG no eixo; `Ajuda > Guia NMR5`; janela maximizada (Gruvbox) e padrao (Claro); tabelas com numeros a direita e faixas centralizadas |
 | `.deb`/`.run`/`.zip` 1.6.0 | Debian 13.7 amd64 (WSL2, WSLg) | 2026-11-18 | Build oficial 9f612a9 com os 442 testes passando. Abre em X11 sem aviso; `env -u DISPLAY` cai no Wayland com o aviso "Modo de exibicao" no terminal; dialogo do aviso conferido sobre X11 com `NMR5_DISPLAY_WARNING_PREVIEW=1`; sem `DISPLAY` e sem `WAYLAND_DISPLAY` sai com codigo 2. Janela do modo Wayland nao conferida na tela |
 | `.exe` unico 1.5.0 | Windows 11 Pro 10.0.26300 amd64 | 2026-11-17 | Campo e botoes acionados por UI Automation, capturas por PrintWindow nos temas Claro e Gruvbox: BITBYT 36086 -> PNTNO 5798 (rotulo "PNTNO do BITBYT 36086") e o `?` com as excecoes; app do zip (build 596e8d1) aberto por UI Automation: janela padrao e maximizada, `Ajuda > Guia NMR5` nao modal com a janela principal usavel, processo DPI per-monitor, captura tambem com QT_SCALE_FACTOR=1.5 |
@@ -204,17 +206,19 @@ Runtime dentro dos produtos: Python 3.15.2, PyQt6 6.12.0, Qt 6.12.0.
 | Tabela | Fonte | Verificacao |
 |---|---|---|
 | Codigo e cores dos cabos de UTRs | Documento Itaipu `6006-DC-7199-E R1`, "Tabla de correspondencia para diagramas de interconexiones - cables para TADMIC y SCADA", copia em `docs/6006-DC-7199-E_R1.pdf` | `tests/test_cable_table.py` fixa as linhas agrupadas do documento; em 2026-11-13 o fio do grupo II Laranja foi corrigido de 61-99 para 61-69 |
-| Canais e Protocolos | Banco do SCADA NMR5, `RANGER_SORTU` + `RANGER_SOPCP` (extrato em `docs/banco_scada/`) | `data/rtu_channel_rows.csv` e gerado por `tools/gen_rtu_channel_table.py`; `tests/test_rtu_tables.py` confere 66 linhas |
-| Localizacao das UTRs | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` conferidos com o banco do SCADA nas UTRs IEC 60870-5-101; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico (1 e 48, como na versao Java), com observacao abaixo da tabela de Canais e Protocolos |
+| Canais e Protocolos | Banco do SCADA NMR5, `RANGER_SORTU` + `RANGER_SOPCP` (extrato em `docs/banco_scada/`) | `data/rtu_channel_rows.csv` e gerado por `tools/gen_rtu_channel_table.py`; `tests/test_rtu_tables.py` compara as 66 linhas com a juncao do extrato (`rows_from_db` do mesmo script) |
+| Localizacao das UTRs | Configuracao do SCADA NMR5 (UTRs e seus canais/enlaces de comunicacao); nao ha documento publicado | Logic = `RTUNUM` e Link = `PHYADD` do extrato `RANGER_SORTU`, conferidos por `tests/test_rtu_tables.py`; UTR506 e UTR506-1 usam IEC 60870-5-104 e mantem o Link historico (1 e 48, como na versao Java), com observacao abaixo da tabela de Canais e Protocolos |
 
-Os dados ficam em `bitbyte_data.py`. Ao alterar uma tabela, cite a fonte aqui e atualize o teste correspondente.
+Os dados ficam em `data/*.csv` (lidos por `data.py`). Ao alterar uma tabela, cite a fonte aqui e atualize o teste
+correspondente.
 Para gerar de novo `data/rtu_channel_rows.csv` a partir do extrato da base e de `data/rtu_rows.csv`:
 
 ```bash
 uv run --no-project python tools/gen_rtu_channel_table.py
 ```
 O app le `data/rtu_channel_rows.csv` direto (embutido no pacote): nao ha copia das linhas no codigo.
-O script e identico nos tres repos.
+O teste usa a mesma juncao do script (`rows_from_db`): uma edicao a mao do CSV ou um extrato novo sem gerar de novo
+falha no teste.
 
 ## Gerar o build e limpar
 
@@ -304,13 +308,13 @@ release saem sempre dos atalhos da raiz.
 ## Validacao
 
 ```bash
-uv run python -m py_compile SCADA_NMR5_tool.py app_info.py analog_chart.py bitbyte_logic.py bitbyte_data.py analog_logic.py table_copy.py display_mode.py theme.py search.py
+uv run python -m py_compile *.py
 uv run ruff check .
 uv run ty check .
-QT_QPA_PLATFORM=offscreen uv run pytest tests
+uv run pytest tests
 ```
 
-`tests/test_ui_smoke.py` abre a janela em modo offscreen (menus, abas, temas, calculadora, grafico, conversor,
+`tests/conftest.py` poe o Qt em modo offscreen; `tests/test_ui_smoke.py` abre a janela (menus, abas, temas, calculadora, grafico, conversor,
 tabelas, copiar, busca); `tests/test_theme.py` confere as paletas e o contraste dos 7 temas. Os mesmos comandos rodam no GitHub Actions (`.github/workflows/ci.yml`).
 
 ## Versao
@@ -318,21 +322,26 @@ tabelas, copiar, busca); `tests/test_theme.py` confere as paletas e o contraste 
 Versao atual do pacote: `2.0.0`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
-`SCADA_NMR5_tool.py` e a linha acima devem repetir o mesmo valor;
+`app_info.py` e a linha acima devem repetir o mesmo valor;
 `tests/test_version.py` falha se algum deles divergir. Historico em `CHANGELOG.md`.
 
 ## Arquivos principais
 
-- `SCADA_NMR5_tool.py`: janela PyQt6 (menus, temas, as cinco abas, tabelas).
-- `analog_chart.py`: grafico da escala (o pequeno da aba e a janela grande).
-- `bitbyte_logic.py`: regras e textos do conversor BITBYT/PNTNO (SDRM Secao 21), iguais nos 5 apps.
-- `analog_logic.py`: calculadora analogica BIAS/SCALE (base: `indicador_v1.12.py` do repo
+Os modulos tem os nomes dos arquivos do app Rust (`src/<nome>.rs`):
+
+- `SCADA_NMR5_tool.py` (Rust `main.rs`): janela principal PyQt6 (menus, temas, as cinco abas, tabelas).
+- `app_info.py` (Rust `lib.rs`): nome, versao, links, rotulo do build e log de erro.
+- `analog.py`: calculadora analogica BIAS/SCALE (base: `indicador_v1.12.py` do repo
   `RawCountsBIASscale`).
-- `bitbyte_data.py`: leitura das tabelas de `data/`, cabecalhos, cores, grupos de cabos e ordenacao das linhas.
+- `bitbyte.py`: regras e textos do conversor BITBYTE/PNTNO (SDRM Secao 21), iguais nos 5 apps.
+- `chart.py`: grafico da escala (o pequeno da aba e a janela grande).
+- `data.py`: leitura das tabelas de `data/`, cabecalhos, cores, grupos de cabos e ordenacao das linhas.
+- `display.py`: modo de exibicao no Linux (X11 primeiro, Wayland como reserva) e o texto do aviso.
 - `search.py`: busca da tabela de UTRs (sem diferenca de maiusculas e acentos).
-- `table_copy.py`: copiar valor, linha ou tabela, comum a todas as tabelas.
-- `display_mode.py`: modo de exibicao no Linux (X11 primeiro, Wayland como reserva) e o texto do aviso.
 - `theme.py`: os 7 temas (paleta com os papeis do app Rust) e o tema na tela.
+- `about.py`, `guide_window.py`, `notice.py`: janelas Sobre, Guia NMR5 e aviso do Linux.
+- `ui.py`: funcoes de widget comuns a essas janelas e a principal (no Rust ficam em `main.rs`).
+- `table_copy.py`: copiar valor, linha ou tabela, comum a todas as tabelas.
 - `style.qss`: folha de estilo do app, preenchida com as cores da paleta do tema.
 - `data/*.csv`: as tabelas, embutidas no app (iguais aos CSV dos apps Rust e C++).
 - `tests/`: testes (`pytest`); `test_version.py` confere versao, nomes e manifesto de ferramentas.

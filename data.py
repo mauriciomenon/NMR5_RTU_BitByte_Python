@@ -2,7 +2,7 @@ import csv
 import re
 from pathlib import Path
 
-from bitbyte_logic import NO_VALUE
+from bitbyte import NO_VALUE
 
 RTU_HEADERS = ["UTR", "SOM", "Logic", "Link", "Localização", "Unidade", "Cota [m]", "Eixo"]
 
@@ -100,7 +100,7 @@ def cell_kind(text):
     return NUMBER_CELL if NUMBER_PATTERN.fullmatch(text) else TEXT_CELL
 
 
-# Copy of data/rtu_channel_rows.csv (made by tools/gen_rtu_channel_table.py); tests/test_rtu_tables.py compares both.
+# Headers of the channel table, one per column of data/rtu_channel_rows.csv (tools/gen_rtu_channel_table.py).
 RTU_CHANNEL_HEADERS = [
     "UTR",
     "Logic",
@@ -141,7 +141,7 @@ def channel_tip(row):
 DATA_DIR = Path(__file__).with_name("data")
 
 
-def table_rows(file_name):
+def parse_csv(file_name):
     """Data rows of a built-in table CSV (header line dropped; fields trimmed, blank lines skipped), as the Rust
     app's parse_csv. A missing or broken file is a packaging error and stops the app with its message."""
     with open(DATA_DIR / file_name, encoding="utf-8-sig", newline="") as handle:
@@ -150,12 +150,12 @@ def table_rows(file_name):
 
 
 def rtu_rows():
-    return table_rows("rtu_rows.csv")
+    return parse_csv("rtu_rows.csv")
 
 
 def channel_rows():
-    return table_rows("rtu_channel_rows.csv")
+    return parse_csv("rtu_channel_rows.csv")
 
 
 def cable_rows():
-    return table_rows("cable_rows.csv")
+    return parse_csv("cable_rows.csv")

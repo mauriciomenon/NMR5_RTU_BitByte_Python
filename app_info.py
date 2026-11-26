@@ -8,7 +8,8 @@ import traceback
 from datetime import date, datetime
 from pathlib import Path
 
-# APP_NAME is the Qt application name (settings/data paths): it must not change. APP_TITLE is what the user sees.
+# Qt application name (QCoreApplication); the settings file is named by SETTINGS_ORG and APP_SLUG, not by it.
+# APP_TITLE is what the user sees.
 APP_NAME = "NMR5 RTU"
 APP_TITLE = "NMR5 RTU BitByte (Python)"
 APP_SLUG = "nmr5-rtu-bitbyte-python"
@@ -68,7 +69,7 @@ def append_log(folder, report):
         with open(folder / LOG_FILE, "a", encoding="utf-8") as log:
             log.write(report + "\n")
     except OSError as error:
-        print(f"log not written: {error}", file=sys.stderr)
+        print(f"log nao gravado: {error}", file=sys.stderr)
 
 
 def log_error(text, echo=True):

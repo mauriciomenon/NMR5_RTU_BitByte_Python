@@ -1,11 +1,8 @@
 """Cable color table must match the source document 6006-DC-7199-E R1 (Itaipu, TADMIC/SCADA)."""
 
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from bitbyte_data import cable_rows
+from data import cable_rows
 
 # (pairs, conductor numbers, group, ring color) for the grouped rows, as printed in the document.
 DOC_GROUP_ROWS = [

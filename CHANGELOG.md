@@ -42,9 +42,9 @@ Interface nova, a mesma do app Rust 1.0.0.
 - Grupos de cabos: a dica muda com o estado ("Abrir os 9 condutores do grupo" / "Fechar o grupo").
 - `Copiar` sem nada selecionado nao copia mais uma celula invisivel; `Limpar` tira a selecao de todas as tabelas.
 - Linux: a coluna UTR de Canais e Protocolos cortava o "*" de UTR506-1 (a largura nao contava o "*").
-- Janela do grafico independente, como no app Rust: minimiza, maximiza e pode ficar atras da principal; fundo e
-  espacamentos do app Rust. Moldura e tracejados do grafico e borda dos quadradinhos de cor dos Cabos na cor de
-  linha do tema.
+- Janela do grafico independente, como no app Rust: minimiza, maximiza e pode ficar atras da principal; abre
+  centralizada na principal, como o Guia; fundo e espacamentos do app Rust. Moldura e tracejados do grafico e
+  borda dos quadradinhos de cor dos Cabos na cor de linha do tema.
 - Links legiveis (Sobre, aviso do Linux): Azul #5fa8ff e Cinza #2d4a63 (tambem o quadradinho do tema).
 - Gruvbox: celula selecionada com fundo #504945 (amarelo legivel, 5,2:1; era 3,8:1).
 - Tabelas de UTRs, canais e cabos lidas so dos CSV embutidos no app, como no app Rust. Removido: CSV externo em
@@ -68,7 +68,8 @@ Interface nova, a mesma do app Rust 1.0.0.
   dentro e fora da escala.
 - Aviso "Modo de exibição" do Linux com acentos.
 - Guia NMR5 sem o nome nem a data da copia do banco.
-- Sobre: "Versao 2.0.0 - commit <hash completo> - <data>" no build oficial e "Versao 2.0.0 - dev" fora dele.
+- Sobre: "Versao 2.0.0 - commit <hash completo> - <data>" no build oficial, numa linha so (janela de 600 px, como
+  no app Rust; a data era cortada) e "Versao 2.0.0 - dev" fora dele.
 - Ajuda > Guia no navegador abre o guia no navegador padrao.
 - Texto selecionado nos campos com a cor de selecao do tema, como no app Rust (era um azul fixo, cerca de 2:1 nos
   temas escuros).
@@ -78,7 +79,17 @@ Interface nova, a mesma do app Rust 1.0.0.
   "Selecionar tudo" e "Copiar tabela").
 - Erros inesperados e avisos tambem vao para `nmr5-rtu-bitbyte-python-erro.log` (Windows `%LOCALAPPDATA%\NMR5`,
   Linux e macOS `$XDG_STATE_HOME/nmr5` ou `~/.local/state/nmr5`), como no app Rust: o exe sem console perdia todo
-  erro. Um erro inesperado numa acao vai para o log e o app segue; so um erro critico (falta de memoria) fecha o app.
+  erro. Um erro inesperado numa acao vai para o log e o app segue; so um erro critico (falta de memoria ou
+  invariante quebrada) fecha o app, mesmo quando o proprio log falha. Tambem vao para o log os avisos do Qt (folha
+  de estilo invalida, arquivo do guia ausente) e um erro ao carregar o Qt numa maquina sem a DLL.
+- Linux: o comentario do menu de aplicativos e a descricao do `.deb` sao a frase do `Sobre` ("Conversão
+  BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5."), como no app Rust; antes diziam BITBYT,
+  "Raw Counts" e nao tinham acento.
+- Linux: com `QT_QPA_PLATFORM` escolhido pelo usuario, a abertura nao consulta mais o servidor X (um `DISPLAY`
+  remoto sem resposta podia segurar a abertura).
+- Aviso "Modo de exibição": OK na cor primaria e nome da distro na cor dos rotulos, como no Sobre e no app Rust.
+- Grafico: so o botao esquerdo arrasta o ponto vermelho, como no app Rust.
+- Busca: o leitor de tela le "Buscar na tabela", o texto da tela (lia "Pesquisar").
 - Ordenar uma tabela ou abrir e fechar um grupo de cabos tira a selecao (as linhas mudam de lugar), como no app
   Rust; valores iguais ficam na ordem dos dados nos dois sentidos.
 - Copiar linhas e tabelas usa o fim de linha do sistema (Windows CRLF, antes LF; Linux e macOS LF), como o app Rust.

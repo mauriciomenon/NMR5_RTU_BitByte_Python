@@ -20,15 +20,14 @@ def read(name: str) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-def main() -> int:
+def rows_from_db(app_utrs: list[str]) -> list[dict[str, str]]:
+    """The rows of data/rtu_channel_rows.csv (COLUMNS) for the UTRs of the app table, from the database extract
+    (tests/test_rtu_tables.py compares them with the CSV); ValueError names the UTRs missing in RANGER_SORTU."""
     rtus = {row["RTUNAM"]: row for row in read("RANGER_SORTU.csv")}
     channels = {row["CHANUM"]: row for row in read("RANGER_SOPCP.csv")}
-    with open(ROOT / sys.argv[1] if len(sys.argv) > 1 else ROOT / "data" / "rtu_rows.csv", encoding="utf-8") as h:
-        app_utrs = [row["utr"] for row in csv.DictReader(h)]
     missing = [utr for utr in app_utrs if utr not in rtus]
     if missing:
-        print(f"UTRs of the app table not found in RANGER_SORTU: {missing}", file=sys.stderr)
-        return 1
+        raise ValueError(f"UTRs of the app table not found in RANGER_SORTU: {missing}")
     out_rows = []
     for utr in app_utrs:
         rtu = rtus[utr]
@@ -48,6 +47,17 @@ def main() -> int:
             "ip": channel.get("UDPIPA", "") if tcp else "",
             "porta": channel.get("UDPRSK", "") if tcp else "",
         })
+    return out_rows
+
+
+def main() -> int:
+    with open(ROOT / sys.argv[1] if len(sys.argv) > 1 else ROOT / "data" / "rtu_rows.csv", encoding="utf-8") as h:
+        app_utrs = [row["utr"] for row in csv.DictReader(h)]
+    try:
+        out_rows = rows_from_db(app_utrs)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 1
     out = ROOT / "data" / "rtu_channel_rows.csv"
     with open(out, "w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=COLUMNS, lineterminator="\n")

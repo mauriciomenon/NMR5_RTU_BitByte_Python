@@ -5,11 +5,11 @@ window, where the red point can be dragged along the line."""
 from dataclasses import dataclass
 
 from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 import theme
-from analog_logic import (
+from analog import (
     FIELD_LABELS,
     INVALID_SCALE,
     RAW_MAX,
@@ -20,6 +20,7 @@ from analog_logic import (
     scada_value,
 )
 from app_info import sub_window_title
+from ui import rule
 
 # Plot size in the chart window; height of the small chart beside the fields.
 W, H = 760, 400
@@ -142,7 +143,8 @@ class ChartWidget(QWidget):
 
     def mousePressEvent(self, e):
         g = self.geometry_now()
-        if self.full and e is not None and g is not None and g.current is not None:
+        # Only the left button drags, as the Rust chart.
+        if self.full and e is not None and e.button() == Qt.MouseButton.LeftButton and g is not None and g.current:
             at = e.position()
             self.dragging = abs(at.x() - g.x(g.current[0])) <= GRAB and abs(at.y() - g.y(g.current[1])) <= GRAB
 
@@ -227,8 +229,9 @@ class ChartWidget(QWidget):
         painter.setFont(font)
         center, right = Qt.AlignmentFlag.AlignHCenter, Qt.AlignmentFlag.AlignRight
         # "INT16" and "mA" end just left of the first tick label, so they never overlap a long first number.
-        first_chars = max(len(str(labeled[0][0])), len(fmt4(labeled[0][2])))
-        names_right = max(LEFT - first_chars * axis_px * 0.6 / 2 - 12, 0)
+        metrics = QFontMetricsF(font)
+        first = max(metrics.horizontalAdvance(str(labeled[0][0])), metrics.horizontalAdvance(fmt4(labeled[0][2])))
+        names_right = max(LEFT - first / 2 - 12, 0)
         top = y1 + 6
         painter.drawText(QRectF(0, top, names_right, row_gap), right, "INT16")
         painter.setPen(muted)
@@ -285,10 +288,7 @@ class ChartWindow(QWidget):
         layout.addLayout(body)
         self.chart = ChartWidget(calc, full=True)
         body.addWidget(self.chart, 0, Qt.AlignmentFlag.AlignHCenter)
-        separator = QFrame()
-        separator.setObjectName("sectionLine")
-        separator.setFixedHeight(1)
-        body.addWidget(separator)
+        body.addWidget(rule())
         # Three groups a tab apart on each line.
         self.summary = [QLabel() for _ in range(3)]
         self.value = [QLabel() for _ in range(3)]

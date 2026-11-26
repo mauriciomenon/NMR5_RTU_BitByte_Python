@@ -1,12 +1,8 @@
 """RTU table, channel/protocol table and the cable groups, as read from the CSV files built into the app."""
 
-import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-
-from bitbyte_data import (
+from data import (
     CABLE_GROUP_RINGS,
     CODE_CELL,
     EMPTY_CELL,
@@ -18,12 +14,13 @@ from bitbyte_data import (
     cable_shown,
     cell_kind,
     channel_rows,
+    parse_csv,
     rtu_rows,
     sort_key,
     sorted_rows,
-    table_rows,
 )
 from search import fold, matching_rows
+from tools.gen_rtu_channel_table import read, rows_from_db
 
 
 def test_rtu_table_has_66_rows_ending_with_semd() -> None:
@@ -33,24 +30,28 @@ def test_rtu_table_has_66_rows_ending_with_semd() -> None:
     assert rows[-1] == ["SEMD3", "-", "105", "72", "-", "-", "-", "-"]
 
 
-def test_channel_table_rows() -> None:
+def test_channel_table_is_the_database_join() -> None:
+    # External reference: the SCADA database extract in docs/banco_scada, joined as the generator of the CSV does.
     rows = channel_rows()
     assert len(rows) == 66 and all(len(row) == len(RTU_CHANNEL_HEADERS) == 10 for row in rows)
-    assert [row[0] for row in rows] == [row[0] for row in rtu_rows()]
-    by_utr = {row[0]: row for row in rows}
-    assert by_utr["UTR501"] == ["UTR501", "1", "1", "129", "1", "IEC 60870-5-101", "PCI", "19200", "", ""]
-    utr506 = by_utr["UTR506"]
-    assert (utr506[2], utr506[4], utr506[5], utr506[6]) == ("73", "1", "IEC 60870-5-104", "TCP")
-    assert utr506[7:] == ["", "172.31.93.14", "2404"]
-    assert by_utr["UTR506-1"][8] == "172.31.93.56"
-    assert by_utr["SEMD3"][1:3] == ["105", "71"]
+    assert rows == [list(row.values()) for row in rows_from_db([row[0] for row in rtu_rows()])]
+    # IP and port only on the IEC 104 (TCP) channels.
+    assert [row[0] for row in rows if row[8]] == ["UTR506", "UTR506-1"]
+
+
+def test_logic_and_link_are_the_database_rtunum_and_phyadd() -> None:
+    rtus = {row["RTUNAM"]: row for row in read("RANGER_SORTU.csv")}
+    # UTR506-1 (IEC 104) keeps its historic Link 48 (owner decision, as the Java app); its database address is 1.
+    kept = {"UTR506-1": "48"}
+    for utr, _som, logic, link, *_rest in rtu_rows():
+        assert (logic, link) == (rtus[utr]["RTUNUM"], kept.get(utr, rtus[utr]["PHYADD"])), utr
 
 
 def test_csv_reading_as_the_rust_parse_csv(tmp_path: Path, monkeypatch) -> None:
     # BOM, quoted decimal comma, spaces around fields and blank lines, as an Excel-saved file.
     (tmp_path / "t.csv").write_text('﻿utr,cota\n UTR9 ,"127,6"\n\n,\n', encoding="utf-8")
-    monkeypatch.setattr("bitbyte_data.DATA_DIR", tmp_path)
-    assert table_rows("t.csv") == [["UTR9", "127,6"]]
+    monkeypatch.setattr("data.DATA_DIR", tmp_path)
+    assert parse_csv("t.csv") == [["UTR9", "127,6"]]
 
 
 def test_cable_groups_expand_to_the_document_rows() -> None:

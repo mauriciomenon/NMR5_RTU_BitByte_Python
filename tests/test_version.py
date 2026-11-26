@@ -1,11 +1,9 @@
 import hashlib
 import re
-import sys
 import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
 
 import app_info
 
@@ -47,7 +45,7 @@ def test_error_log_creates_its_folder_and_appends(tmp_path, monkeypatch, capsys)
     assert err.startswith("primeiro\n") and err.rstrip().endswith("ValueError: segundo")
     # A folder that cannot be created (a file is in the way): said on stderr, the app goes on.
     app_info.append_log(folder / "nmr5-rtu-bitbyte-python-erro.log" / "x", "nada")
-    assert "log not written" in capsys.readouterr().err
+    assert "log nao gravado" in capsys.readouterr().err
 
 
 def test_license_is_gpl_2_or_later_everywhere():
@@ -89,12 +87,12 @@ def test_names_match_everywhere():
     assert app_info.APP_SLUG == slug
     assert app_info.APP_TITLE == display
     assert app_info.APP_URL == "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python"
-    # Qt application name: settings and data paths depend on it, so the rename must not touch it.
-    assert app_info.APP_NAME == "NMR5 RTU"
 
     common = read("scripts/python/lib/build_common.sh")
     assert f'app_slug="{slug}"\n' in common
     assert f'app_display_name="{display}"\n' in common
+    # The Linux menu comment and the .deb description are the function line of Sobre, as in the Rust app.
+    assert f'app_function="{app_info.APP_FUNCTION}"\n' in common
     w11 = read("scripts/python/build_python_w11.ps1")
     assert f'$Slug = "{slug}"' in w11
     assert f'$DisplayName = "{display}"' in w11

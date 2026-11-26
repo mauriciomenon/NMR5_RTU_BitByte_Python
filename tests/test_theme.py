@@ -1,9 +1,6 @@
 """Themes: the 7 palettes of the Rust app (theme.rs), readable in each, and the style sheet they fill."""
 
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import theme
 
