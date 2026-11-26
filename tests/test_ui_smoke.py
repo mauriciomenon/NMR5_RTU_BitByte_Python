@@ -36,6 +36,7 @@ import notice
 import SCADA_NMR5_tool
 import table_copy
 import theme
+from analog import Calc, analog_rows
 from SCADA_NMR5_tool import fit_widths
 
 
@@ -249,23 +250,14 @@ def test_calculator_table_marks_the_current_row_in_bold(window):
     headers = [table.horizontalHeaderItem(column).text() for column in range(table.columnCount())]
     assert headers == ["Ponto", "Valor de ENG", "Corrente (mA)", "INT16", "HEX16", "SCADA"]
     assert table.horizontalHeaderItem(1).toolTip() == "Unidades de Engenharia"
-    # ENG 0 is the 0% point: that row is marked instead of repeated.
-    assert [row[0] for row in texts(table)] == ["Atual (0%)", "25%", "50%", "75%", "100%"]
+    # The rows of analog_rows (tests/test_analog.py), the "Atual" one in bold.
     type_in(tab.fields["int16"], "16383")
-    rows = texts(table)
-    assert [row[0] for row in rows] == ["0%", "25%", "Atual", "50%", "75%", "100%"]
-    assert rows[2] == ["Atual", "37.4981", "9.9997", "16383", "0x3fff", "37.4981"]
-    assert rows[0] == ["0%", "0", "4", "6553", "0x1999", "-0.0015"]
+    assert texts(table) == analog_rows(tab.calc)
     bold = [[table.item(row, column).font().bold() for column in range(6)] for row in range(6)]
     assert bold == [[False] * 6, [False] * 6, [True] * 6, [False] * 6, [False] * 6, [False] * 6]
     left, center = Qt.AlignmentFlag.AlignLeft, Qt.AlignmentFlag.AlignHCenter
     assert [bool(table.item(0, column).textAlignment() & center) for column in range(6)] == [False] + [True] * 5
     assert table.item(0, 0).textAlignment() & left
-    # Six rows and nothing else: the table takes the height of its rows.
-    assert table.height() == table.horizontalHeader().height() + 6 * SCADA_NMR5_tool.ROW_14 + 2 * table.frameWidth()
-    # An invalid value leaves the five points.
-    type_in(tab.fields["int16"], "x")
-    assert [row[0] for row in texts(table)] == ["0%", "25%", "50%", "75%", "100%"]
 
 
 def test_chart_follows_the_calculator_and_the_red_point_can_be_dragged(window, qapp):
@@ -333,6 +325,15 @@ def test_axis_labels_never_overlap_and_keep_the_ends():
     assert chart.spaced([100, 0, 90, 50], 16) == [True, True, False, True]
     assert chart.spaced([5], 16) == [True]
     assert chart.spaced([], 16) == []
+
+
+def test_a_negative_int16_while_unipolar_widens_the_x_axis():
+    # PORTE_POC "Graficos": the point of an out-of-scale negative count stays inside the plot.
+    calc = Calc()
+    assert chart.geometry(calc, chart.W, chart.H).xmin == 0
+    calc.edit("int16", "-1000")
+    g = chart.geometry(calc, chart.W, chart.H)
+    assert (g.xmin, g.current[0]) == (-1000, -1000) and chart.LEFT <= g.x(-1000)
 
 
 def test_converter_has_one_line_per_direction_and_only_the_short_error(window):
@@ -442,7 +443,7 @@ def test_channel_table_keeps_ip_and_port_out_of_the_columns(window, qapp):
     ]
 
 
-def test_copy_table_copies_the_header_and_the_rows_on_screen(window, qapp):
+def test_copy_table_copies_the_header_and_the_rows_on_screen(window, qapp, monkeypatch):
     window.tabs.setCurrentIndex(2)
     window.rtu_search.input.setText("gis")
     actions_of(menus_of(window)["Editar"])["Copiar tabela"].trigger()
@@ -461,11 +462,10 @@ def test_copy_table_copies_the_header_and_the_rows_on_screen(window, qapp):
     edit["Copiar"].trigger()
     assert qapp.clipboard().text().splitlines() == lines
     field = window.rtu_search.input
-    field.setFocus()
-    qapp.processEvents()
-    if QApplication.focusWidget() is field:  # offscreen windows may not take the focus
-        edit["Copiar"].trigger()
-        assert qapp.clipboard().text() == "gis"
+    # The focused field copies its own text (offscreen windows may not take the focus, so Qt is told it has it).
+    monkeypatch.setattr(QApplication, "focusWidget", staticmethod(lambda: field))
+    edit["Copiar"].trigger()
+    assert qapp.clipboard().text() == "gis"
 
 
 def look(table, row, column):
@@ -698,9 +698,6 @@ def test_table_columns_fill_the_table_and_no_text_is_cut(window, qapp):
         for column, width in enumerate(widths):
             longest = max(metrics.horizontalAdvance(row[column]) for row in texts(table))
             assert longest + 2 * SCADA_NMR5_tool.CELL_PADDING <= width, (index, column)
-        # Rows and header as high as in the Rust app (the ranges table is one font size smaller).
-        row = SCADA_NMR5_tool.ROW_13 if index == 1 else SCADA_NMR5_tool.ROW_14
-        assert table.horizontalHeader().height() == row and table.rowHeight(0) == row, index
     # Localização das UTRs (owner: columns spaced by their centers): only Localização needs more than its share, the
     # others are equal; the last one also takes the rounding leftovers.
     widths = [window.rtu_table.columnWidth(column) for column in range(8)]

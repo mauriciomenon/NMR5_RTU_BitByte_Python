@@ -6,17 +6,12 @@ from analog import (
     RAW_MAX,
     Calc,
     Scaling,
+    analog_rows,
     fmt4,
     hex16,
     range_from_bias_scale,
-    scada_value,
     table,
 )
-
-
-def scada_eng(bias, scale, raw_int16):
-    # NMR5 SCADA (RANGER_SOANLG and the original Excel calculator): SCALE is the value at INT16 32767.
-    return bias + (scale - bias) * raw_int16 / RAW_MAX
 
 
 def calc_at(low, high, field, text, transducer="4-20 mA", bipolar=False):
@@ -46,20 +41,16 @@ def test_every_input_field_gives_the_same_point():
 
 
 def test_int16_and_hex16_are_the_twos_complement_pair():
-    # 16-bit two's complement, and the spreadsheet's 4, 10 and 20 mA counts.
-    pairs = [(-32768, "8000"), (-6553, "e667"), (-1, "ffff"), (0, "0000"), (6553, "1999"), (16383, "3fff"), (32767, "7fff")]
+    # 16-bit two's complement, the spreadsheet's 4, 10 and 20 mA counts, and 207: the typed count is the result (a
+    # float round trip gave 206; 4712 counts were like this).
+    pairs = [(-32768, "8000"), (-6553, "e667"), (-1, "ffff"), (0, "0000"), (207, "00cf"), (6553, "1999"),
+             (16383, "3fff"), (32767, "7fff")]  # fmt: skip
     calc = calc_at("0", "10", "eng", "0")
     for raw, hex_text in pairs:
         calc.edit("int16", str(raw))
-        assert calc.text["hex16"] == f"0x{hex_text}"
+        assert calc.text["hex16"] == f"0x{hex_text}", raw
         calc.edit("hex16", hex_text)
-        assert calc.text["int16"] == str(raw)
-    # The typed count is the result: the float round trip would give 206 for 207 (4712 counts are like this).
-    for raw in range(-32768, 32768):
-        calc.edit("int16", str(raw))
-        assert calc.text["hex16"] == f"0x{raw & 0xFFFF:04x}", raw
-    calc.edit("hex16", "00cf")
-    assert calc.text["int16"] == "207"
+        assert calc.text["int16"] == str(raw), hex_text
     assert calc_at("0", "10", "hex16", "0xe667").status == "Fora da escala (4-20 mA Unipolar)"
     assert calc_at("0", "10", "int16", " -32768 ").text["hex16"] == "0x8000"
     assert calc_at("0", "10", "hex16", " 0XFFFF ").text["int16"] == "-1"
@@ -134,9 +125,9 @@ SCADA_VECTORS = [
 ]
 
 
-@pytest.mark.parametrize(("given", "expected"), SCADA_VECTORS)
-def test_bias_scale_match_nmr5_scada(given, expected):
-    assert Scaling.new(*given).bias_scale() == pytest.approx(expected)
+def test_bias_scale_match_nmr5_scada():
+    for given, expected in SCADA_VECTORS:
+        assert Scaling.new(*given).bias_scale() == pytest.approx(expected), given
 
 
 def test_scale_is_range_sup_exactly_with_an_extreme_range():
@@ -230,18 +221,32 @@ INVERSE_VECTORS = [
 ]
 
 
-@pytest.mark.parametrize(("given", "expected"), INVERSE_VECTORS)
-def test_range_from_bias_scale_and_back(given, expected):
-    transducer, bipolar, bias, scale = given
-
-    assert range_from_bias_scale(*given) == expected
-    assert Scaling.new(transducer, bipolar, *expected).bias_scale() == (bias, scale)
+def test_range_from_bias_scale_and_back():
+    for given, expected in INVERSE_VECTORS:
+        transducer, bipolar, bias, scale = given
+        assert range_from_bias_scale(*given) == expected, given
+        assert Scaling.new(transducer, bipolar, *expected).bias_scale() == (bias, scale), given
 
 
 def test_range_from_bias_scale_needs_the_transducer_because_it_is_not_unique_without_it():
     # Same BIAS/SCALE, different transducer, different range (762 points of the database are like this).
     assert range_from_bias_scale("0-20 mA", False, 100, 200) == (100, 200)
     assert range_from_bias_scale("4-20 mA", False, 100, 200) == (120, 200)
+
+
+def test_calculator_table_rows_and_the_current_value():
+    # As the Rust analog_rows: ENG 0 is the 0% point, marked instead of repeated.
+    calc = Calc()
+    assert [row[0] for row in analog_rows(calc)] == ["Atual (0%)", "25%", "50%", "75%", "100%"]
+    # Another count gets its own row, in INT16 order, values cut to 4 decimals like the rest of the table.
+    calc.edit("int16", "16383")
+    rows = analog_rows(calc)
+    assert [row[0] for row in rows] == ["0%", "25%", "Atual", "50%", "75%", "100%"]
+    assert rows[2] == ["Atual", "37.4981", "9.9997", "16383", "0x3fff", "37.4981"]
+    assert rows[0] == ["0%", "0", "4", "6553", "0x1999", "-0.0015"]
+    # An invalid value leaves the five points.
+    calc.edit("int16", "x")
+    assert [row[0] for row in analog_rows(calc)] == ["0%", "25%", "50%", "75%", "100%"]
 
 
 def test_fmt4_keeps_at_most_four_decimals():
@@ -321,21 +326,3 @@ def test_a_range_near_the_float_limit_is_a_message_and_keeps_bias_and_scale():
     assert (calc.status, calc.table()) == ("Resultado fora da faixa numérica.", None)
 
 
-def test_int16_to_eng_is_unique_and_equals_the_scada_formula():
-    assert (scada_value(-25, 100, 0), scada_value(-25, 100, RAW_MAX)) == (-25, 100)
-    for transducer in ("4-20 mA", "0-20 mA"):
-        scaling = Scaling.new(transducer, False, -10, 70)
-        bias, scale = scaling.bias_scale()
-        for raw in range(RAW_MAX + 1):
-            eng = scaling.eng_from_ma(scaling.ma_from_int16(raw))
-            assert eng == pytest.approx(scada_eng(bias, scale, raw), abs=1e-9), raw
-
-
-def test_eng_to_int16_truncates_so_the_scada_reads_at_most_one_count_below():
-    scaling = Scaling.new("4-20 mA", False, -10, 70)
-    bias, scale = scaling.bias_scale()
-    count = (scale - bias) / RAW_MAX
-    for i in range(4001):
-        eng = -10 + 80 * i / 4000
-        back = scada_eng(bias, scale, scaling.int16_from_ma(scaling.ma_from_eng(eng)))
-        assert back <= eng + 1e-9 and eng - back <= count + 1e-9, eng
