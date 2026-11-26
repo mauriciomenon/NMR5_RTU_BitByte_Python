@@ -87,6 +87,8 @@ def test_non_numbers_are_refused_with_the_field_name():
             assert (calc.status, calc.text[field]) == (f"{name} inválido.", bad), (field, bad)
     assert calc_at("0", "10", "ma", "nan").status == "Corrente (mA) inválida."
     assert calc_at("0", "0.00000000001", "eng", "1" + "0" * 308).status == "Resultado fora da faixa numérica."
+    # 16e305 mA is a float, its count (x 32767 / 20) is not: the same message, no exception.
+    assert calc_at("0", "1", "eng", "1" + "0" * 305).status == "Resultado fora da faixa numérica."
 
 
 def test_int16_and_hex16_out_of_range_are_refused():

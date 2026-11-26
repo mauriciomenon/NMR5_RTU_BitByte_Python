@@ -286,6 +286,7 @@ class Calc:
                 self.source = field
             self._recompute()
         except OverflowError:
+            # A finite current whose count is past the float limit: int() of an infinite count.
             self.status = OUT_OF_NUMBERS
         except ValueError as exc:
             self.status = str(exc)
@@ -331,7 +332,7 @@ class Calc:
         """The 5 table rows (TableRow), or None while the range is invalid."""
         try:
             return table(self.scaling())
-        except (ValueError, OverflowError):
+        except ValueError:
             return None
 
     def int16(self):
