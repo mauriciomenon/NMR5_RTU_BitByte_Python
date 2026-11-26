@@ -1130,7 +1130,7 @@ class App(QMainWindow):
         # A settings file that cannot be written only loses the choice (as the Rust app, which logs it).
         self.settings.sync()
         if self.settings.status() != QSettings.Status.NoError:
-            log_error(f"theme not saved: {self.settings.fileName()}")
+            log_error(f"tema: {self.settings.fileName()}: nao gravado")
 
     def cycle_theme(self):
         keys = list(theme.THEMES)

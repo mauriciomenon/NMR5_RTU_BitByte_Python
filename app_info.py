@@ -69,7 +69,7 @@ def append_log(folder, report):
         with open(folder / LOG_FILE, "a", encoding="utf-8") as log:
             log.write(report + "\n")
     except OSError as error:
-        print(f"log not written: {error}", file=sys.stderr)
+        print(f"log nao gravado: {error}", file=sys.stderr)
 
 
 def log_error(text, echo=True):

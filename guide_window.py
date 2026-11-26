@@ -80,4 +80,4 @@ def open_in_browser():
     """The same guide in the default browser (Ajuda > Guia no navegador and the button of the guide window)."""
     page = GUIDE_DIR / "guia.html"
     if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(page))):
-        log_error(f"Guia NMR5: no browser opened {page}")
+        log_error(f"guia no navegador: {page}: nenhum navegador abriu")

@@ -45,7 +45,7 @@ def test_error_log_creates_its_folder_and_appends(tmp_path, monkeypatch, capsys)
     assert err.startswith("primeiro\n") and err.rstrip().endswith("ValueError: segundo")
     # A folder that cannot be created (a file is in the way): said on stderr, the app goes on.
     app_info.append_log(folder / "nmr5-rtu-bitbyte-python-erro.log" / "x", "nada")
-    assert "log not written" in capsys.readouterr().err
+    assert "log nao gravado" in capsys.readouterr().err
 
 
 def test_license_is_gpl_2_or_later_everywhere():
