@@ -309,10 +309,10 @@ release saem sempre dos atalhos da raiz.
 uv run python -m py_compile *.py
 uv run ruff check .
 uv run ty check .
-QT_QPA_PLATFORM=offscreen uv run pytest tests
+uv run pytest tests
 ```
 
-`tests/test_ui_smoke.py` abre a janela em modo offscreen (menus, abas, temas, calculadora, grafico, conversor,
+`tests/conftest.py` poe o Qt em modo offscreen; `tests/test_ui_smoke.py` abre a janela (menus, abas, temas, calculadora, grafico, conversor,
 tabelas, copiar, busca); `tests/test_theme.py` confere as paletas e o contraste dos 7 temas. Os mesmos comandos rodam no GitHub Actions (`.github/workflows/ci.yml`).
 
 ## Versao
@@ -342,7 +342,8 @@ Os modulos tem os nomes dos arquivos do app Rust (`src/<nome>.rs`):
 - `table_copy.py`: copiar valor, linha ou tabela, comum a todas as tabelas.
 - `style.qss`: folha de estilo do app, preenchida com as cores da paleta do tema.
 - `data/*.csv`: as tabelas, embutidas no app (iguais aos CSV dos apps Rust e C++).
-- `tests/`: testes (`pytest`); `test_version.py` confere versao, nomes e manifesto de ferramentas.
+- `tests/`: testes (`pytest`, um arquivo por modulo); `test_version.py` confere versao, nomes e manifesto de
+  ferramentas.
 - `scripts/python/`: scripts de build; `tools/sfx/`: launcher do arquivo unico (igual nos tres repos);
   `tools/versions.env`: versoes fixadas.
 - `assets/`: icones; `docs/`: fontes dos dados.
