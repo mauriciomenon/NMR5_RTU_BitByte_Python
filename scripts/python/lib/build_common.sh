@@ -37,6 +37,9 @@ export PYTHONDONTWRITEBYTECODE=1
 app_slug="nmr5-rtu-bitbyte-python"
 # shellcheck disable=SC2034
 app_display_name="NMR5 RTU BitByte (Python)"
+# Linux menu comment and package description: the function line of Sobre (app_info.APP_FUNCTION), as the Rust app.
+# shellcheck disable=SC2034
+app_function="Conversão BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5."
 
 normalize_arch() {
     local raw_arch="${1:-$(uname -m)}"
@@ -127,7 +130,7 @@ stage_linux_root() {
         "[Desktop Entry]" \
         "Type=Application" \
         "Name=$app_display_name" \
-        "Comment=Conversao BITBYT/PNTNO, calculo analogico e tabelas de UTRs e cabos (SCADA NMR5)" \
+        "Comment=$app_function" \
         "Exec=$app_slug" \
         "Icon=$app_slug" \
         "Terminal=false" \

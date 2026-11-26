@@ -91,6 +91,8 @@ def test_names_match_everywhere():
     common = read("scripts/python/lib/build_common.sh")
     assert f'app_slug="{slug}"\n' in common
     assert f'app_display_name="{display}"\n' in common
+    # The Linux menu comment and the .deb description are the function line of Sobre, as in the Rust app.
+    assert f'app_function="{app_info.APP_FUNCTION}"\n' in common
     w11 = read("scripts/python/build_python_w11.ps1")
     assert f'$Slug = "{slug}"' in w11
     assert f'$DisplayName = "{display}"' in w11
