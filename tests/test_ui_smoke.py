@@ -457,7 +457,7 @@ def test_channel_table_keeps_ip_and_port_out_of_the_columns(window, qapp):
 
 def test_copy_table_copies_the_header_and_the_rows_on_screen(window, qapp):
     window.tabs.setCurrentIndex(2)
-    window.rtu_tab.search.input.setText("gis")
+    window.rtu_search.input.setText("gis")
     actions_of(menus_of(window)["Editar"])["Copiar tabela"].trigger()
     lines = qapp.clipboard().text().splitlines()
     assert lines[0] == "UTR\tSOM\tLogic\tLink\tLocalização\tUnidade\tCota [m]\tEixo"
@@ -473,7 +473,7 @@ def test_copy_table_copies_the_header_and_the_rows_on_screen(window, qapp):
     edit["Selecionar tudo"].trigger()
     edit["Copiar"].trigger()
     assert qapp.clipboard().text().splitlines() == lines
-    field = window.rtu_tab.search.input
+    field = window.rtu_search.input
     field.setFocus()
     qapp.processEvents()
     if QApplication.focusWidget() is field:  # offscreen windows may not take the focus
@@ -489,7 +489,7 @@ def look(table, row, column):
 
 
 def test_only_the_utr_tab_has_a_search(window, qapp):
-    rtu = window.rtu_tab.search
+    rtu = window.rtu_search
     for tab in (window.channel_tab, window.cable_tab):
         assert tab.search is None and not tab.findChildren(QLineEdit)
     assert not rtu.active.isVisibleTo(rtu)
@@ -541,7 +541,7 @@ def test_tables_select_one_cell_and_fields_copy_their_value(window, qapp):
     table.setCurrentCell(1, 1)
     assert len(table.selectedItems()) == 1
     # Right click on a text field: only "Copiar valor" (the selection, or the whole text), as the Rust app.
-    field = window.rtu_tab.search.input
+    field = window.rtu_search.input
     assert field.contextMenuPolicy() == Qt.ContextMenuPolicy.CustomContextMenu
     field.setText("forca")
     menus = []

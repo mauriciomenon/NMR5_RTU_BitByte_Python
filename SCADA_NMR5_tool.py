@@ -969,9 +969,10 @@ class DigitalTab(QWidget):
 
 
 class TableTab(QWidget):
-    """A tab with one table: optional title, optional search field of the table, the table and one note line."""
+    """A tab with one table: optional title, optional search field (SearchRow) of the table, the table and one note
+    line."""
 
-    def __init__(self, table, title=None, notes=(), search=True):
+    def __init__(self, table, title=None, notes=(), search=None):
         super().__init__()
         self.table = table
         layout = QVBoxLayout(self)
@@ -979,9 +980,9 @@ class TableTab(QWidget):
         layout.setSpacing(8)
         if title:
             layout.addWidget(section(title))
-        self.search = SearchRow(table) if search else None
-        if self.search is not None:
-            layout.addWidget(self.search)
+        self.search = search
+        if search is not None:
+            layout.addWidget(search)
         layout.addWidget(table, 1)
         self.note = note_line(*notes, muted=True)
         layout.addWidget(self.note)
@@ -1012,9 +1013,11 @@ class App(QMainWindow):
         for table in (self.rtu_table, self.cable_table):
             table_copy.install(table)
         table_copy.install(self.channel_table, self.channel_menu_extra)
-        self.rtu_tab = TableTab(self.rtu_table)
-        self.channel_tab = TableTab(self.channel_table, notes=RTU_CHANNEL_NOTES, search=False)
-        self.cable_tab = TableTab(self.cable_table, CABLE_TITLE, search=False)
+        # Only the UTR table has a search (owner 20/11).
+        self.rtu_search = SearchRow(self.rtu_table)
+        self.rtu_tab = TableTab(self.rtu_table, search=self.rtu_search)
+        self.channel_tab = TableTab(self.channel_table, notes=RTU_CHANNEL_NOTES)
+        self.cable_tab = TableTab(self.cable_table, CABLE_TITLE)
         # Table of each tab, in tab order: the Editar menu copies from the one on screen.
         self.tables = (
             self.analog_tab.table,
@@ -1075,7 +1078,7 @@ class App(QMainWindow):
         view_menu.addAction(CHART_NAME, QKeySequence("Ctrl+G"), self.analog_tab.show_chart)
 
         settings_menu = cast(QMenu, menu_bar.addMenu("Configurações"))
-        theme_menu = cast(QMenu, settings_menu.addMenu("Tema"))
+        theme_menu = self.theme_menu = cast(QMenu, settings_menu.addMenu("Tema"))
         theme_group = QActionGroup(self)
         theme_group.setExclusive(True)
         for name, (label, _palette) in theme.THEMES.items():
@@ -1163,8 +1166,7 @@ class App(QMainWindow):
     def reset_all(self):
         self.digital_tab.reset()
         self.analog_tab.reset()
-        if self.rtu_tab.search is not None:
-            self.rtu_tab.search.input.clear()
+        self.rtu_search.input.clear()
         # Every table, as the Rust app: nothing selected is left to copy.
         for table in self.tables:
             table.clearSelection()
@@ -1197,10 +1199,10 @@ def capture_arguments(window):
             entry.returnPressed.emit()
     if (eng := argument("--eng")) is not None:
         window.analog_tab.edit("eng", eng)
-    if (query := argument("--search")) is not None and window.rtu_tab.search is not None:
-        window.rtu_tab.search.input.setText(query)
-        window.rtu_tab.search.select()
-    table = window.tables[window.tabs.currentIndex()]
+    if (query := argument("--search")) is not None:
+        window.rtu_search.input.setText(query)
+        window.rtu_search.select()
+    table = window.current_table()
     header = cast(QHeaderView, table.horizontalHeader())
     for column in (argument("--sort") or "").split(","):
         if column.isdigit() and int(column) < table.columnCount():
@@ -1214,10 +1216,10 @@ def capture_arguments(window):
         cast(QMenuBar, window.menuBar()).setActiveAction(menus[int(menu)])
         if "--themes" in sys.argv:
             opened = cast(QMenu, menus[int(menu)].menu())
-            tema = next((action for action in opened.actions() if action.text() == "Tema"), None)
-            if tema is not None:
+            tema = window.theme_menu.menuAction()
+            if tema in opened.actions():
                 opened.setActiveAction(tema)
-                cast(QMenu, tema.menu()).popup(opened.mapToGlobal(opened.actionGeometry(tema).topRight()))
+                window.theme_menu.popup(opened.mapToGlobal(opened.actionGeometry(tema).topRight()))
     if "--chart" in sys.argv:
         window.analog_tab.show_chart()
     if "--guide" in sys.argv:
