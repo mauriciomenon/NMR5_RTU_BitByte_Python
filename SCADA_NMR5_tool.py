@@ -19,7 +19,9 @@ from PyQt6.QtCore import (
     QSettings,
     QSize,
     Qt,
+    QtMsgType,
     QUrl,
+    qInstallMessageHandler,
 )
 from PyQt6.QtGui import (
     QAction,
@@ -1457,8 +1459,16 @@ def handle_exception(kind, value, tb):
             QApplication.exit(1)
 
 
+def qt_message(kind, _context, text):
+    """Qt's own warnings (a style sheet that does not parse, a missing guide or icon file) go to the log too: the exe
+    has no console to show them."""
+    if kind not in (QtMsgType.QtDebugMsg, QtMsgType.QtInfoMsg):
+        log_error(f"Qt: {text}")
+
+
 def main():
     sys.excepthook = handle_exception
+    qInstallMessageHandler(qt_message)
     choice = None
     if sys.platform.startswith("linux"):
         choice = display_mode.choose()

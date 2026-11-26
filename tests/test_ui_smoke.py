@@ -12,7 +12,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 from PyQt6 import sip
-from PyQt6.QtCore import QEvent, QPointF, QSettings, Qt, QUrl
+from PyQt6.QtCore import (
+    QEvent,
+    QPointF,
+    QSettings,
+    Qt,
+    QUrl,
+    qDebug,
+    qInstallMessageHandler,
+    qWarning,
+)
 from PyQt6.QtGui import QIcon, QImage, QKeyEvent, QMouseEvent, QPalette, QTextDocument
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
@@ -771,6 +780,20 @@ def test_only_a_critical_error_ends_the_app(qapp, monkeypatch):
     with pytest.raises(MemoryError):
         SCADA_NMR5_tool.handle_exception(MemoryError, MemoryError(), None)
     assert exits == [1, 1, 1]
+
+
+def test_qt_warnings_reach_the_log(qapp, tmp_path, monkeypatch):
+    # The exe has no console: Qt's own warnings (e.g. a style sheet that does not parse) go to the error log.
+    for name in ("LOCALAPPDATA", "XDG_STATE_HOME"):
+        monkeypatch.setenv(name, str(tmp_path))
+    previous = qInstallMessageHandler(SCADA_NMR5_tool.qt_message)
+    try:
+        qDebug("not logged")
+        qWarning("aviso do Qt")
+    finally:
+        qInstallMessageHandler(previous)
+    log = (app_info.log_dir() / app_info.LOG_FILE).read_text(encoding="utf-8")
+    assert log.endswith("\nQt: aviso do Qt\n") and "not logged" not in log
 
 
 def test_display_warning_dialog_lines_copy_and_help(window, qapp, tmp_path, monkeypatch):
