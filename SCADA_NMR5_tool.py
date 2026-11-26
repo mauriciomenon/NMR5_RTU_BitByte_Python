@@ -711,7 +711,8 @@ class SearchRow(QWidget):
         self.input = QLineEdit()
         self.input.setPlaceholderText("Buscar na tabela")
         self.input.setObjectName("searchInput")
-        self.input.setAccessibleName("Pesquisar")
+        # A screen reader says what the screen shows.
+        self.input.setAccessibleName(self.input.placeholderText())
         self.input.setClearButtonEnabled(True)
         table_copy.install_field(self.input)
         self.input.textChanged.connect(self.apply)

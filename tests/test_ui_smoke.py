@@ -477,6 +477,8 @@ def look(table, row, column):
 
 def test_only_the_utr_tab_has_a_search(window, qapp):
     rtu = window.rtu_search
+    # A screen reader says the text on screen.
+    assert rtu.input.accessibleName() == rtu.input.placeholderText() == "Buscar na tabela"
     for tab in (window.channel_tab, window.cable_tab):
         assert tab.search is None and not tab.findChildren(QLineEdit)
     assert not rtu.active.isVisibleTo(rtu)
