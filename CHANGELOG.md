@@ -68,8 +68,8 @@ Interface nova, a mesma do app Rust 1.0.0.
   dentro e fora da escala.
 - Aviso "Modo de exibição" do Linux com acentos.
 - Guia NMR5 sem o nome nem a data da copia do banco.
-- Sobre: "Versao 2.0.0 - commit <hash completo> - <data>" no build oficial (a linha quebra antes da data, que era
-  cortada) e "Versao 2.0.0 - dev" fora dele.
+- Sobre: "Versao 2.0.0 - commit <hash completo> - <data>" no build oficial, numa linha so (janela de 600 px, como
+  no app Rust; a data era cortada) e "Versao 2.0.0 - dev" fora dele.
 - Ajuda > Guia no navegador abre o guia no navegador padrao.
 - Texto selecionado nos campos com a cor de selecao do tema, como no app Rust (era um azul fixo, cerca de 2:1 nos
   temas escuros).
@@ -81,7 +81,7 @@ Interface nova, a mesma do app Rust 1.0.0.
   Linux e macOS `$XDG_STATE_HOME/nmr5` ou `~/.local/state/nmr5`), como no app Rust: o exe sem console perdia todo
   erro. Um erro inesperado numa acao vai para o log e o app segue; so um erro critico (falta de memoria ou
   invariante quebrada) fecha o app, mesmo quando o proprio log falha. Tambem vao para o log os avisos do Qt (folha
-  de estilo invalida, arquivo do guia ou icone ausente) e um erro ao carregar o Qt numa maquina sem a DLL.
+  de estilo invalida, arquivo do guia ausente) e um erro ao carregar o Qt numa maquina sem a DLL.
 - Linux: o comentario do menu de aplicativos e a descricao do `.deb` sao a frase do `Sobre` ("Conversão
   BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5."), como no app Rust; antes diziam BITBYT,
   "Raw Counts" e nao tinham acento.

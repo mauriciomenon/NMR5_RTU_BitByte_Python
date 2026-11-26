@@ -76,8 +76,10 @@ class Scaling:
         return (ma - self.lo) * (self.max - self.min) / (self.hi - self.lo) + self.min
 
     def int16_from_ma(self, ma):
-        """Spreadsheet: INT() on the positive side, ROUNDDOWN() on the negative side; not limited to 16 bits."""
-        return int(ma / self.hi * self._factor(ma < 0))
+        """Spreadsheet: INT() on the positive side, ROUNDDOWN() on the negative side; not limited to 16 bits. None
+        past the float limit (a finite current whose count is infinite), as analog.rs."""
+        count = ma / self.hi * self._factor(ma < 0)
+        return int(count) if math.isfinite(count) else None
 
     def ma_from_int16(self, raw):
         return raw * self.hi / self._factor(raw < 0)
@@ -113,7 +115,7 @@ def table(scaling):
         eng = scaling.max if k == 4 else scaling.min + (scaling.max - scaling.min) * k / 4
         ma = scaling.ma_from_eng(eng)
         raw = scaling.int16_from_ma(ma)
-        int16 = raw if fits16(raw) else None
+        int16 = raw if raw is not None and fits16(raw) else None
         rows.append(TableRow(eng, ma, int16, None if int16 is None else scada_value(bias, scale, int16)))
     return rows
 
@@ -285,9 +287,6 @@ class Calc:
             else:
                 self.source = field
             self._recompute()
-        except OverflowError:
-            # A finite current whose count is past the float limit: int() of an infinite count.
-            self.status = OUT_OF_NUMBERS
         except ValueError as exc:
             self.status = str(exc)
 
@@ -312,10 +311,9 @@ class Calc:
         if self.source in ("eng", "ma"):
             value = self.number(self.source)
             eng, ma = (value, scaling.ma_from_eng(value)) if self.source == "eng" else (scaling.eng_from_ma(value), value)
-            # int() of an infinite current would raise OverflowError, of a NaN a ValueError in English.
-            if not (math.isfinite(eng) and math.isfinite(ma)):
-                raise ValueError(OUT_OF_NUMBERS)
             raw = scaling.int16_from_ma(ma)
+            if not (math.isfinite(eng) and math.isfinite(ma)) or raw is None:
+                raise ValueError(OUT_OF_NUMBERS)
         else:
             # The typed count is the result; the float round trip can truncate to raw-1.
             raw = parse_int16(typed) if self.source == "int16" else parse_hex16_to_int(typed)

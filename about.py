@@ -34,7 +34,8 @@ class AboutWindow(QDialog):
     def __init__(self, parent):
         super().__init__(parent)
         self.setWindowTitle(sub_window_title(NAME))
-        self.setFixedSize(560, 412)
+        # 600 px as about.rs: the official build line fits the 560 px inside on one line.
+        self.setFixedSize(600, 412)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
@@ -53,8 +54,7 @@ class AboutWindow(QDialog):
 
         # 20 px title: a GPUI line of 1.618 x 20 = 32 px, as about.rs.
         line(APP_TITLE, "aboutTitle").setMinimumHeight(32)
-        # The official build line (commit of 40 digits and date) is wider than the window: it wraps, as in the Rust
-        # window, instead of cutting the date.
+        # A hash of only wide digits would not fit: the line wraps instead of cutting the date.
         line(f"Versão {APP_VERSION} - {build_label()}", "aboutVersion").setWordWrap(True)
         line(APP_FUNCTION, "aboutMuted")
         line(f"Python {sys.version.split()[0]}, PyQt6 {PYQT_VERSION_STR} (Qt {QT_VERSION_STR})", top=8)

@@ -1228,7 +1228,7 @@ def handle_exception(kind, value, tb):
 
 
 def qt_message(kind, _context, text):
-    """Qt's own warnings (a style sheet that does not parse, a missing guide or icon file) go to the log too: the exe
+    """Qt's own warnings (a style sheet that does not parse, a missing guide file) go to the log too: the exe
     has no console to show them."""
     if kind not in (QtMsgType.QtDebugMsg, QtMsgType.QtInfoMsg):
         log_error(f"Qt: {text}")
