@@ -1,9 +1,16 @@
 #!/usr/bin/env -S uv run python
 
+import sys
+
+import app_info
+
+if __name__ == "__main__":
+    # Before PyQt6 and the app modules: an import error on a clean machine (a Qt DLL missing) reaches the log too.
+    sys.excepthook = app_info.log_exception
+
 import html
 import os
 import re
-import sys
 from functools import partial
 from pathlib import Path
 from string import Template
