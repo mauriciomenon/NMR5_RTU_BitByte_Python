@@ -19,6 +19,7 @@ from PyQt6.QtCore import (
     QSettings,
     QSize,
     Qt,
+    QTimer,
     QtMsgType,
     QUrl,
     qInstallMessageHandler,
@@ -1490,14 +1491,15 @@ def main():
     if tab.isdigit() and int(tab) < len(TAB_NAMES):
         window.tabs.setCurrentIndex(int(tab))
     window.show()
-    capture_arguments(window)
+    # From the event loop, as any other action: an error there goes to the log and the open window stays.
+    QTimer.singleShot(0, lambda: capture_arguments(window))
     warning = None
     if "--display-warning" in sys.argv or os.environ.get(display_mode.PREVIEW_VAR) == "1":
         warning = display_mode.preview_warning()
     elif choice is not None and choice.backend is not None and app.platformName() != "xcb":
         warning = choice.warning
     if warning is not None:
-        show_display_warning(window, warning)
+        QTimer.singleShot(0, lambda: show_display_warning(window, warning))
     sys.exit(app.exec())
 
 
