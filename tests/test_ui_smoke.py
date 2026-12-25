@@ -24,6 +24,7 @@ from PyQt6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QStyleFactory,
     QStyleOptionViewItem,
     QTableWidget,
 )
@@ -548,6 +549,10 @@ def test_a_selected_cell_is_filled_with_the_theme_color(window, qapp):
     window.tabs.setCurrentIndex(2)
     qapp.processEvents()
     table = window.rtu_table
+    # The style of the real window: the offscreen platform would use another one, which does fill the cell.
+    windows11 = QStyleFactory.create("windows11")
+    if windows11 is not None:
+        table.setStyle(windows11)
     cell = table.visualRect(table.model().index(1, 1))
 
     def background():
