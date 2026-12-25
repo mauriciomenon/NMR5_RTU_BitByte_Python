@@ -27,6 +27,10 @@ Interface nova, a mesma do app Rust 1.0.0.
 - Tabelas: colunas de mesma largura, numeros e codigos centralizados, linhas mais marcadas e mais espaco nas
   celulas; as linhas ficam na ordem dos dados ate um clique no cabecalho.
 - Localizacao das UTRs: SOM com tres digitos em cada numero (A001R001); "Casa de Força".
+- Celula selecionada com a cor do tema tambem no Windows 11 (o estilo do sistema so desenhava um quadro).
+- Tela pequena (1366x768, ou 1920x1080 a 150%): a janela abre dentro da area util e as abas Pontos Analogicos e
+  Pontos Digitais rolam.
+- Valor de ENG maximo com mais de 300 algarismos: a celula sem numero mostra "--" (mostrava "inf").
 - Textos e pastas sem o nome nem a data da copia do banco: a pasta do extrato virou `docs/banco_scada/`.
 - Canais e Protocolos virou aba (era uma janela do menu Tabelas). IP e Porta sairam das colunas: aparecem na dica
   da linha e em "Copiar IP e porta" do menu de contexto; UTR506 e UTR506-1 tem "*" explicado na nota.

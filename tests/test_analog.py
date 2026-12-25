@@ -331,5 +331,8 @@ def test_a_range_near_the_float_limit_is_a_message_and_keeps_bias_and_scale():
     assert (calc.status, calc.text["bias"], calc.text["scale"]) == ("Resultado fora da faixa numérica.", "-25", "100")
     calc.edit("eng", "5")
     assert (calc.status, calc.table()) == ("Resultado fora da faixa numérica.", None)
+    # Finite BIAS and SCALE, but the SCADA value of a row overflows: the cell showed "inf".
+    row = analog_rows(calc_at("0", "9" * 305, "eng", "0"))[2]
+    assert (row[3], row[5]) == ("19660", "--")
 
 

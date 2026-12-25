@@ -7,6 +7,7 @@ from PyQt6 import sip
 from PyQt6.QtCore import (
     QEvent,
     QPointF,
+    QSize,
     Qt,
     QUrl,
     qDebug,
@@ -539,6 +540,38 @@ def test_tables_select_one_cell_and_fields_copy_their_value(window, qapp):
     assert list(actions_of(menus[0])) == ["Copiar valor"]
     actions_of(menus[0])["Copiar valor"].trigger()
     assert qapp.clipboard().text() == "forca"
+
+
+def test_a_selected_cell_is_filled_with_the_theme_color(window, qapp):
+    # The Windows 11 style alone only frames it.
+    window.show()
+    window.tabs.setCurrentIndex(2)
+    qapp.processEvents()
+    table = window.rtu_table
+    cell = table.visualRect(table.model().index(1, 1))
+
+    def background():
+        return table.viewport().grab().toImage().pixelColor(cell.left() + 4, cell.center().y()).name()
+
+    selected = theme.palette()["selected"]
+    assert background() != selected
+    table.setCurrentCell(1, 1)
+    assert background() == selected
+
+
+def test_the_window_fits_a_small_screen(window, qapp):
+    # 1920x1080 at 150% and 1366x768: the window opens inside the screen and the calculator scrolls.
+    assert SCADA_NMR5_tool.first_size(QSize(1920, 1032)) == QSize(1060, 760)
+    small = SCADA_NMR5_tool.first_size(QSize(1280, 672))
+    assert small == QSize(1060, 632)
+    window.show()
+    window.resize(1060, 760)
+    qapp.processEvents()
+    bar = window.tabs.currentWidget().verticalScrollBar()
+    assert bar.maximum() == 0
+    window.resize(small)
+    qapp.processEvents()
+    assert window.height() == 632 and bar.maximum() > 0
 
 
 def test_window_icon_has_the_small_and_the_big_drawings(qapp):

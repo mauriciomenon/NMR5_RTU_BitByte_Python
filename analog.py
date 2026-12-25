@@ -187,8 +187,9 @@ def scada_value(bias, scale, raw_int16):
 
 
 def fmt_num(value):
-    """Field text: "%.6g", without the "-0" of a negative zero."""
-    return f"{value + 0.0:.6g}"
+    """Field text: "%.6g", without the "-0" of a negative zero; NO_VALUE for a result past the float range (a range
+    field of 300 digits)."""
+    return f"{value + 0.0:.6g}" if math.isfinite(value) else NO_VALUE
 
 
 def fmt4(value):

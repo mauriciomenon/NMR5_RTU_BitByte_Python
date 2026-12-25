@@ -30,6 +30,7 @@ from PyQt6.QtCore import (
 from PyQt6.QtGui import (
     QAction,
     QActionGroup,
+    QBrush,
     QColor,
     QFont,
     QFontMetrics,
@@ -38,12 +39,14 @@ from PyQt6.QtGui import (
     QKeySequence,
     QPainter,
     QPalette,
+    QScreen,
     QTextDocument,
 )
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
     QButtonGroup,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -53,6 +56,7 @@ from PyQt6.QtWidgets import (
     QMenuBar,
     QProxyStyle,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QStyle,
     QStyledItemDelegate,
@@ -254,6 +258,28 @@ def capped(widget):
     return box
 
 
+def scrolled(widget):
+    """`widget` in an area without a frame that scrolls when the window is smaller than it (small screens)."""
+    area = QScrollArea()
+    area.setFrameShape(QFrame.Shape.NoFrame)
+    area.setWidgetResizable(True)
+    area.setWidget(widget)
+    # The page keeps the background of the window.
+    widget.setAutoFillBackground(False)
+    cast(QWidget, area.viewport()).setAutoFillBackground(False)
+    return area
+
+
+# First size of the window, and the room its frame and title bar take of the screen.
+WINDOW_SIZE = QSize(1060, 760)
+WINDOW_FRAME = QSize(16, 40)
+
+
+def first_size(available):
+    """First size of the window on a screen with `available` room: the size of the Rust app, or what fits."""
+    return WINDOW_SIZE.boundedTo(available - WINDOW_FRAME)
+
+
 class Centered(QWidget):
     """Central area of the window: the line under the menu bar, then `child` with 16 px around it, at most MAX_W
     wide (with that margin) and centered, as the Rust app: a maximized window keeps the layout."""
@@ -357,9 +383,18 @@ def cell_background(delegate, painter, option, index):
     delegate.initStyleOption(opt, index)
     text, opt.text = opt.text, ""
     style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, option.widget)
-    selected = bool(opt.state & QStyle.StateFlag.State_Selected)
-    color = opt.palette.color(QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text)
-    return text, opt, color
+    return text, opt, opt.palette.color(QPalette.ColorRole.Text)
+
+
+class CellDelegate(QStyledItemDelegate):
+    """A selected cell filled with the theme's selected color: the Windows 11 style only frames it (Rust app)."""
+
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        if option is not None and option.state & QStyle.StateFlag.State_Selected:
+            option.backgroundBrush = QBrush(QColor(theme.palette()["selected"]))
+            option.palette.setColor(QPalette.ColorRole.Text, QColor(theme.palette()["selected_text"]))
+            option.state &= ~(QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_HasFocus)
 
 
 class MathHeader(QHeaderView):
@@ -383,7 +418,7 @@ class MathHeader(QHeaderView):
         draw_html(painter, QRectF(rect), math_html(text), font, color, centered=True)
 
 
-class EquationDelegate(QStyledItemDelegate):
+class EquationDelegate(CellDelegate):
     """A rule of the ranges table typeset as an equation, as the Rust app: every "=" of the column at the same place
     (the left side right aligned in a 50 px box, 4 px on each side of "=") and the variable d in italics."""
 
@@ -411,7 +446,7 @@ class EquationDelegate(QStyledItemDelegate):
         draw_html(painter, QRectF(x, rect.top(), rect.right() - x, rect.height()), math_html(right), opt.font, color)
 
 
-class SwatchDelegate(QStyledItemDelegate):
+class SwatchDelegate(CellDelegate):
     """Cable color name after a small square of its (sober) color. Square and name form one block as wide as the
     longest color name of the column (swatch_block, set by DataTable.fit), left aligned inside and centered in the
     cell, so the squares line up."""
@@ -451,13 +486,16 @@ class SwatchDelegate(QStyledItemDelegate):
         painter.restore()
 
 
-class FoundDelegate(QStyledItemDelegate):
+class FoundDelegate(CellDelegate):
     """Cells "Ir" found (DataTable.found): their text in the theme's found color, no background (owner 23/11)."""
 
     def initStyleOption(self, option, index):
+        selected = option is not None and bool(option.state & QStyle.StateFlag.State_Selected)
         super().initStyleOption(option, index)
         table = self.parent()
-        if option is not None and isinstance(table, DataTable) and (index.row(), index.column()) in table.found:
+        if option is None or selected or not isinstance(table, DataTable):
+            return
+        if (index.row(), index.column()) in table.found:
             option.palette.setColor(QPalette.ColorRole.Text, QColor(theme.palette()["found"]))
 
 
@@ -1027,8 +1065,8 @@ class App(QMainWindow):
 
         self.tabs = QTabWidget()
         pages = (
-            self.analog_tab,
-            capped(self.digital_tab),
+            scrolled(self.analog_tab),
+            scrolled(capped(self.digital_tab)),
             self.rtu_tab,
             self.channel_tab,
             self.cable_tab,
@@ -1050,7 +1088,7 @@ class App(QMainWindow):
 
         self._setup_menus()
         self.apply_theme(str(self.settings.value("theme", theme.DEFAULT)))
-        self.resize(1060, 760)
+        self.resize(first_size(cast(QScreen, self.screen()).availableSize()))
 
     def _setup_menus(self):
         menu_bar = cast(QMenuBar, self.menuBar())

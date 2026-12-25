@@ -55,6 +55,7 @@ class GuideWindow(QMainWindow):
                 "QScrollBar:vertical, QScrollBar:horizontal { background: $bg; width: 12px; height: 12px; }"
                 "QScrollBar::handle { background: $field_border; border-radius: 4px; min-height: 24px; min-width: 24px; }"
                 "QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }"
+                "QScrollBar::add-page, QScrollBar::sub-page { background: none; }"
             ).substitute(theme.THEMES[theme.DEFAULT][1])
         )
         self.browser.setSource(QUrl.fromLocalFile(str(GUIDE_DIR / "guia.html")))
