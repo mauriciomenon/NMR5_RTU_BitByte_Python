@@ -2,7 +2,7 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
-## 2.0.0 - nao publicada
+## 2.0.0 - 2026-12-25
 
 Interface nova, a mesma do app Rust 1.0.0.
 
