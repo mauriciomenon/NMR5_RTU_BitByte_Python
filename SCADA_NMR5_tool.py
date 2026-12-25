@@ -30,7 +30,6 @@ from PyQt6.QtCore import (
 from PyQt6.QtGui import (
     QAction,
     QActionGroup,
-    QBrush,
     QColor,
     QFont,
     QFontMetrics,
@@ -373,12 +372,20 @@ def fit_widths(need, total):
     return [max(n, share) for n in need]
 
 
+def fill_selected(painter, option):
+    """The theme's selected color under a selected cell. Painted here: the Windows 11 style draws only a bar and a frame,
+    and ignores the background of the option."""
+    if painter is not None and option.state & QStyle.StateFlag.State_Selected:
+        painter.fillRect(option.rect, QColor(theme.palette()["selected"]))
+
+
 def cell_background(delegate, painter, option, index):
     """Draw the cell of `index` without its text (background, selection) for a delegate that writes the text itself;
     returns (text, style option, text color), or None without a painter or a style."""
     style = option.widget.style() if option.widget is not None else None
     if painter is None or style is None:
         return None
+    fill_selected(painter, option)
     opt = QStyleOptionViewItem(option)
     delegate.initStyleOption(opt, index)
     text, opt.text = opt.text, ""
@@ -387,12 +394,15 @@ def cell_background(delegate, painter, option, index):
 
 
 class CellDelegate(QStyledItemDelegate):
-    """A selected cell filled with the theme's selected color: the Windows 11 style only frames it (Rust app)."""
+    """A selected cell filled with the theme's selected color, whatever the platform style draws (Rust app)."""
+
+    def paint(self, painter, option, index):
+        fill_selected(painter, option)
+        super().paint(painter, option, index)
 
     def initStyleOption(self, option, index):
         super().initStyleOption(option, index)
         if option is not None and option.state & QStyle.StateFlag.State_Selected:
-            option.backgroundBrush = QBrush(QColor(theme.palette()["selected"]))
             option.palette.setColor(QPalette.ColorRole.Text, QColor(theme.palette()["selected_text"]))
             option.state &= ~(QStyle.StateFlag.State_Selected | QStyle.StateFlag.State_HasFocus)
 
