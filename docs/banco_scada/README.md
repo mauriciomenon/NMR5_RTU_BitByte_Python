@@ -1,8 +1,7 @@
-# Extrato da base SCADA NMR5 (2026-07-14 DB4.accdb)
+# Extrato do banco do SCADA NMR5
 
-Tabelas exportadas sem alteracao (CSV UTF-8, separador virgula) da base `2026-07-14 DB4.accdb` do SCADA NMR5,
-lida em modo somente leitura pelo provedor `Microsoft.ACE.OLEDB.16.0` em 2026-11-13. A base completa (287 tabelas,
-115 MB) nao esta no repositorio.
+Tabelas exportadas sem alteracao (CSV UTF-8, separador virgula) do banco do SCADA NMR5, lido em modo somente
+leitura pelo provedor `Microsoft.ACE.OLEDB.16.0`. O banco completo (287 tabelas, 115 MB) nao esta no repositorio.
 
 | Arquivo | Linhas | Conteudo |
 |---|---|---|
@@ -24,7 +23,7 @@ lida em modo somente leitura pelo provedor `Microsoft.ACE.OLEDB.16.0` em 2026-11
   foram copiadas desta base.
 - Os campos de localizacao (painel, local, unidade, cota, eixo) nao existem na base.
 
-## Relacao com a tabela "Canais e protocolos das UTRs" do app
+## Relacao com a tabela "Canais e Protocolos" do app
 
 `tools/gen_rtu_channel_table.py` junta `RANGER_SORTU` e `RANGER_SOPCP` por `CHANUM` e grava
 `data/rtu_channel_rows.csv` (66 linhas): canal, canal alternativo (`ALTCHN`), endereco (`PHYADD`), protocolo

@@ -2,6 +2,110 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
+## 2.0.0 - nao publicada
+
+Interface nova, a mesma do app Rust 1.0.0.
+
+### Alterado
+- Janela em cinco abas: Pontos Analogicos, Pontos Digitais, Localizacao das UTRs, Canais e Protocolos e Cabos
+  (`Ctrl+1` a `Ctrl+5`). Menus Arquivo, Editar, Exibir, Configuracoes e Ajuda. Janela maximizada mantem o
+  desenho: o conteudo para em 1240 px de largura e fica centralizado.
+- Textos da tela com acentos.
+- Pontos Analogicos: transdutor (0-20 mA, 4-20 mA) e faixa (Unipolar, Bipolar) por botoes; oito campos (Valor de
+  ENG minimo e maximo, BIAS, SCALE, Valor de ENG, Corrente, INT16 e HEX16) e qualquer um recalcula os outros
+  enquanto se digita, sem botao `Calcular` e sem janelas de erro. BIAS e SCALE lidos do banco devolvem a faixa.
+  Estado em uma linha: "Dentro da escala" ou "Fora da escala (4-20 mA Unipolar)"; erros curtos ("Valor de ENG
+  invalido.", "INT16 fora de -32768 a 32767.", "Minimo igual ao maximo.").
+- Grafico pequeno ao lado dos campos, acompanhando o calculo, com a linha "BIAS: -25   SCALE: 100   (16383,
+  37.4981)". `Grafico` (`Ctrl+G`) abre a janela grande, onde o ponto vermelho pode ser arrastado sobre a reta e
+  atualiza campos, tabela e os dois graficos.
+- Tabela da calculadora: colunas Ponto (0% a 100%), Valor de ENG, Corrente (mA), INT16, HEX16 e SCADA, com ate 4
+  casas decimais; a linha "Atual" entra na ordem do INT16, em negrito.
+- Pontos Digitais: uma linha por sentido (BITBYTE → PNTNO e PNTNO → BITBYTE) com campo, `Converter` e resultado.
+  Sem mensagens informativas: so "Entrada invalida." ao lado do resultado. Tabela "Faixas definidas" com as
+  equacoes de cada bloco e a referencia no fim da aba. Na tela o campo se chama BITBYTE.
+- Tabelas: colunas de mesma largura, numeros e codigos centralizados, linhas mais marcadas e mais espaco nas
+  celulas; as linhas ficam na ordem dos dados ate um clique no cabecalho.
+- Localizacao das UTRs: SOM com tres digitos em cada numero (A001R001); "Casa de Força".
+- Celula selecionada com a cor do tema tambem no Windows 11 (o estilo do sistema so desenhava um quadro).
+- Tela pequena (1366x768, ou 1920x1080 a 150%): a janela abre dentro da area util e as abas Pontos Analogicos e
+  Pontos Digitais rolam.
+- Valor de ENG maximo com mais de 300 algarismos: a celula sem numero mostra "--" (mostrava "inf").
+- Textos e pastas sem o nome nem a data da copia do banco: a pasta do extrato virou `docs/banco_scada/`.
+- Canais e Protocolos virou aba (era uma janela do menu Tabelas). IP e Porta sairam das colunas: aparecem na dica
+  da linha e em "Copiar IP e porta" do menu de contexto; UTR506 e UTR506-1 tem "*" explicado na nota.
+- Cabos: quadradinho da cor ao lado do nome em Cor, P&B e Cor Anilha.
+- Busca so na aba Localizacao das UTRs; as tabelas de canais e de cabos nao tem mais busca. `Ir` (ou Enter) marca
+  as celulas encontradas so pela cor do texto, sem fundo e sem rolar; `Copiar` sem celula selecionada copia as
+  marcadas. Digitar, clicar numa celula ou Limpar tira as marcas.
+- Tabelas selecionam uma celula por clique, como no app Rust; `Selecionar tudo` pega a tabela inteira.
+- Clique direito nos campos de texto: so `Copiar valor` (o trecho selecionado ou o texto todo), como no app Rust.
+- Tema da primeira execucao: Rust (o claro do app Rust), o mesmo em todos os apps.
+- Cinza: texto escuro na celula selecionada (branco nao se lia). Linha sob o cabecalho das tabelas na cor de linha
+  do tema. Botoes sem o cinza escuro ao pressionar.
+- Grupos de cabos: a dica muda com o estado ("Abrir os 9 condutores do grupo" / "Fechar o grupo").
+- `Copiar` sem nada selecionado nao copia mais uma celula invisivel; `Limpar` tira a selecao de todas as tabelas.
+- Linux: a coluna UTR de Canais e Protocolos cortava o "*" de UTR506-1 (a largura nao contava o "*").
+- Janela do grafico independente, como no app Rust: minimiza, maximiza e pode ficar atras da principal; abre
+  centralizada na principal, como o Guia; fundo e espacamentos do app Rust. Moldura e tracejados do grafico e
+  borda dos quadradinhos de cor dos Cabos na cor de linha do tema.
+- Links legiveis (Sobre, aviso do Linux): Azul #5fa8ff e Cinza #2d4a63 (tambem o quadradinho do tema).
+- Gruvbox: celula selecionada com fundo #504945 (amarelo legivel, 5,2:1; era 3,8:1).
+- Tabelas de UTRs, canais e cabos lidas so dos CSV embutidos no app, como no app Rust. Removido: CSV externo em
+  `data/` ao lado do exe ou na pasta atual (podia trocar uma tabela sem aviso) e a copia das tabelas no codigo.
+- Sobre com as alturas de linha do app Rust; `--about` abre o Sobre, como no app Rust.
+- Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no instalador, no menu do Linux e na janela.
+- Medidas iguais as do app Rust: altura das linhas das tabelas e dos cabecalhos, espacos entre blocos, largura das
+  colunas pela mesma regra, menus em blocos de 80 px, margem de 16 px e conteudo de no maximo 1240 px.
+- Sobre no formato do app Rust; titulos das janelas terminam em "- NMR5 RTU BitByte".
+- Sobre em janela propria e nao modal, como no app Rust: a janela principal segue usavel com ele aberto, e abrir de
+  novo traz a mesma janela para a frente.
+- O botao de trocar o tema virou um quadradinho.
+- Tabelas sem a coluna de numero da linha e sem barra de rolagem, como no app Rust (a roda do mouse e as teclas
+  continuam rolando).
+- Copia como no app Rust: menu Editar com `Copiar` (`Ctrl+C`), `Copiar tabela` (`Ctrl+Shift+C`) e `Selecionar tudo`
+  (`Ctrl+A`); clique direito na celula com `Copiar valor`, `Copiar linha` e `Copiar tabela`; clique direito no
+  cabecalho com `Copiar cabecalho` e `Copiar tabela`. Sai `Copiar linha com cabecalho`.
+- Janela do Guia NMR5 com o botao `Abrir no navegador`, como no app Rust.
+- Copia: nova entrada "Copiar tabela" (cabecalho e linhas na tela) no menu Editar e no menu de contexto.
+- Temas: os seis continuam e ha um setimo, Rust, com as cores do app Rust; cada tema tem seu par de cores para
+  dentro e fora da escala.
+- Aviso "Modo de exibição" do Linux com acentos.
+- Guia NMR5 sem o nome nem a data da copia do banco.
+- Sobre: "Versao 2.0.0 - commit <hash completo> - <data>" no build oficial, numa linha so (janela de 600 px, como
+  no app Rust; a data era cortada) e "Versao 2.0.0 - dev" fora dele.
+- Ajuda > Guia no navegador abre o guia no navegador padrao.
+- Texto selecionado nos campos com a cor de selecao do tema, como no app Rust (era um azul fixo, cerca de 2:1 nos
+  temas escuros).
+- Barra de menus: menu aberto na cor de selecao do tema e item sob o mouse na cor de hover do tema, como no app Rust.
+- Menus abertos, menus do clique direito e dicas na cor de menu do tema, como no app Rust: borda na cor das linhas,
+  item sob o mouse na cor de hover e o atalho de teclado numa coluna propria (cobria nomes longos, como
+  "Selecionar tudo" e "Copiar tabela").
+- Erros inesperados e avisos tambem vao para `nmr5-rtu-bitbyte-python-erro.log` (Windows `%LOCALAPPDATA%\NMR5`,
+  Linux e macOS `$XDG_STATE_HOME/nmr5` ou `~/.local/state/nmr5`), como no app Rust: o exe sem console perdia todo
+  erro. Um erro inesperado numa acao vai para o log e o app segue; so um erro critico (falta de memoria ou
+  invariante quebrada) fecha o app, mesmo quando o proprio log falha. Tambem vao para o log os avisos do Qt (folha
+  de estilo invalida, arquivo do guia ausente) e um erro ao carregar o Qt numa maquina sem a DLL.
+- Linux: o comentario do menu de aplicativos e a descricao do `.deb` sao a frase do `Sobre` ("Conversão
+  BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5."), como no app Rust; antes diziam BITBYT,
+  "Raw Counts" e nao tinham acento.
+- Linux: com `QT_QPA_PLATFORM` escolhido pelo usuario, a abertura nao consulta mais o servidor X (um `DISPLAY`
+  remoto sem resposta podia segurar a abertura).
+- Aviso "Modo de exibição": OK na cor primaria e nome da distro na cor dos rotulos, como no Sobre e no app Rust.
+- Grafico: so o botao esquerdo arrasta o ponto vermelho, como no app Rust.
+- Busca: o leitor de tela le "Buscar na tabela", o texto da tela (lia "Pesquisar").
+- Ordenar uma tabela ou abrir e fechar um grupo de cabos tira a selecao (as linhas mudam de lugar), como no app
+  Rust; valores iguais ficam na ordem dos dados nos dois sentidos.
+- Copiar linhas e tabelas usa o fim de linha do sistema (Windows CRLF, antes LF; Linux e macOS LF), como o app Rust.
+- Calculadora: um valor cuja contagem passa de 19 digitos (ex.: Valor de ENG 100000000000000000 numa faixa 0..100)
+  mostra "Resultado fora da faixa numérica.", como o app Rust, em vez de um INT16 de 20 digitos.
+
+### Removido
+- Limites de corrente livres, a lista `Entrada`, os botoes `Calcular` e `Range pelo BIAS/SCALE` e as janelas de
+  aviso do conversor e da calculadora (interface anterior).
+- Build opcional com Nuitka, instaladores do Python em `runtimes/`, pasta `historico_codigo/` e os pipelines do
+  GitLab e do Bitbucket.
+
 ## 1.6.0 - 2026-11-18
 
 Rodada 3 dos 5 apps NMR5: mesmo calculo e mesmos textos no Web, Python, Java, C++ e Rust.

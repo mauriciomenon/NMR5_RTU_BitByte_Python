@@ -1,7 +1,7 @@
 [project]
 name = "nmr5-rtu-bitbyte-python"
-version = "1.6.0"
-description = "NMR5 RTU BitByte (Python): BITBYT/PNTNO conversion, analog Raw Counts BIAS/SCALE and RTU/cable lookup for the SCADA NMR5 (PyQt6)."
+version = "2.0.0"
+description = "NMR5 RTU BitByte (Python): BITBYTE/PNTNO conversion, analog BIAS/SCALE calculator and RTU/cable lookup for the SCADA NMR5 (PyQt6)."
 readme = "README.md"
 license = "GPL-2.0-or-later"
 requires-python = ">=3.13"
@@ -11,15 +11,12 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "nuitka>=4.3,<5",
     "pyinstaller>=6.21,<7",
     "pytest>=9.2,<10",
     "ruff>=0.17,<0.18",
     "ty>=0.0.104",
 ]
 
-[tool.ruff]
-extend-exclude = ["historico_codigo"]
-
-[tool.ty.src]
-exclude = ["historico_codigo/**"]
+[tool.pytest.ini_options]
+# The app modules are imported by name from the repo root, as the app itself does.
+pythonpath = ["."]

@@ -1,279 +1,223 @@
-QMainWindow, QWidget {
-    background: #202224;
-    color: #f1f3f5;
-    font-size: 13px;
+/* string.Template: theme.style_sheet() fills every role name from the palette of the theme on screen. */
+QMainWindow, QDialog, QWidget {
+    background: $bg;
+    color: $text;
+    font-size: 14px;
 }
 
-QGroupBox {
-    border: 1px solid #3b3f43;
-    border-radius: 6px;
-    margin-top: 14px;
-    padding: 10px;
-    background: #292c2f;
-    font-weight: 600;
-}
-
-QGroupBox::title {
-    subcontrol-origin: margin;
-    left: 10px;
-    padding: 0 4px;
-}
-
-QGroupBox#sostatPanel {
-    background: #202224;
-    border: 0;
-    border-radius: 0;
-    margin-top: 0;
-    padding: 0;
-}
-
-QGroupBox#sostatPanel::title {
-    subcontrol-origin: margin;
-    left: 0;
-    padding: 0;
-}
-
-QGroupBox#calcSection {
-    border: 1px solid #d5d8db;
-    border-radius: 2px;
-    margin-top: 10px;
-    padding: 8px;
-    background: #2b2e31;
-    font-weight: 600;
-}
-
-QGroupBox#calcSection::title {
-    subcontrol-origin: margin;
-    left: 10px;
-    padding: 0 4px;
+/* The Sobre, Modo de exibicao and Grafico windows. */
+QDialog, ChartWindow, ChartWindow ChartWidget {
+    background: $dialog;
 }
 
 QLabel {
-    color: #f1f3f5;
+    background: transparent;
 }
 
-QLabel#analogPrimaryValue {
-    background: #151719;
-    border: 1px solid #d5d8db;
-    border-radius: 4px;
-    color: #dce3e8;
-    font-weight: normal;
-    padding: 3px 8px;
+/* 28 px and the line under it (SCADA_NMR5_tool.Centered): the 29 px menu bar of the Rust app. */
+QMenuBar {
+    background: $menu;
+    min-height: 28px;
+    max-height: 28px;
 }
 
-QLabel#analogPrimaryIntValue {
-    background: #151719;
-    border: 1px solid #d5d8db;
-    border-radius: 4px;
-    color: #dbe3ea;
-    padding: 3px 8px;
+/* Open menus, right-click menus and hover texts in the same role as the Rust app (main.rs menus and tooltips). */
+QMenu, QToolTip {
+    background: $menu;
 }
 
-QLabel#analogOutputValue {
-    background: #16181a;
-    border: 1px solid #d5d8db;
-    border-radius: 4px;
-    color: #dce3e8;
-    font-weight: 400;
-    min-height: 18px;
-    padding: 3px 8px;
+/* Items laid out by the style sheet as the Rust menus (12 px left and 24 px right for the submenu arrow, hover role): any rule reaching QMenu (the
+   QWidget colors above) without QMenu::item makes Qt size the items for one style and draw them with another, and
+   the shortcut ran over the longer names ("Selecionar tudo"). 5 px above and below keep the 29 px native rows. */
+QMenu {
+    border: 1px solid $line;
 }
 
-QLabel#analogFieldLabel {
-    color: #e1e5e9;
-    font-weight: 500;
-    min-width: 98px;
+QMenu::item {
+    padding: 5px 24px 5px 12px;
+    background: transparent;
 }
 
-QLabel#analogInlineLabel {
-    background: #1b1e20;
-    color: #e1e5e9;
-    font-weight: 500;
-    min-height: 30px;
-    max-height: 30px;
-    padding-left: 8px;
-    padding-right: 8px;
+QMenu::item:selected {
+    background: $hover;
 }
 
-QLabel#analogResultLabel {
-    background: #1b1e20;
-    color: #c1c8ce;
-    font-weight: 500;
-    min-width: 58px;
-    padding-left: 8px;
+QMenu::item:disabled {
+    color: $muted;
 }
 
-QLabel#analogPresetLabel {
-    color: #c1c8ce;
-    font-weight: 500;
+QMenu::separator {
+    height: 1px;
+    background: $line;
+    margin: 4px 0;
 }
 
-QLabel#analogStatusOk {
-    color: #b8c0c7;
-    padding: 2px 4px;
-}
-
-QLabel#analogStatusWarning {
-    color: #ffb454;
+QLabel#sectionTitle {
     font-weight: 700;
-    padding: 2px 4px;
 }
 
+QLabel#converterLabel {
+    font-weight: 600;
+}
+
+/* Every text under a table, legend, note and status message. */
+QLabel#note, QLabel#noteMuted, QLabel#filterActive, QLabel#converterError {
+    font-size: 12px;
+}
+
+QLabel#fieldLabel, QLabel#noteMuted, QLabel#aboutMuted {
+    color: $muted;
+}
+
+QLabel#statusOk {
+    color: $ok;
+}
+
+QLabel#statusBad {
+    color: $bad;
+}
+
+/* First line of the Linux notice. */
+QLabel#noticeTitle {
+    color: $bad;
+    font-weight: 700;
+}
+
+QLabel#converterError {
+    color: $error;
+}
+
+QLabel#chartTitle {
+    font-size: 17px;
+    font-weight: 700;
+}
+
+QLabel#aboutTitle {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+QLabel#aboutVersion {
+    font-weight: 600;
+}
+
+QFrame#sectionLine {
+    border: 0;
+    background: $line;
+}
+
+/* The selected text keeps the field's text color on the theme's selection color, as the Rust app (input.rs). */
 QLineEdit {
-    background: #16181a;
-    border: 1px solid #4b5158;
+    background: $field;
+    color: $text;
+    border: 1px solid $field_border;
     border-radius: 4px;
-    padding: 6px 8px;
-    selection-background-color: #0077aa;
+    /* With the 2 px margin of the field, the text starts 8 px after the border, as in the Rust app. */
+    padding: 5px 6px;
+    selection-background-color: $selected;
+    selection-color: $text;
 }
 
-QLineEdit#analogInputNarrow {
-    border: 1px solid #d5d8db;
-    min-height: 22px;
-    max-height: 30px;
-    padding: 3px 8px;
-}
-
-QLineEdit#analogInputWide {
-    border: 1px solid #d5d8db;
-    min-height: 22px;
-    max-height: 30px;
-    padding: 3px 8px;
-}
-
-QComboBox#analogInputMode {
-    border: 1px solid #d5d8db;
-    min-height: 22px;
-    max-height: 30px;
-    padding: 3px 8px;
+QLineEdit[readOnly="true"] {
+    background: $field_ro;
 }
 
 QLineEdit:focus {
-    border: 1px solid #6a737b;
+    border: 1px solid $focus;
 }
 
-QPushButton {
-    background: #4d5358;
-    border: 1px solid #626970;
-    border-radius: 4px;
-    padding: 5px 10px;
-    font-weight: 600;
+/* Result boxes: border twice as thick, same height as the other fields. */
+QLineEdit#resultField, QLineEdit#converterResult,
+QLineEdit#resultField:focus, QLineEdit#converterResult:focus {
+    border-width: 2px;
+    padding: 4px 6px;
 }
 
-QPushButton#compactButton {
-    padding: 3px 8px;
-    min-height: 20px;
-    max-height: 34px;
-    font-weight: 500;
-}
-
-QPushButton#analogPresetButton {
-    padding: 0 8px;
-    min-height: 22px;
-    max-height: 30px;
-}
-
-QPushButton#scopeHint {
-    border-radius: 7px;
-    border-width: 1px;
-    padding: 0;
-    min-width: 12px;
-    max-width: 12px;
-    min-height: 12px;
-    max-height: 12px;
-    font-weight: 600;
-}
-
-QPushButton#themeCycleButton {
-    background: #fe8019;
-    border: 0;
-    border-radius: 7px;
-    padding: 0;
-    min-width: 14px;
-    max-width: 14px;
-    min-height: 14px;
-    max-height: 14px;
-}
-
-QPushButton#themeCycleButton:hover {
-    background: #fabd2f;
-}
-
-QPushButton:hover {
-    background: #5c646b;
-}
-
-QPushButton:pressed {
-    background: #3d444a;
-}
-
-QTableWidget {
-    background: #151719;
-    alternate-background-color: #1b1e20;
-    gridline-color: #2a2e32;
-    border: 1px solid #343a40;
-    selection-background-color: #005f88;
-    selection-color: #ffffff;
-}
-
-/* Room between a right-aligned number and the next left-aligned text. */
-QTableWidget::item {
-    padding: 0 6px;
-}
-
-QHeaderView::section {
-    background: #2f3438;
-    color: #f1f3f5;
-    border: 0;
-    border-right: 1px solid #4c535a;
-    border-bottom: 1px solid #4c535a;
-    padding: 3px 6px;
-    font-weight: 600;
-}
-
-QLineEdit#ptnoInput {
-    background: #121416;
-    border: 1px solid #5a6269;
-    min-height: 24px;
-    max-width: 10000px;
-    min-width: 220px;
-    padding: 4px 9px;
-}
-
-QLabel#ptnoResult {
-    background: #17191b;
-    border: 1px solid #2f353a;
-    border-radius: 4px;
-    color: #9aa3ab;
-    min-height: 18px;
-    max-width: 10000px;
-    min-width: 220px;
-    font-weight: 400;
-    padding: 4px 12px;
+QLineEdit#converterResult {
+    font-weight: 700;
 }
 
 QLineEdit#searchInput {
-    min-height: 24px;
-    max-width: 10000px;
     min-width: 280px;
-    padding: 4px 8px;
 }
 
-QScrollBar:vertical, QScrollBar:horizontal {
-    background: #202224;
-    border: 0;
-    width: 12px;
-    height: 12px;
-}
-
-QScrollBar::handle:vertical, QScrollBar::handle:horizontal {
-    background: #626970;
+/* 33 px high, as the buttons of the Rust app. */
+QPushButton {
+    background: $button;
+    border: 1px solid $button_border;
     border-radius: 4px;
-    min-height: 24px;
-    min-width: 24px;
+    padding: 6px 12px;
 }
 
-QScrollBar::add-line, QScrollBar::sub-line {
-    width: 0;
-    height: 0;
+QPushButton:hover {
+    background: $hover;
+}
+
+/* Chosen option, Converter and OK. */
+QPushButton#segment:checked, QPushButton#primaryButton {
+    background: $primary;
+    color: $on_primary;
+    border-color: $primary;
+}
+
+QPushButton#themeCycleButton {
+    background: $accent;
+    border: 0;
+    border-radius: 2px;
+    padding: 0;
+}
+
+QPushButton#themeCycleButton:hover {
+    background: $accent_hover;
+}
+
+QTabWidget::pane {
+    border: 0;
+    border-top: 1px solid $line;
+}
+
+QTabWidget::tab-bar {
+    left: 0;
+}
+
+/* 33 px high with the 2 px line of the chosen tab, as the Rust app. */
+QTabBar::tab {
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    padding: 6px 12px;
+    margin-right: 4px;
+}
+
+QTabBar::tab:selected {
+    font-weight: 700;
+    border-bottom: 2px solid $primary;
+}
+
+QTableWidget {
+    background: $table;
+    alternate-background-color: $table_alt;
+    border: 1px solid $line;
+    selection-background-color: $selected;
+    selection-color: $selected_text;
+}
+
+/* Room before and after the text of every cell: with the 3 px margin of the view, the 12 px of the Rust app. */
+QTableWidget::item {
+    padding: 0 9px;
+    border-bottom: 1px solid $line;
+}
+
+/* The Pontos Digitais table is one size below the base. */
+QTableWidget#rangesTable {
+    font-size: 13px;
+}
+
+QHeaderView::section {
+    background: $header;
+    color: $header_text;
+    border: 0;
+    border-bottom: 1px solid $line;
+    padding: 4px 12px;
+    font-weight: 700;
 }

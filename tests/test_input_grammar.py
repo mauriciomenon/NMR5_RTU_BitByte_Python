@@ -4,19 +4,12 @@ Accepted: any Unicode whitespace around (trimmed), one optional sign, ASCII digi
 the hex digits of the field). Everything else is rejected.
 """
 
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 
-from analog_logic import parse_finite_float, parse_hex16_to_int, parse_int16
-from bitbyte_logic import (
-    bitbyte_from_ptno_result,
-    parse_input,
-    ptno_from_bitbyte_result,
-)
+from analog import parse_finite_float, parse_hex16_to_int, parse_int16
+from bitbyte import bitbyte_from_pntno, parse_input, pntno_from_bitbyte
 
 ACCEPTED = [
     (" 7 ", 7),
@@ -42,44 +35,34 @@ REJECTED = [
 ]
 
 
-@pytest.mark.parametrize(("text", "expected"), ACCEPTED)
-def test_every_number_field_accepts(text: str, expected: int) -> None:
-    assert parse_input(text) == expected
-    assert parse_int16(text) == expected
-    assert parse_hex16_to_int(text) == expected
-    assert parse_finite_float(text, "Valor") == expected
+def test_every_number_field_accepts() -> None:
+    for text, expected in ACCEPTED:
+        assert parse_input(text) == parse_int16(text) == parse_hex16_to_int(text) == expected, repr(text)
+        assert parse_finite_float(text, "Valor") == expected, repr(text)
 
 
-@pytest.mark.parametrize("text", REJECTED)
-def test_every_number_field_rejects(text: str) -> None:
-    assert parse_input(text) == -1
-    assert bitbyte_from_ptno_result(text)[2] == "Erro"
-    assert ptno_from_bitbyte_result(text)[2] == "Erro"
-    with pytest.raises(ValueError, match="^INT16 deve ser um inteiro"):
-        parse_int16(text)
-    with pytest.raises(ValueError, match="^HEX16 deve estar entre"):
-        parse_hex16_to_int(text)
-    with pytest.raises(ValueError, match="^Valor: valor numerico invalido"):
-        parse_finite_float(text, "Valor")
+def test_every_number_field_rejects() -> None:
+    for text in REJECTED:
+        assert parse_input(text) is pntno_from_bitbyte(text) is bitbyte_from_pntno(text) is None, repr(text)
+        with pytest.raises(ValueError, match="^INT16 fora de -32768 a 32767.$"):
+            parse_int16(text)
+        with pytest.raises(ValueError, match="^HEX16 fora de 0x0000 a 0xffff.$"):
+            parse_hex16_to_int(text)
+        with pytest.raises(ValueError, match="^Valor inválido.$"):
+            parse_finite_float(text, "Valor")
 
 
-@pytest.mark.parametrize(("text", "expected"), [("1,5", 1.5), ("-1.5", -1.5), (" +,5 ", 0.5), ("5.", 5.0)])
-def test_decimal_separator_is_unchanged(text: str, expected: float) -> None:
-    assert parse_finite_float(text, "Valor") == expected
+def test_decimal_field_takes_one_comma_or_point_and_nothing_else() -> None:
+    for text, expected in (("1,5", 1.5), ("-1.5", -1.5), (" +,5 ", 0.5), ("5.", 5.0)):
+        assert parse_finite_float(text, "Valor") == expected
+    for text in ("1e3", "inf", "nan", "0x10", "1.2.3", "1,2,3", ".", "１,5", "1.٥", "1_0.5"):
+        with pytest.raises(ValueError, match="^Corrente \\(mA\\) inválida.$"):
+            parse_finite_float(text, "Corrente (mA)")
 
 
-@pytest.mark.parametrize("text", ["1e3", "inf", "nan", "0x10", "1.2.3", "1,2,3", ".", "\uff11,5", "1.\u0665"])
-def test_decimal_field_rejects_letters_and_extra_separators(text: str) -> None:
-    with pytest.raises(ValueError, match="^Valor: valor numerico invalido"):
-        parse_finite_float(text, "Valor")
-
-
-@pytest.mark.parametrize(("text", "expected"), [("0xFF", 255), ("ff", 255), (" 0X7fff ", 32767), ("+8000", -32768)])
-def test_hex_field_accepts_ascii_hex_digits(text: str, expected: int) -> None:
-    assert parse_hex16_to_int(text) == expected
-
-
-@pytest.mark.parametrize("text", ["0x", "0x0x10", "0x+ff", "f f", "\uff46\uff46", "0x\u0661", "fg"])
-def test_hex_field_rejects_everything_else(text: str) -> None:
-    with pytest.raises(ValueError, match="^HEX16 deve estar entre"):
-        parse_hex16_to_int(text)
+def test_hex_field_takes_ascii_hex_digits_and_nothing_else() -> None:
+    for text, expected in (("0xFF", 255), ("ff", 255), (" 0X7fff ", 32767), ("+8000", -32768)):
+        assert parse_hex16_to_int(text) == expected
+    for text in ("0x", "0x0x10", "0x+ff", "f f", "ｆｆ", "0x١", "fg", "0x1_0"):
+        with pytest.raises(ValueError, match="^HEX16 fora de"):
+            parse_hex16_to_int(text)

@@ -1,71 +1,66 @@
-"""RTU table, channel/protocol table and the cable groups against their sources."""
+"""RTU table, channel/protocol table and the cable groups, as read from the CSV files built into the app."""
 
-import csv
-import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-
-import pytest
-
-from bitbyte_data import (
-    CABLE_COLOR_DATA,
+from data import (
     CABLE_GROUP_RINGS,
-    CSV_HEADERS,
-    RTU_CHANNEL_DATA,
+    CODE_CELL,
+    EMPTY_CELL,
+    NUMBER_CELL,
     RTU_CHANNEL_HEADERS,
-    RTU_DATA,
+    TEXT_CELL,
     cable_group_rows,
-    check_cable_rows,
-    load_rows,
-    read_csv_rows,
+    cable_rows,
+    cable_shown,
+    cell_kind,
+    channel_rows,
+    parse_csv,
+    rtu_rows,
+    sort_key,
+    sorted_rows,
 )
-
-
-def read_csv(name: str) -> list[list[str]]:
-    with open(ROOT / "data" / name, encoding="utf-8", newline="") as handle:
-        return list(csv.reader(handle))
+from search import fold, matching_rows
+from tools.gen_rtu_channel_table import read, rows_from_db
 
 
 def test_rtu_table_has_66_rows_ending_with_semd() -> None:
-    assert len(RTU_DATA) == 66
-    assert RTU_DATA[-2] == ["SEMD1", "-", "102", "68", "-", "-", "-", "-"]
-    assert RTU_DATA[-1] == ["SEMD3", "-", "105", "72", "-", "-", "-", "-"]
-    assert len({row[0] for row in RTU_DATA}) == 66
+    rows = rtu_rows()
+    assert len(rows) == 66 and len({row[0] for row in rows}) == 66
+    assert rows[-2] == ["SEMD1", "-", "102", "68", "-", "-", "-", "-"]
+    assert rows[-1] == ["SEMD3", "-", "105", "72", "-", "-", "-", "-"]
 
 
-def test_rtu_rows_csv_is_the_app_table() -> None:
-    # data/rtu_rows.csv is the input of tools/gen_rtu_channel_table.py.
-    rows = read_csv("rtu_rows.csv")
-    assert rows[0] == ["utr", "som", "logic", "link", "localizacao", "unidade", "cota", "eixo"]
-    assert rows[1:] == RTU_DATA
+def test_channel_table_is_the_database_join() -> None:
+    # External reference: the SCADA database extract in docs/banco_scada, joined as the generator of the CSV does.
+    rows = channel_rows()
+    assert len(rows) == 66 and all(len(row) == len(RTU_CHANNEL_HEADERS) == 10 for row in rows)
+    assert rows == [list(row.values()) for row in rows_from_db([row[0] for row in rtu_rows()])]
+    # IP and port only on the IEC 104 (TCP) channels.
+    assert [row[0] for row in rows if row[8]] == ["UTR506", "UTR506-1"]
 
 
-def test_channel_table_is_the_generated_csv() -> None:
-    rows = read_csv("rtu_channel_rows.csv")
-    assert rows[1:] == RTU_CHANNEL_DATA
-    assert len(rows[0]) == len(RTU_CHANNEL_HEADERS) == 10
-    assert [row[0] for row in RTU_CHANNEL_DATA] == [row[0] for row in RTU_DATA]
+def test_logic_and_link_are_the_database_rtunum_and_phyadd() -> None:
+    rtus = {row["RTUNAM"]: row for row in read("RANGER_SORTU.csv")}
+    # UTR506-1 (IEC 104) keeps its historic Link 48 (owner decision, as the Java app); its database address is 1.
+    kept = {"UTR506-1": "48"}
+    for utr, _som, logic, link, *_rest in rtu_rows():
+        assert (logic, link) == (rtus[utr]["RTUNUM"], kept.get(utr, rtus[utr]["PHYADD"])), utr
 
 
-def test_channel_table_rows() -> None:
-    assert len(RTU_CHANNEL_DATA) == 66
-    by_utr = {row[0]: row for row in RTU_CHANNEL_DATA}
-    assert by_utr["UTR501"] == ["UTR501", "1", "1", "129", "1", "IEC 60870-5-101", "PCI", "19200", "", ""]
-    utr506 = by_utr["UTR506"]
-    assert (utr506[2], utr506[4], utr506[5], utr506[6]) == ("73", "1", "IEC 60870-5-104", "TCP")
-    assert utr506[7:] == ["", "172.31.93.14", "2404"]
-    assert by_utr["UTR506-1"][8] == "172.31.93.56"
-    assert by_utr["SEMD3"][1:3] == ["105", "71"]
+def test_csv_reading_as_the_rust_parse_csv(tmp_path: Path, monkeypatch) -> None:
+    # BOM, quoted decimal comma, spaces around fields and blank lines, as an Excel-saved file.
+    (tmp_path / "t.csv").write_text('﻿utr,cota\n UTR9 ,"127,6"\n\n,\n', encoding="utf-8")
+    monkeypatch.setattr("data.DATA_DIR", tmp_path)
+    assert parse_csv("t.csv") == [["UTR9", "127,6"]]
 
 
 def test_cable_groups_expand_to_the_document_rows() -> None:
-    groups = [row for row in CABLE_COLOR_DATA if row[5] in CABLE_GROUP_RINGS]
-    expanded = [cable_group_rows(group) for group in groups]
+    cables = cable_rows()
+    groups = [row for row in cables if row[5] in CABLE_GROUP_RINGS]
+    expanded = [cable_group_rows(cables, group) for group in groups]
     assert [len(rows) for rows in expanded] == [9] * 6
 
-    rosa = [row for row in CABLE_COLOR_DATA if row[5] == "Rosa"]
+    rosa = [row for row in cables if row[5] == "Rosa"]
     for group, rows in zip(groups, expanded, strict=True):
         first_pair, last_pair = (int(part) for part in group[2].split("-"))
         assert [row[:2] for row in rows] == [row[:2] for row in rosa[:9]]
@@ -80,76 +75,65 @@ def test_cable_groups_expand_to_the_document_rows() -> None:
     assert by_wire["09"] == ["Ciano", "-", "-", "09", "II", "Violeta"]
     assert by_wire["51"] == ["Azul", "Preto", "17", "51", "I", "Laranja"]
     # Same rule gives the Rosa rows the document prints one by one.
-    assert cable_group_rows(["-", "-", "1-4", "11-19", "I", "Rosa"]) == rosa[:9]
+    assert cable_group_rows(cables, ["-", "-", "1-4", "11-19", "I", "Rosa"]) == rosa[:9]
 
 
-def test_data_csv_files_are_the_built_in_tables_with_the_cpp_headers() -> None:
-    # The same files (names and header lines) as the C++ version, usable as templates for an external CSV.
-    for name, built_in in (
-        ("rtu_rows.csv", RTU_DATA),
-        ("cable_rows.csv", CABLE_COLOR_DATA),
-        ("rtu_channel_rows.csv", RTU_CHANNEL_DATA),
-    ):
-        assert read_csv_rows(ROOT / "data" / name, CSV_HEADERS[name]) == built_in, name
+def test_sort_puts_numbers_first_by_value_then_text_ignoring_case() -> None:
+    # The vectors of the Rust app (data.rs).
+    rows = [[cell] for cell in ("b", "127,6", "-", "A", "124", "10.5", "utr5", "132")]
+    ascending = ["10.5", "124", "127,6", "132", "-", "A", "b", "utr5"]
+    assert [rows[i][0] for i in sorted_rows(rows, (0, False))] == ascending
+    assert [rows[i][0] for i in sorted_rows(rows, (0, True))] == ascending[::-1]
+    assert sorted_rows(rows) == list(range(len(rows)))
+    # Stable both ways: "1,0" = "1" and "x" = "X" keep their data order.
+    ties = [[cell] for cell in ("x", "1,0", "X", "1")]
+    assert sorted_rows(ties, (0, False)) == [1, 3, 0, 2] and sorted_rows(ties, (0, True)) == [0, 2, 1, 3]
+    # Cota [m]: by value (127,6 between 124 and 132), then "-".
+    cotas = [row[6] for row in (rtu_rows()[i] for i in sorted_rows(rtu_rows(), (6, False)))]
+    values = [float(c.replace(",", ".")) for c in cotas if c != "-"]
+    assert values == sorted(values) and 127.6 in values and cotas[len(values) :] == ["-"] * (len(cotas) - len(values))
+    assert sort_key(" 127,6 ") < sort_key("-") < sort_key("a") == sort_key("A")
 
 
-def write(path: Path, text: str) -> Path:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
-    return path
-
-
-def test_external_csv_replaces_the_built_in_table(tmp_path: Path) -> None:
-    first, second = tmp_path / "app" / "data", tmp_path / "cwd" / "data"
-    header = "utr,som,logic,link,localizacao,unidade,cota,eixo\n"
-    # Excel style: BOM, quoted decimal comma, spaces around fields, blank line at the end.
-    write(second / "rtu_rows.csv", "﻿" + header + 'UTR9, X1 ,1,2,Casa de Forca,U01,"127,6",C-D\n\n')
-    assert load_rows("rtu_rows.csv", [first, second], RTU_DATA) == [
-        ["UTR9", "X1", "1", "2", "Casa de Forca", "U01", "127,6", "C-D"]
-    ]
-    # The first folder that has the file wins.
-    write(first / "rtu_rows.csv", header + "UTR1,A,1,1,GIS,U02,124,A-B\n")
-    assert load_rows("rtu_rows.csv", [first, second], RTU_DATA)[0][0] == "UTR1"
-    # No file at all: built-in table.
-    assert load_rows("rtu_rows.csv", [tmp_path / "none"], RTU_DATA) is RTU_DATA
-
-
-@pytest.mark.parametrize(
-    ("text", "error"),
-    [
-        ("utr,som\nUTR1,A\n", "Cabecalho CSV invalido"),
-        ("", "Cabecalho CSV invalido"),
-        ("utr,som,logic,link,localizacao,unidade,cota,eixo\n", "CSV sem dados"),
-        ("utr,som,logic,link,localizacao,unidade,cota,eixo\nUTR1,A,1,1,GIS,U02,124,A-B\nUTR2,A\n", "Linha CSV invalida: 3"),
-    ],
-)
-def test_invalid_external_csv_falls_back_and_says_why(tmp_path: Path, capsys, text: str, error: str) -> None:
-    path = write(tmp_path / "rtu_rows.csv", text)
-    with pytest.raises(ValueError, match=error):
-        read_csv_rows(path, CSV_HEADERS["rtu_rows.csv"])
-    # An invalid first file is not skipped for a later one: the built-in table is used.
-    write(tmp_path / "later" / "rtu_rows.csv", "utr,som,logic,link,localizacao,unidade,cota,eixo\nX,A,1,1,G,U,1,A\n")
-    assert load_rows("rtu_rows.csv", [tmp_path, tmp_path / "later"], RTU_DATA) is RTU_DATA
-    assert error in capsys.readouterr().err
-
-
-def test_external_cable_csv_with_a_broken_group_range_is_refused(tmp_path: Path) -> None:
-    write(tmp_path / "cable_rows.csv", "cor,pb,par,fio,anilha,corAnilha\n-,-,dezessete,51-59,I,Laranja\n")
-    assert load_rows("cable_rows.csv", [tmp_path], CABLE_COLOR_DATA, check_cable_rows) is CABLE_COLOR_DATA
-    write(tmp_path / "cable_rows.csv", "cor,pb,par,fio,anilha,corAnilha\n-,-,17-20,51-59,I,Laranja\n")
-    assert load_rows("cable_rows.csv", [tmp_path], CABLE_COLOR_DATA, check_cable_rows) == [
-        ["-", "-", "17-20", "51-59", "I", "Laranja"]
+def test_open_cable_groups_stay_together_when_sorted() -> None:
+    cables = cable_rows()
+    groups = (("51-59", 51), ("91-99", 91), ("01-09", 1))
+    open_groups = {i for i, row in enumerate(cables) if row[3] in dict(groups)}
+    for column in (0, 2, 3, 5):
+        for descending in (False, True):
+            shown = cable_shown(cables, (column, descending), open_groups)
+            wires = [row[3] for _group, row in shown]
+            assert len(shown) == 42 + 27
+            for group, first in groups:
+                start = wires.index(group)
+                assert wires[start + 1 : start + 10] == [f"{n:02d}" for n in range(first, first + 9)], (column, descending)
+            # The other rows and the group rows keep the order of the column; the conductors follow their group.
+            tops = [row for group, row in shown if group is not None or row[5] not in CABLE_GROUP_RINGS]
+            assert tops == [cables[i] for i in sorted_rows(cables, (column, descending))]
+    # Closed groups: the data rows, the group rows flagged with their index.
+    assert [group for group, _row in cable_shown(cables, None, set())] == [
+        i if row[5] in CABLE_GROUP_RINGS else None for i, row in enumerate(cables)
     ]
 
 
-# A group is always 4 pairs and 9 wires: other ranges expanded to rows outside what the file declares (audit 14).
-@pytest.mark.parametrize(
-    ("pairs", "wires"),
-    [("17-18", "51-59"), ("17-20", "51-52"), ("17-18", "51-52"), ("17", "51-59"), ("17-20", "51-59-60")],
-)
-def test_external_cable_csv_with_group_ranges_that_are_not_4_pairs_and_9_wires_is_refused(
-    tmp_path: Path, capsys, pairs: str, wires: str
-) -> None:
-    write(tmp_path / "cable_rows.csv", f"cor,pb,par,fio,anilha,corAnilha\n-,-,{pairs},{wires},I,Laranja\n")
-    assert load_rows("cable_rows.csv", [tmp_path], CABLE_COLOR_DATA, check_cable_rows) is CABLE_COLOR_DATA
-    assert "cable_rows.csv" in capsys.readouterr().err
+def test_search_ignores_case_and_accents_both_ways() -> None:
+    assert fold("Força Ação") == "forca acao"
+    rows = [["UTR501", "Casa de Força"], ["UTR520", "GIS"], ["SEMD1", "Usina Itaipú"]]
+    assert matching_rows(rows, "forca") == [0] and matching_rows(rows, " FORÇA ") == [0]
+    assert matching_rows(rows, "itaipu") == [2] and matching_rows(rows, "utr5") == [0, 1]
+    assert matching_rows(rows, "") == [0, 1, 2] and matching_rows(rows, "forte") == []
+
+
+def test_cell_kind_gives_the_column_alignment():
+    # Same vectors as the Rust app (data.rs cell_kind), plus the cells of this app's tables.
+    kinds = {
+        EMPTY_CELL: ("", "-", "--", " "),
+        NUMBER_CELL: ("0", "-25", "37.4981", "-0.00152593", "1.23457e+06", "1e-05", "+5"),
+        CODE_CELL: ("0-2047", "10000-11023", "10.000-11.023", "0x4ccc", "172.31.93.14", "10.0.0.1"),
+        TEXT_CELL: ("UTR501", "A001R001", "C-D", "IEC 60870-5-101", "25%", "PNTNO = 2·d", "inf", "127,6", ".-."),
+    }
+    for kind, cells in kinds.items():
+        for cell in cells:
+            assert cell_kind(cell) == kind, cell
+    # A column of ranges with one "-" (pseudo point) stays a centered code column.
+    assert max(cell_kind("-"), cell_kind("0-2047")) == CODE_CELL

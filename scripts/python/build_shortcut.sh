@@ -99,7 +99,7 @@ export UV_PYTHON="$PYTHON_BUILD_VERSION" UV_PYTHON_PREFERENCE=only-managed \
 echo "Tool: uv $uv_found at $uv_bin"
 
 # Clean intermediates. dist/<os>/<arch> is replaced only after tests and packaging pass
-# (publish_dist), which also keeps the optional nuitka/ products.
+# (publish_dist).
 rm -rf "$root_dir/build" "$root_dir"/build.stage.* "$root_dir/dist/.stage" \
     "$root_dir/.pytest_cache" "$root_dir/.ruff_cache" "$root_dir/__pycache__" "$root_dir/tests/__pycache__"
 

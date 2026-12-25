@@ -132,7 +132,7 @@ if (Test-Path (Join-Path $RootDir ".git")) {
 }
 
 # Clean intermediates. dist\w11\<arch> is replaced only after tests and packaging pass
-# (Publish-Dist in build_python_w11.ps1), which also keeps the optional nuitka\ products.
+# (Publish-Dist in build_python_w11.ps1).
 $Stale = @(Get-ChildItem -Path $RootDir -Directory -Filter "build.stage.*")
 $Stale += @("build", "dist\.stage", ".pytest_cache", ".ruff_cache", "__pycache__", "tests\__pycache__" | ForEach-Object { Join-Path $RootDir $_ } | Where-Object { Test-Path $_ } | Get-Item -Force)
 foreach ($Item in $Stale) {

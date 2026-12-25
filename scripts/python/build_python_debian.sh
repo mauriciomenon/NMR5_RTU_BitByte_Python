@@ -33,7 +33,7 @@ stage_linux_root "$package_root" "$binary_dist_dir/$app_slug"
 write_deb_copyright "$package_root"
 # nmr5-rtu-pyqt: package name before the rename; it shipped /opt/nmr5_rtu and /usr/local/bin/nmr5_rtu.
 write_deb_control "$package_root/DEBIAN/control" "$app_slug" "$version" "$arch" \
-    "$app_display_name: BITBYT/PNTNO conversion, analog Raw Counts BIAS/SCALE, RTU and cable tables (SCADA NMR5)" \
+    "$app_function" \
     "nmr5-rtu-pyqt"
 
 zip_from_dir "$stage_dist_dir/$app_slug-$version-debian-$arch.zip" "$stage_dist_dir" "$app_slug" "${app_slug}_runtime"

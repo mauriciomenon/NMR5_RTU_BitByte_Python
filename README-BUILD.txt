@@ -1,7 +1,7 @@
 NMR5 RTU BitByte (Python) - BUILD, PRODUTOS E LIMPEZA
 =====================================================
 Guia pratico de build. O README.md descreve o app; este arquivo diz onde clicar e onde fica cada coisa.
-Versao: pyproject.toml (fonte unica). Empacotamento: PyInstaller (Nuitka e opcional).
+Versao: pyproject.toml (fonte unica). Empacotamento: PyInstaller.
 Nomes: todo produto comeca com nmr5-rtu-bitbyte-python (funcao + linguagem); na tela o app se chama
 "NMR5 RTU BitByte (Python)". As versoes Java e C++ usam -java e -cpp e podem ficar instaladas junto.
 
@@ -48,7 +48,7 @@ Requisitos:
 ------------------------
   Windows:  .\clean.ps1          apaga build\, build.stage.*\, dist\.stage\, __pycache__\, .pytest_cache\,
                                  .ruff_cache\
-            .\clean.ps1 -Dist    idem e tambem dist\ (todos os produtos, inclusive nuitka\)
+            .\clean.ps1 -Dist    idem e tambem dist\ (todos os produtos)
   Linux/mac: ./clean.sh          idem
              ./clean.sh --dist   idem e tambem dist/
   .venv\ e .tools\ nunca sao apagados; apague a mao para recomecar do zero.
@@ -89,9 +89,6 @@ Debian - dist/debian/<arch>/
 
 macOS - dist/macos/<arch>/   NMR5 RTU BitByte (Python).app, .zip e .dmg (sem assinatura Developer ID).
 Arch  - dist/arch/<arch>/    .run, .zip e .tar.zst (mesma arvore /opt, /usr/bin e menu do .deb).
-Nuitka (opcional, scripts/python/build_python_nuitka_*): dist/<os>/<arch>/nuitka/ (preservado pelo build da secao 2);
-  nomes nmr5-rtu-bitbyte-python-nuitka*.
-
 
 5. PASTAS DE TRABALHO (podem ser apagadas; o build recria)
 ----------------------------------------------------------
@@ -121,8 +118,7 @@ Debian / Arch / macOS:
    -> scripts/python/build_python_<os>.sh     PyInstaller (onedir), .run (tools/sfx/make_run.sh), zip,
                                               dpkg-deb (Debian), dmg (macOS)
   Funcoes comuns: scripts/python/lib/build_common.sh. Dependencias: pyproject.toml + uv.lock.
-  Versoes fixadas das ferramentas: tools/versions.env. Nao ha compilador C no build PyInstaller;
-  o Nuitka usa MSVC (Windows) ou gcc (Linux).
+  Versoes fixadas das ferramentas: tools/versions.env. Nao ha compilador C no build.
   tools/sfx/ e o launcher de arquivo unico, igual nos tres repos (Java, Python, C++). O launcher Windows
   ja vem compilado; so recompilar (tools\sfx\build_launcher.ps1, precisa do Visual Studio) se o
   sfx_launcher.cpp ou o icone mudar. Detalhes: tools/sfx/README.md.
@@ -134,7 +130,6 @@ Debian / Arch / macOS:
   qualquer pasta (cada script acha a raiz do repo sozinho):
   scripts/python/build_python_<os>.*, build_run_python_<os>.*   so o build (sem bootstrap, sem testes) /
                                                                 build e abrir
-  scripts/python/build_python_nuitka_*, build_run_python_nuitka_*   variante Nuitka opcional
   uv run python SCADA_NMR5_tool.py              roda o app direto do fonte (Sobre mostra "build dev")
 
   Numero e data do build: os scripts de build gravam build_info.json ({"build": N, "date": AAAA-MM-DD})

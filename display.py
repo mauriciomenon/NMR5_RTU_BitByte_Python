@@ -12,8 +12,8 @@ from pathlib import Path
 
 PLATFORMS = "xcb;wayland"
 WAYLAND_FIRST = "wayland;xcb"
-TITLE = "Modo de exibicao"
-FIRST_LINE = "X11 indisponivel; usando Wayland."
+TITLE = "Modo de exibição"
+FIRST_LINE = "X11 indisponível; usando Wayland."
 HELP_URL = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Python#linux-x11-e-wayland"
 # Shows the warning on any platform (as if DISPLAY were missing): screenshots and manual checks only.
 PREVIEW_VAR = "NMR5_DISPLAY_WARNING_PREVIEW"
@@ -39,8 +39,9 @@ X11_LIBRARIES = {
     "libxcb-xfixes.so.0": ("libxcb-xfixes0", "libxcb", "libxcb", "libxcb-xfixes0"),
     "libxcb-xkb.so.1": ("libxcb-xkb1", "libxcb", "libxcb", "libxcb-xkb1"),
 }
-# Same family order as the tuples above: installer and the X server of a Wayland desktop (XWayland).
-FAMILIES = ("debian", "fedora", "arch", "opensuse")
+# Same family order as the tuples above: the os-release IDs of each family (an "opensuse-leap" ID counts as
+# "opensuse"), its installer and the X server of a Wayland desktop (XWayland).
+FAMILY_IDS = (("debian", "ubuntu"), ("fedora", "rhel", "centos"), ("arch",), ("opensuse", "suse", "sles"))
 INSTALLERS = ("sudo apt install", "sudo dnf install", "sudo pacman -S", "sudo zypper install")
 XWAYLAND = ("xwayland", "xorg-x11-server-Xwayland", "xorg-xwayland", "xwayland")
 
@@ -80,29 +81,22 @@ def os_field(os_release, key):
 
 
 def family(os_release):
-    """Index in FAMILIES from ID, then ID_LIKE; None for any other distro."""
+    """Index in FAMILY_IDS from ID, then ID_LIKE; None for any other distro."""
     ids = " ".join(filter(None, (os_field(os_release, "ID"), os_field(os_release, "ID_LIKE")))).split()
     for item in ids:
-        if item in ("debian", "ubuntu"):
-            return 0
-        if item in ("fedora", "rhel", "centos"):
-            return 1
-        if item == "arch":
-            return 2
-        if item.startswith("opensuse") or item in ("suse", "sles"):
-            return 3
+        for index, names in enumerate(FAMILY_IDS):
+            if item.split("-")[0] in names:
+                return index
     return None
 
 
 def decide(env, os_release, missing, x_server):
     """(environment, /etc/os-release text, X11 libraries that do not load, X server answered) -> Choice."""
-    if "QT_QPA_PLATFORM" in env:
-        return Choice(None)
     display, wayland = env.get("DISPLAY", ""), env.get("WAYLAND_DISPLAY", "")
     if not display:
-        cause = "Servidor X nao definido (DISPLAY)"
+        cause = "Servidor X não definido (DISPLAY)"
     elif missing:
-        cause = f"{', '.join(missing)} nao instalada" + ("s" if len(missing) > 1 else "")
+        cause = f"{', '.join(missing)} não instalada" + ("s" if len(missing) > 1 else "")
     else:
         cause = f"Servidor X sem resposta (DISPLAY={display})"
     index = family(os_release)
@@ -117,7 +111,7 @@ def decide(env, os_release, missing, x_server):
     if display and not missing and x_server:
         return Choice("xcb", warning)
     if not wayland:
-        return Choice("", error=f"Sem X11 e sem Wayland. {cause}; WAYLAND_DISPLAY nao definido. Ajuda: {HELP_URL}")
+        return Choice("", error=f"Sem X11 e sem Wayland. {cause}; WAYLAND_DISPLAY não definido. Ajuda: {HELP_URL}")
     return Choice("wayland", warning)
 
 
@@ -156,6 +150,9 @@ def read_os_release():
 def choose():
     """Decision for this Linux machine; sets QT_QPA_PLATFORM when the user did not."""
     env = dict(os.environ)
+    # The user's choice is kept without probing X (a dead remote DISPLAY could block the start).
+    if "QT_QPA_PLATFORM" in env:
+        return Choice(None)
     missing = missing_x11_libraries() if env.get("DISPLAY") else []
     answers = bool(env.get("DISPLAY")) and not missing and x_server_answers()
     choice = decide(env, read_os_release(), missing, answers)
