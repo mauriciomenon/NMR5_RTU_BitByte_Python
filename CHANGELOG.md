@@ -2,6 +2,26 @@
 
 Formato: secoes por versao, mais recente primeiro. Versao: `pyproject.toml` (fonte unica).
 
+## 2.0.1 - 2026-12-25
+
+Correcoes de calculo da calculadora de Pontos Analogicos, as mesmas nas cinco versoes (Java, Python, C++, Rust e Web).
+
+### Corrigido
+- INT16 saia 1 a menos em alguns valores (0-20 mA, maximo 0,94, ENG 0,94: 32766 em vez de 32767).
+- O app recusava numero que ele mesmo escrevia com expoente (`8e-05`, `1e+06`, `-1.38778e-17`): os campos saem com 10
+  algarismos, sem expoente, e a sobra de arredondamento vira 0.
+- "Dentro da escala" aparecia com BIAS ou SCALE invalido na tela: o erro fica, sem tabela nem grafico, ate a escala valer.
+- Editar o BIAS mudava o Valor de ENG maximo digitado (123456,7 virava 123457).
+- Valor invalido (ENG `abc`) deixava o ponto anterior no grafico e na legenda.
+- INT16 6553 em 4-20 mA (a contagem de ENG no minimo) dizia "Fora da escala".
+- A copia da tabela trazia `1.23457e+06`: a tabela e o grafico nao usam mais expoente.
+- A celula selecionada na tabela da calculadora apontava para outro ponto quando a linha `Atual` entrava ou saia.
+- Cabos: Enter depois de ordenar abria outro grupo.
+- Linux e FreeBSD: os rotulos `Valor de ENG minimo` e `maximo` saiam cortados com fontes mais largas.
+
+### Alterado
+- Valores aceitos de -1000000000 a 1000000000; fora disso, "Valor de ENG maximo fora de -1000000000 a 1000000000."
+
 ## 2.0.0 - 2026-12-25
 
 Interface nova, a mesma do app Rust 1.0.0.

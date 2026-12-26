@@ -225,7 +225,7 @@ def test_calculator_starts_as_the_rust_app_and_every_field_recalculates_the_othe
     assert (tab.status.text(), tab.status.objectName()) == ("Dentro da escala", "statusOk")
 
     type_in(tab.fields["int16"], "16383")
-    assert [tab.fields[name].text() for name in ("eng", "ma", "hex16")] == ["37.4981", "9.99969", "0x3fff"]
+    assert [tab.fields[name].text() for name in ("eng", "ma", "hex16")] == ["37.49809259", "9.999694815", "0x3fff"]
     type_in(tab.fields["eng"], "150")
     assert (tab.status.text(), tab.status.objectName()) == ("Fora da escala (4-20 mA Unipolar)", "statusBad")
     # What was typed stays, with the reason on the status line (no dialog in the middle of a number).
@@ -238,7 +238,7 @@ def test_calculator_starts_as_the_rust_app_and_every_field_recalculates_the_othe
     assert [tab.fields[name].text() for name in ("min", "max")] == ["0", "10"]
 
     tab.polarity_buttons[True].click()
-    assert tab.transducer_buttons["0-20 mA"].isChecked() and tab.calc.scaling().lo == -20.0
+    assert tab.transducer_buttons["0-20 mA"].isChecked() and tab.calc.scaling.lo == -20.0
     tab.transducer_buttons["4-20 mA"].click()
     assert tab.polarity_buttons[False].isChecked() and not tab.calc.bipolar
 
@@ -262,10 +262,33 @@ def test_calculator_table_marks_the_current_row_in_bold(window):
     assert table.item(0, 0).textAlignment() & left
 
 
+def test_calculator_table_loses_the_selection_when_its_rows_change(window):
+    tab = window.analog_tab
+    type_in(tab.fields["int16"], "19660")
+    tab.table.setCurrentCell(3, 1)
+    assert table_copy.value_text(tab.table) == "75"
+    # The same rows again keep it; "Atual" between two points moves the rows below.
+    tab.sync()
+    assert table_copy.value_text(tab.table) == "75"
+    type_in(tab.fields["int16"], "16383")
+    assert table_copy.value_text(tab.table) == ""
+
+
+def test_calculator_fields_grow_with_a_wider_label(window):
+    tab = window.analog_tab
+    for label in tab.labels:
+        assert label.sizeHint().width() <= tab.fields['min'].width(), label.text()
+    tab.labels[1].setText("Valor de ENG máximo em uma fonte larga")
+    tab.fit_fields()
+    assert {field.width() for field in tab.fields.values()} == {tab.labels[1].sizeHint().width()}
+
+
 def test_chart_follows_the_calculator_and_the_red_point_can_be_dragged(window, qapp):
     tab = window.analog_tab
     calc = tab.calc
     assert chart.caption(calc) == "BIAS: -25   SCALE: 100   (6553, 0)"
+    type_in(tab.fields["int16"], "16383")
+    assert chart.caption(calc) == "BIAS: -25   SCALE: 100   (16383, 37.4981)"
     type_in(tab.fields["int16"], "abc")
     assert chart.caption(calc) == "BIAS: -25   SCALE: 100"
     type_in(tab.fields["max"], "0")
@@ -304,7 +327,7 @@ def test_chart_follows_the_calculator_and_the_red_point_can_be_dragged(window, q
     assert not big.dragging
     big.mousePressEvent(mouse(QEvent.Type.MouseButtonPress, g.x(16383) + 5, g.y(g.current[1]) - 5))
     big.mouseMoveEvent(mouse(QEvent.Type.MouseMove, g.x(26213), 50))
-    assert tab.fields["int16"].text() == "26213" and tab.fields["eng"].text() == "74.9977"
+    assert tab.fields["int16"].text() == "26213" and tab.fields["eng"].text() == "74.99771111"
     assert [row[0] for row in texts(tab.table)] == ["0%", "25%", "50%", "Atual (75%)", "100%"]
     # Past the end of the axis the point stops at the last count of the transducer.
     big.mouseMoveEvent(mouse(QEvent.Type.MouseMove, 5000, 50))
@@ -317,7 +340,7 @@ def test_chart_follows_the_calculator_and_the_red_point_can_be_dragged(window, q
     big.mouseMoveEvent(mouse(QEvent.Type.MouseMove, g.x(6553), 50))
     assert tab.fields["int16"].text() == "32767"
     type_in(tab.fields["int16"], "x")
-    assert [label.text() for label in chart_window.value if not label.isHidden()] == ["INT16 inválido."]
+    assert [label.text() for label in chart_window.value if not label.isHidden()] == ["INT16 fora de -32768 a 32767."]
     chart_window.close()
 
 
@@ -656,6 +679,13 @@ def test_cable_group_opens_and_closes_on_click_and_keys(window):
     assert cable_rows(table) == before
     press_key(table, Qt.Key.Key_Space)
     assert table.rowCount() == 51
+    # Sorting moves the rows: Enter with nothing chosen opens no group.
+    table.setCurrentCell(group_row, 0)
+    table.horizontalHeader().setSortIndicator(0, Qt.SortOrder.DescendingOrder)
+    sorted_rows = cable_rows(table)
+    press_key(table, Qt.Key.Key_Return)
+    assert cable_rows(table) == sorted_rows
+    table.horizontalHeader().setSortIndicator(-1, Qt.SortOrder.AscendingOrder)
     # The copied value never carries the open/close mark.
     table.setCurrentCell(group_row, 2)
     assert table_copy.value_text(table) == "33-36"

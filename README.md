@@ -64,7 +64,8 @@ conteudo para em 1240 px de largura e fica centralizado.
 4. Cada campo editado recalcula o resto enquanto se digita, sem apagar o que foi digitado e sem janelas de
    erro. A linha abaixo dos campos mostra "Dentro da escala", "Fora da escala (4-20 mA Unipolar)" ou o motivo de
    um numero invalido ("Valor de ENG invalido.", "Corrente (mA) invalida.", "INT16 fora de -32768 a 32767.",
-   "HEX16 fora de 0x0000 a 0xffff.", "Minimo igual ao maximo.", "BIAS igual a SCALE."). Aceita virgula ou ponto
+   "HEX16 fora de 0x0000 a 0xffff.", "Minimo igual ao maximo.", "BIAS igual a SCALE.", "Valor de ENG maximo fora de
+   -1000000000 a 1000000000."). Com a escala invalida nao ha tabela nem grafico. Aceita virgula ou ponto
    decimal.
 5. Grafico pequeno, ao lado dos campos: a reta do SCADA com os 5 pontos da tabela e o valor calculado, sempre
    atualizado. Embaixo dele, "BIAS: -25   SCALE: 100   (16383, 37.4981)" (INT16 e Valor de ENG calculados).
@@ -77,7 +78,8 @@ conteudo para em 1240 px de largura e fica centralizado.
 
 INT16 = parte inteira de (corrente / 20) x 32767 (sem arredondar, igual as versoes Java e C++); em Bipolar o lado
 negativo usa x 32768 arredondado para zero, como a planilha original. Fora da escala: corrente fora da faixa do
-transdutor ou INT16 fora da faixa (negativo em Unipolar; fora de 16 bits o HEX16 mostra `--`).
+transdutor, ou INT16 digitado fora das contagens da faixa (6553 a 32767 em 4-20 mA, 0 a 32767 em 0-20 mA). Fora de 16
+bits o HEX16 mostra `--`.
 
 BIAS e SCALE sao os valores do SCADA NMR5 (tabela RANGER_SOANLG): `eng = BIAS + (SCALE - BIAS) x INT16 / 32767`.
 BIAS e o valor de engenharia em INT16 = 0 e SCALE o valor em INT16 = 32767 (fundo de escala, nao a inclinacao).
@@ -148,7 +150,7 @@ PNTNO 0-2046 par e lido como 2WAY sem timestamp.
   alto da janela do guia, abre o mesmo guia no navegador padrao.
 - `Ajuda > Sobre`: como no app Rust, nome, versao, commit e data do build ("dev" fora do build oficial), funcao,
   versoes de Python/PyQt6/Qt, autor, licenca e, em `Codigo`, os links clicaveis do GitHub e do GitLab. O titulo da
-  janela principal e curto (`NMR5 RTU BitByte 2.0.0 - Python`); as outras terminam em `- NMR5 RTU BitByte`
+  janela principal e curto (`NMR5 RTU BitByte 2.0.1 - Python`); as outras terminam em `- NMR5 RTU BitByte`
   (`Sobre - NMR5 RTU BitByte`). O nome do pacote e da pasta de instalacao continua `NMR5 RTU BitByte (Python)`.
 
 ### Tabelas
@@ -179,7 +181,7 @@ O `.deb` ja instala as bibliotecas; o `.zip` e o `.run` usam as do sistema. O av
 | O que | Onde | Data | Resultado |
 | --- | --- | --- | --- |
 | `.exe` unico 2.0.0 | Windows 11 Pro 10.0.26300 amd64 | 2026-11-26 | Build oficial bf11804 com os 100 testes passando. Capturas nativas por PrintWindow (cliente 1060 x 760) nos 7 temas com `Editar`, `Configurações > Tema` e o clique direito abertos, e de `Sobre`, aviso "Modo de exibição", `Gráfico da escala`, `Guia NMR5` e `Cabos`. Uma copia do app sem `Qt6Core.dll` grava o `ImportError` no log de erro |
-| Testes automatizados 2.0.0 | Windows 11 | 2026-12-25 | 102 testes `pytest`: conversor com os vetores 6.2/6.3 e a ida e volta dos 3072 enderecos, gramatica dos campos, BIAS/SCALE contra o SCADA NMR5 e a planilha original, tabela da calculadora, CSV de canais contra o extrato do banco (`RANGER_SORTU` + `RANGER_SOPCP`), Logic e Link contra `RANGER_SORTU`, cabos contra o documento 6006-DC-7199-E, busca, copia, temas e contraste, log de erro, interface offscreen |
+| Testes automatizados 2.0.1 | Windows 11 | 2026-12-25 | 108 testes `pytest`: conversor com os vetores 6.2/6.3 e a ida e volta dos 3072 enderecos, gramatica dos campos, BIAS/SCALE contra o SCADA NMR5 e a planilha original, tabela da calculadora, CSV de canais contra o extrato do banco (`RANGER_SORTU` + `RANGER_SOPCP`), Logic e Link contra `RANGER_SORTU`, cabos contra o documento 6006-DC-7199-E, busca, copia, temas e contraste, log de erro, interface offscreen |
 | `.exe` unico 1.6.0 | Windows 11 Pro 10.0.26300 amd64 | 2026-11-18 | Build 9f612a9 acionado por UI Automation, capturas por PrintWindow: BITBYT 36086 -> PNTNO 5798 com o novo tooltip do `?`; PNTNO 2 -> BITBYT 10001 com "Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."; 4-20 mA, 0..100, valor 50 -> BIAS -25, SCALE 100, INT16 19660, 0x4ccc; `Grafico` com ENG no eixo; `Ajuda > Guia NMR5`; janela maximizada (Gruvbox) e padrao (Claro); tabelas com numeros a direita e faixas centralizadas |
 | `.deb`/`.run`/`.zip` 1.6.0 | Debian 13.7 amd64 (WSL2, WSLg) | 2026-11-18 | Build oficial 9f612a9 com os 442 testes passando. Abre em X11 sem aviso; `env -u DISPLAY` cai no Wayland com o aviso "Modo de exibicao" no terminal; dialogo do aviso conferido sobre X11 com `NMR5_DISPLAY_WARNING_PREVIEW=1`; sem `DISPLAY` e sem `WAYLAND_DISPLAY` sai com codigo 2. Janela do modo Wayland nao conferida na tela |
 | `.exe` unico 1.5.0 | Windows 11 Pro 10.0.26300 amd64 | 2026-11-17 | Campo e botoes acionados por UI Automation, capturas por PrintWindow nos temas Claro e Gruvbox: BITBYT 36086 -> PNTNO 5798 (rotulo "PNTNO do BITBYT 36086") e o `?` com as excecoes; app do zip (build 596e8d1) aberto por UI Automation: janela padrao e maximizada, `Ajuda > Guia NMR5` nao modal com a janela principal usavel, processo DPI per-monitor, captura tambem com QT_SCALE_FACTOR=1.5 |
@@ -319,7 +321,7 @@ tabelas, copiar, busca); `tests/test_theme.py` confere as paletas e o contraste 
 
 ## Versao
 
-Versao atual do pacote: `2.0.0`
+Versao atual do pacote: `2.0.1`
 
 A versao fica definida somente em `pyproject.toml`. `APP_VERSION` em
 `app_info.py` e a linha acima devem repetir o mesmo valor;

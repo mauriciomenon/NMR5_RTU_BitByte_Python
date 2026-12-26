@@ -13,7 +13,7 @@ from pathlib import Path
 APP_NAME = "NMR5 RTU"
 APP_TITLE = "NMR5 RTU BitByte (Python)"
 APP_SLUG = "nmr5-rtu-bitbyte-python"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.0.1"
 APP_AUTHOR = "Mauricio Menon"
 # SPDX GPL-2.0-or-later, as in pyproject.toml; full text in LICENSE (shipped in every product).
 APP_LICENSE = "GPL v2 ou posterior"

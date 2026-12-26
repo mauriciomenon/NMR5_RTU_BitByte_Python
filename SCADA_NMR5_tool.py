@@ -562,6 +562,9 @@ class DataTable(QTableWidget):
     def set_rows(self, rows, alignment="kind", bold_row=None):
         """Show `rows`. `alignment` of every column, from all the rows: "kind" (REGRA_VISUAL), "center" or "label"
         (first column left, values centered). `bold_row`: index of a row shown in bold."""
+        if rows != self.rows:
+            # A selected row index would point to another point of the calculator ("Atual" came, went or moved).
+            self.clearSelection()
         self.rows, self.bold_row = rows, bold_row
         for column in range(self.columnCount()):
             kind = max((cell_kind(str(row[column])) for row in rows), default=EMPTY_CELL)
@@ -610,7 +613,8 @@ class DataTable(QTableWidget):
     def sort_by(self, column, order):
         # Rows move: a selected row index would now point elsewhere (Rust sort_by). No column: the data order.
         self.sort = (column, order == Qt.SortOrder.DescendingOrder) if column >= 0 else None
-        self.clearSelection()
+        # The current cell too: Enter would open the cable group that came to its place.
+        self.setCurrentCell(-1, -1)
         self.refill()
 
     def filter(self, text):
@@ -816,9 +820,8 @@ class AnalogTab(QWidget):
         top.addWidget(self.chart_button)
         layout.addLayout(top)
 
-        self.fields = {}
-        left = QWidget()
-        left.setFixedWidth(4 * FIELD_W + 3 * 12)
+        self.fields, self.labels = {}, []
+        left = self.left = QWidget()
         left_layout = QVBoxLayout(left)
         left_layout.setContentsMargins(0, 0, 0, 0)
         left_layout.setSpacing(8)
@@ -851,7 +854,20 @@ class AnalogTab(QWidget):
         block.addLayout(legend(ANALOG_NOTE, 2)[0])
         layout.addLayout(block)
         layout.addStretch(1)
+        self.fit_fields()
         self.sync()
+
+    def showEvent(self, a0):
+        # style.qss is applied when the window is shown: measure the labels with its font.
+        super().showEvent(a0)
+        self.fit_fields()
+
+    def fit_fields(self):
+        """The 8 fields equally wide: FIELD_W, or the longest label where the system font is wider (Linux)."""
+        width = max(FIELD_W, *(label.sizeHint().width() for label in self.labels))
+        for field in self.fields.values():
+            field.setFixedSize(width, FIELD_H)
+        self.left.setFixedWidth(4 * width + 3 * 12)
 
     def field_row(self, names):
         row = QHBoxLayout()
@@ -861,10 +877,10 @@ class AnalogTab(QWidget):
             label.setObjectName("fieldLabel")
             label.setFixedHeight(LINE_14)
             eng_tip(label, FIELD_LABELS[name])
+            self.labels.append(label)
             field = self.fields[name] = QLineEdit(self.calc.text[name])
             field.setAccessibleName(FIELD_LABELS[name])
             table_copy.install_field(field)
-            field.setFixedSize(FIELD_W, FIELD_H)
             # BIAS and SCALE are the result of the scale (what goes to the database): result box.
             if name in ("bias", "scale"):
                 field.setObjectName("resultField")

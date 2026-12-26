@@ -1,6 +1,6 @@
 [project]
 name = "nmr5-rtu-bitbyte-python"
-version = "2.0.0"
+version = "2.0.1"
 description = "NMR5 RTU BitByte (Python): BITBYTE/PNTNO conversion, analog BIAS/SCALE calculator and RTU/cable lookup for the SCADA NMR5 (PyQt6)."
 readme = "README.md"
 license = "GPL-2.0-or-later"

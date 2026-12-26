@@ -10,14 +10,14 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 import theme
 from analog import (
-    FIELD_LABELS,
     INVALID_SCALE,
     RAW_MAX,
     fmt4,
+    fmt_axis,
     fmt_num,
     hex16,
-    invalid,
     scada_value,
+    table,
 )
 from app_info import sub_window_title
 from ui import rule
@@ -54,20 +54,14 @@ def spaced(positions, gap):
 
 
 def caption(calc):
-    """Line under the small chart: "BIAS: b   SCALE: s   (INT16, Valor de ENG)", three spaces apart, in the number
-    format of the fields; without the point while its INT16 or value is invalid. None while the scale is invalid."""
-    try:
-        _low, _high, bias, scale = calc.range()
-    except ValueError:
+    """Line under the small chart: "BIAS: b   SCALE: s   (INT16, Valor de ENG)", three spaces apart: BIAS and SCALE in
+    the number format of the fields, the value in the one of the table; without the point while the value is invalid. None while the scale is invalid."""
+    if calc.scaling is None:
         return None
+    bias, scale = calc.scaling.bias_scale()
     text = f"BIAS: {fmt_num(bias)}   SCALE: {fmt_num(scale)}"
-    raw = calc.int16()
-    try:
-        # The pair is the calculator's own INT16 and Valor de ENG (0, not the -0.00152593 the SCADA reads).
-        eng = calc.number("eng")
-    except ValueError:
-        return text
-    return text if raw is None else f"{text}   ({raw}, {fmt_num(eng)})"
+    # The pair is the calculator's own INT16 and Valor de ENG (0, not the -0.00152593 the SCADA reads).
+    return text if calc.int16() is None else f"{text}   ({calc.int16()}, {fmt4(calc.point[0])})"
 
 
 @dataclass(frozen=True)
@@ -102,10 +96,9 @@ class Geometry:
 
 def geometry(calc, w, h):
     """Geometry of the calculator's chart, or None while the scale is invalid."""
-    rows = calc.table()
-    if rows is None:
+    scaling = calc.scaling
+    if scaling is None:
         return None
-    scaling = calc.scaling()
     bias, scale = scaling.bias_scale()
     low = scaling.raw_low
     raw = calc.int16()
@@ -113,7 +106,7 @@ def geometry(calc, w, h):
     # A negative INT16 while unipolar (out of scale) widens the axis, so the point stays inside the plot.
     xmin = low if raw is None else min(raw, low)
     line = tuple((x, scada_value(bias, scale, x)) for x in (xmin, RAW_MAX))
-    points = tuple((row.int16, row.scada, row.ma, row.eng) for row in rows if row.int16 is not None)
+    points = tuple((row.int16, row.scada, row.ma, row.eng) for row in table(scaling) if row.int16 is not None)
     ys = [p[1] for p in line] + [p[1] for p in points] + ([current[1]] if current else [])
     pad = max(abs(max(ys) - min(ys)), 1e-9) * 0.06
     return Geometry(w, h, xmin, RAW_MAX, min(ys) - pad, max(ys) + pad, low, line, points, current)
@@ -212,7 +205,7 @@ class ChartWidget(QWidget):
         # too close to another are left out.
         labeled = list(g.points)
         if all(point[0] != g.xmin for point in g.points):
-            ma = self.calc.scaling().ma_from_int16(g.xmin)
+            ma = self.calc.scaling.ma_from_int16(g.xmin)
             labeled.insert(0, (g.xmin, g.line[0][1], ma, g.line[0][1]))
         axis_px = 14 if self.full else 11
         row_gap = axis_px + 4
@@ -230,7 +223,7 @@ class ChartWidget(QWidget):
         center, right = Qt.AlignmentFlag.AlignHCenter, Qt.AlignmentFlag.AlignRight
         # "INT16" and "mA" end just left of the first tick label, so they never overlap a long first number.
         metrics = QFontMetricsF(font)
-        first = max(metrics.horizontalAdvance(str(labeled[0][0])), metrics.horizontalAdvance(fmt4(labeled[0][2])))
+        first = max(metrics.horizontalAdvance(str(labeled[0][0])), metrics.horizontalAdvance(fmt_axis(labeled[0][2])))
         names_right = max(LEFT - first / 2 - 12, 0)
         top = y1 + 6
         painter.drawText(QRectF(0, top, names_right, row_gap), right, "INT16")
@@ -241,10 +234,10 @@ class ChartWidget(QWidget):
                 painter.setPen(text)
                 painter.drawText(QRectF(g.x(raw) - 50, top, 100, row_gap), center, str(raw))
                 painter.setPen(muted)
-                painter.drawText(QRectF(g.x(raw) - 50, top + row_gap, 100, row_gap), center, fmt4(ma))
+                painter.drawText(QRectF(g.x(raw) - 50, top + row_gap, 100, row_gap), center, fmt_axis(ma))
             if keep_y[index]:
                 painter.setPen(text)
-                painter.drawText(QRectF(0, g.y(eng) - axis_px * 0.65, LEFT - 8, row_gap), right, fmt4(table_eng))
+                painter.drawText(QRectF(0, g.y(eng) - axis_px * 0.65, LEFT - 8, row_gap), right, fmt_axis(table_eng))
         line = None if self.full else caption(self.calc)
         if line:
             # Right under the mA row, bold, centered on the plot (not on the axis labels).
@@ -252,7 +245,11 @@ class ChartWidget(QWidget):
             font.setWeight(QFont.Weight.Bold)
             painter.setFont(font)
             painter.setPen(text)
-            painter.drawText(QRectF(LEFT, g.h - 20, x1 - LEFT, 18), center, line)
+            # A long one takes the whole width of the chart, cut with "..." only past it.
+            metrics = QFontMetricsF(font)
+            left, width = (LEFT, x1 - LEFT) if metrics.horizontalAdvance(line) <= x1 - LEFT else (0, g.w)
+            line = metrics.elidedText(line, Qt.TextElideMode.ElideRight, width)
+            painter.drawText(QRectF(left, g.h - 20, width, 18), center, line)
 
 
 def pair(label, value, color=None):
@@ -309,20 +306,19 @@ class ChartWindow(QWidget):
         calc = self.calc
         self.chart.update()
         gap = "&nbsp;" * 3
-        try:
-            low, high, bias, scale = calc.range()
-        except ValueError:
+        if calc.scaling is None:
             for label in self.summary + self.value:
                 label.setText("")
             return
+        bias, scale = calc.scaling.bias_scale()
         texts = (
             pair("Faixa:", calc.faixa()),
-            pair("mín:", fmt4(low)) + gap + pair("máx:", fmt4(high)),
+            pair("mín:", fmt4(calc.scaling.min)) + gap + pair("máx:", fmt4(calc.scaling.max)),
             pair("BIAS:", fmt4(bias)) + gap + pair("SCALE:", fmt4(scale)),
         )
         raw = calc.int16()
         if raw is None:
-            values = ("", invalid(FIELD_LABELS["int16"]), "")
+            values = ("", calc.status, "")
         else:
             red = theme.palette()["error"]
             values = (

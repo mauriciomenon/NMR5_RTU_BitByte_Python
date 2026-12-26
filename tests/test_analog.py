@@ -3,11 +3,14 @@
 import pytest
 
 from analog import (
+    FIELD_LABELS,
+    MAX_VALUE,
     RAW_MAX,
     Calc,
     Scaling,
     analog_rows,
     fmt4,
+    fmt_axis,
     hex16,
     range_from_bias_scale,
     table,
@@ -69,21 +72,57 @@ def test_a_range_without_width_is_refused():
 def test_non_numbers_are_refused_with_the_field_name():
     names = {"min": "Valor de ENG mínimo", "max": "Valor de ENG máximo", "eng": "Valor de ENG", "bias": "BIAS"}
     for field, name in names.items():
-        for bad in ("inf", "-inf", "nan", "1e999", "9" * 400, "abc", ""):
+        for bad in ("inf", "-inf", "nan", "1e999", "abc", ""):
             calc = Calc()
             calc.edit(field, bad)
             assert (calc.status, calc.text[field]) == (f"{name} inválido.", bad), (field, bad)
     assert calc_at("0", "10", "ma", "nan").status == "Corrente (mA) inválida."
-    assert calc_at("0", "0.00000000001", "eng", "1" + "0" * 308).status == "Resultado fora da faixa numérica."
-    # 16e305 mA is a float, its count (x 32767 / 20) is not: the same message, no exception.
-    assert calc_at("0", "1", "eng", "1" + "0" * 305).status == "Resultado fora da faixa numérica."
-    # ENG 1e17 of 0..100 is 2.6e19 counts, past i64: the Rust message, and the INT16 field keeps its value.
-    calc = calc_at("0", "100", "eng", "0")
-    calc.edit("eng", "1" + "0" * 17)
+    # ENG 1e9 of 0..1e-11 is 2.6e24 counts, past i64: a message, and the INT16 field keeps its value.
+    calc = calc_at("0", "0.00000000001", "eng", "0")
+    calc.edit("eng", str(MAX_VALUE))
     assert (calc.status, calc.text["int16"]) == ("Resultado fora da faixa numérica.", "6553")
-    # Bipolar 0..8e306: BIAS and SCALE are finite, the count of the 75% row is not; that cell is empty, no exception.
-    rows = calc_at("0", "8" + "0" * 306, "eng", "0", "0-20 mA", True).table()
-    assert rows is not None and rows[3].int16 is None
+
+
+def test_numbers_past_the_limit_are_refused_with_the_limit():
+    limit = "fora de -1000000000 a 1000000000."
+    for field in ("min", "max", "eng", "ma"):
+        for text in ("1000000000,1", "-1000000001", "1" + "0" * 308, "9" * 400):
+            calc = Calc()
+            calc.edit(field, text)
+            assert (calc.status, calc.text[field]) == (f"{FIELD_LABELS[field]} {limit}", text), (field, text)
+    # BIAS and SCALE by the range they give, named by the end that passes the limit; no float at all by their own name.
+    for field, text, name in (("bias", "-2000000000", "min"), ("scale", "2000000000", "max"), ("bias", "9" * 400, "bias")):
+        calc = Calc()
+        calc.edit(field, text)
+        assert (calc.status, calc.table()) == (f"{FIELD_LABELS[name]} {limit}", None), (field, text)
+    # The limit itself is accepted; the BIAS it gives in 4-20 mA is past it and is still the app's own number.
+    calc = calc_at("-1000000000", "1000000000", "eng", "0")
+    assert (calc.text["bias"], calc.text["scale"], calc.status) == ("-1500000000", "1000000000", "")
+    calc.edit("scale", "1000000000")
+    assert (calc.text["min"], calc.text["max"], calc.status) == ("-1000000000", "1000000000", "")
+
+
+def test_int16_is_the_exact_count_of_the_value():
+    # Float noise lost one count: x * 20 / x is not always 20, and 9083 came as 9082.999999999998.
+    for high, eng, bipolar, raw in (("0.94", "0.94", False, 32767), ("42.28", "27.0", True, 9083), ("0.0350", "0.03", False, 28086)):
+        calc = calc_at("0", high, "eng", eng, "0-20 mA", bipolar)
+        assert (calc.text["int16"], calc.status) == (str(raw), ""), (high, eng)
+
+
+def test_the_app_accepts_every_number_it_writes():
+    # BIAS 0 came as -1.38778e-17 and 0.00008 as 8e-05, which the fields refuse.
+    calc = calc_at("0", "0.11", "scale", "0.2", "0-20 mA")
+    assert (calc.text["bias"], calc.text["max"], calc.status) == ("0", "0.2", "")
+    calc = calc_at("0", "0.00005", "bias", "0")
+    assert (calc.text["min"], calc.text["scale"], calc.table() is None) == ("0.00001", "0.00005", False)
+    calc = Calc()
+    calc.edit("bias", "-1,2499")
+    calc.edit("scale", "5")
+    assert (calc.text["min"], calc.text["max"], calc.table() is None) == ("0.00008", "5", False)
+    # Editing BIAS keeps the maximum typed, also with more digits than a field writes.
+    for high in ("123456.7", "1234567", "123456789.55"):
+        calc = calc_at("0", high, "bias", "-30000")
+        assert (calc.text["max"], calc.scaling and calc.scaling.max) == (high, float(high))
 
 
 def test_int16_and_hex16_out_of_range_are_refused():
@@ -101,6 +140,13 @@ def test_value_outside_int16_has_no_masked_hex():
         calc = calc_at("0", "10", field, text)
         assert not -32768 <= int(calc.text["int16"]) <= 32767, text
         assert (calc.text["hex16"], calc.status) == ("--", "Fora da escala (4-20 mA Unipolar)"), text
+
+
+def test_the_first_count_of_4_20_ma_is_inside_the_scale():
+    # 4 mA is 6553.4 counts and the RTU sends 6553, the count ENG 0 gives; one less is below 4 mA.
+    for field, text, status in (("int16", "6553", ""), ("hex16", "0x1999", ""), ("int16", "32767", ""),
+                                ("int16", "6552", "Fora da escala (4-20 mA Unipolar)")):  # fmt: skip
+        assert calc_at("0", "100", field, text).status == status, text
 
 
 def test_ends_of_the_range_are_inside_the_scale():
@@ -261,14 +307,19 @@ def test_fmt4_keeps_at_most_four_decimals():
     for value, text in (
         (-0.0015259255, "-0.0015"),
         (24.996948, "24.9969"),
-        (-2760.0842, "-2760.08"),
+        (-2760.0842, "-2760.0842"),
         (100.0, "100"),
-        (-0.00001, "-1e-05"),
+        (-0.00001, "-0.00001"),
         (0.123456, "0.1235"),
-        (-0.000049, "-4.9e-05"),
+        (-0.000049, "-0.000049"),
+        (1234567.0, "1234567"),
+        (0.000015259255, "0.0000152593"),
         (-0.0, "0"),
     ):
         assert fmt4(value) == text, value
+    # The chart axis has room for about 10 characters.
+    for value, text in ((-308641.9725, "-308642"), (1e9, "1000000000"), (12345.678, "12345.7"), (24.996948, "24.9969"), (-0.0000125, "-0.0000125")):
+        assert fmt_axis(value) == text, value
 
 
 def test_calc_starts_as_the_rust_app_and_any_field_recalculates_the_others():
@@ -280,7 +331,7 @@ def test_calc_starts_as_the_rust_app_and_any_field_recalculates_the_others():
     }  # fmt: skip
     assert calc.status == ""
     calc.edit("int16", "16383")
-    assert (calc.text["eng"], calc.text["ma"], calc.text["hex16"]) == ("37.4981", "9.99969", "0x3fff")
+    assert (calc.text["eng"], calc.text["ma"], calc.text["hex16"]) == ("37.49809259", "9.999694815", "0x3fff")
     calc.edit("hex16", "7fff")
     assert (calc.text["eng"], calc.text["int16"], calc.text["hex16"]) == ("100", "32767", "7fff")
     # BIAS and SCALE as read from the database give the range back, for the chosen transducer.
@@ -294,12 +345,12 @@ def test_calc_starts_as_the_rust_app_and_any_field_recalculates_the_others():
 def test_calc_bipolar_forces_0_20_and_4_20_forces_unipolar():
     calc = Calc()
     calc.set_bipolar(True)
-    assert (calc.transducer, calc.scaling().lo, calc.scaling().hi) == ("0-20 mA", -20.0, 20.0)
+    assert calc.scaling and (calc.transducer, calc.scaling.lo, calc.scaling.hi) == ("0-20 mA", -20.0, 20.0)
     calc.edit("min", "-100")
     assert (calc.text["bias"], calc.text["scale"]) == ("0", "100")
     assert [row.int16 for row in calc.table() or []] == [-32768, -16384, 0, 16383, 32767]
     calc.set_transducer("4-20 mA")
-    assert calc.bipolar is False and (calc.scaling().lo, calc.scaling().hi) == (4.0, 20.0)
+    assert calc.bipolar is False and calc.scaling and (calc.scaling.lo, calc.scaling.hi) == (4.0, 20.0)
 
 
 def test_calc_status_carries_the_short_approved_messages_and_keeps_what_was_typed():
@@ -319,20 +370,28 @@ def test_calc_status_carries_the_short_approved_messages_and_keeps_what_was_type
     calc.edit("max", "100")
     calc.edit("bias", "100")
     assert calc.status == "BIAS igual a SCALE."
-    assert calc.table() is not None and calc.int16() is None
+    # No value is computed while the range on screen is invalid, whatever is typed below it.
     calc.edit("eng", "50")
-    assert calc.status == "" and calc.int16() == 19660
+    assert (calc.status, calc.table(), calc.int16(), analog_rows(calc)) == ("BIAS igual a SCALE.", None, None, [])
+    calc.edit("bias", "x")
+    calc.edit("eng", "25")
+    assert (calc.status, calc.table()) == ("BIAS inválido.", None)
+    calc.edit("bias", "-25")
+    assert (calc.status, calc.int16()) == ("", 13106)
+    # An invalid value has no point: the chart does not keep the one before.
+    calc.edit("eng", "abc")
+    assert (calc.int16(), calc.text["int16"], len(analog_rows(calc))) == (None, "13106", 5)
 
 
-def test_a_range_near_the_float_limit_is_a_message_and_keeps_bias_and_scale():
-    # An infinite BIAS is never written in the field (Rust analog.rs range_changed), nor drawn in the table or chart.
+def test_a_range_past_the_limit_is_a_message_and_keeps_bias_and_scale():
+    # A refused range never reaches BIAS and SCALE, nor the table or the chart; the message stays while it is there.
     calc = Calc()
-    calc.edit("max", "17" + "0" * 307)  # 1.7e308: 20 mA x the span is past the float limit
-    assert (calc.status, calc.text["bias"], calc.text["scale"]) == ("Resultado fora da faixa numérica.", "-25", "100")
+    message = "Valor de ENG máximo fora de -1000000000 a 1000000000."
+    calc.edit("max", "17" + "0" * 307)
+    assert (calc.status, calc.text["bias"], calc.text["scale"]) == (message, "-25", "100")
     calc.edit("eng", "5")
-    assert (calc.status, calc.table()) == ("Resultado fora da faixa numérica.", None)
-    # Finite BIAS and SCALE, but the SCADA value of a row overflows: the cell showed "inf".
-    row = analog_rows(calc_at("0", "9" * 305, "eng", "0"))[2]
-    assert (row[3], row[5]) == ("19660", "--")
-
-
+    assert (calc.status, calc.table()) == (message, None)
+    # The largest range: every cell is a number written in full.
+    rows = analog_rows(calc_at("-1000000000", "1000000000", "eng", "0"))
+    assert [row[1] for row in rows] == ["-1000000000", "-500000000", "0", "500000000", "1000000000"]
+    assert not any("e" in cell or cell == "--" for row in rows for cell in row[1:])
