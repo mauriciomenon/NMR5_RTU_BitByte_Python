@@ -237,7 +237,10 @@ class ChartWidget(QWidget):
                 painter.drawText(QRectF(g.x(raw) - 50, top + row_gap, 100, row_gap), center, fmt_axis(ma))
             if keep_y[index]:
                 painter.setPen(text)
-                painter.drawText(QRectF(0, g.y(eng) - axis_px * 0.65, LEFT - 8, row_gap), right, fmt_axis(table_eng))
+                number = fmt_axis(table_eng)
+                # One wider than its room (-1000000000) takes the gap on the right: its sign is never cut.
+                room = max(LEFT - 8, metrics.horizontalAdvance(number))
+                painter.drawText(QRectF(0, g.y(eng) - axis_px * 0.65, room, row_gap), right, number)
         line = None if self.full else caption(self.calc)
         if line:
             # Right under the mA row, bold, centered on the plot (not on the axis labels).
