@@ -59,7 +59,8 @@ def add(a, b):
     """a + b, and 0 for the float residue of a sum that should cancel (-1.4e-17 for -0.2 + 0.2). Against `a`, never
     against the range: a small end of a large range (0.0001 to 1000000000) is a real value."""
     total = a + b
-    return 0.0 if abs(total) <= NEAR_ZERO * abs(a) else total
+    # "<", not "<=": an infinite sum (a BIAS of 309 digits) goes on to the limit message.
+    return 0.0 if abs(total) < NEAR_ZERO * abs(a) else total
 
 
 @dataclass(frozen=True)

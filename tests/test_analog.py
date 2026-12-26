@@ -91,7 +91,8 @@ def test_numbers_past_the_limit_are_refused_with_the_limit():
             calc.edit(field, text)
             assert (calc.status, calc.text[field]) == (f"{FIELD_LABELS[field]} {limit}", text), (field, text)
     # BIAS and SCALE by the range they give, named by the end that passes the limit; no float at all by their own name.
-    for field, text, name in (("bias", "-2000000000", "min"), ("scale", "2000000000", "max"), ("bias", "9" * 400, "bias")):
+    for field, text, name in (("bias", "-2000000000", "min"), ("scale", "2000000000", "max"), ("bias", "9" * 400, "bias"),
+                              ("bias", "1" + "0" * 308, "min"), ("bias", "-1" + "0" * 308, "min")):  # fmt: skip
         calc = Calc()
         calc.edit(field, text)
         assert (calc.status, calc.table()) == (f"{FIELD_LABELS[name]} {limit}", None), (field, text)
