@@ -55,9 +55,11 @@ def past_limit(field):
     return f"{field} fora de -{MAX_VALUE} a {MAX_VALUE}."
 
 
-def clean(value, span):
-    """`value` without the residue of a subtraction that should give 0 (-1.4e-17 in a range of 0.2)."""
-    return 0.0 if abs(value) <= NEAR_ZERO * abs(span) else value
+def add(a, b):
+    """a + b, and 0 for the float residue of a sum that should cancel (-1.4e-17 for -0.2 + 0.2). Against `a`, never
+    against the range: a small end of a large range (0.0001 to 1000000000) is a real value."""
+    total = a + b
+    return 0.0 if abs(total) <= NEAR_ZERO * abs(a) else total
 
 
 @dataclass(frozen=True)
@@ -87,20 +89,15 @@ class Scaling:
     def bias_scale(self):
         # Each form directly: max minus the slope left a residue where BIAS is min or 0. SCALE is max itself.
         if self.bipolar:
-            bias = (self.min + self.max) / 2
-        elif self.lo > 0:
-            bias = (5 * self.min - self.max) / 4
-        else:
-            bias = self.min
-        return clean(bias, self.max - self.min), self.max
+            return add(self.min, self.max) / 2, self.max
+        return (add(5 * self.min, -self.max) / 4 if self.lo > 0 else self.min), self.max
 
     def ma_from_eng(self, eng):
         # The fraction of the range first: exactly 1 at max (x * 20 / x is not always 20, and lost one count).
-        return clean((eng - self.min) / (self.max - self.min) * (self.hi - self.lo) + self.lo, self.hi - self.lo)
+        return add((eng - self.min) / (self.max - self.min) * (self.hi - self.lo), self.lo)
 
     def eng_from_ma(self, ma):
-        span = self.max - self.min
-        return clean((ma - self.lo) / (self.hi - self.lo) * span + self.min, span)
+        return add((ma - self.lo) / (self.hi - self.lo) * (self.max - self.min), self.min)
 
     def int16_from_ma(self, ma):
         """Spreadsheet: INT() on the positive side, ROUNDDOWN() on the negative side; not limited to 16 bits. None
@@ -146,8 +143,7 @@ def table(scaling):
     bias, scale = scaling.bias_scale()
     rows = []
     for k in range(5):
-        span = scaling.max - scaling.min
-        eng = scaling.max if k == 4 else clean(scaling.min + span * k / 4, span)
+        eng = scaling.max if k == 4 else add((scaling.max - scaling.min) * k / 4, scaling.min)
         ma = scaling.ma_from_eng(eng)
         raw = scaling.int16_from_ma(ma)
         int16 = raw if raw is not None and fits16(raw) else None
@@ -160,9 +156,9 @@ def range_from_bias_scale(transducer, bipolar, bias, scale):
     BIAS 100, SCALE 200 is 0-20 mA 100..200 or 4-20 mA 120..200)."""
     if bipolar:
         # BIAS is the value at 0 mA, the middle of -20..+20 mA.
-        return clean(2 * bias - scale, scale - bias), scale
+        return add(2 * bias, -scale), scale
     if transducer == MA_4_20:
-        return clean((4 * bias + scale) / 5, scale - bias), scale
+        return add(4 * bias, scale) / 5, scale
     return bias, scale
 
 
@@ -217,7 +213,7 @@ def parse_hex16_to_int(value):
 
 def scada_value(bias, scale, raw_int16):
     """What the NMR5 SCADA shows for a raw count (SDRM SOANLG: BIAS at 0 counts, SCALE at maximum counts)."""
-    return clean(bias + (scale - bias) * raw_int16 / RAW_MAX, scale - bias)
+    return add((scale - bias) * raw_int16 / RAW_MAX, bias)
 
 
 def fmt_num(value, digits=FIELD_DIGITS):

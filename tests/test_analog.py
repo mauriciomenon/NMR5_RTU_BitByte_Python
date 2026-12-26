@@ -119,6 +119,9 @@ def test_the_app_accepts_every_number_it_writes():
     calc.edit("bias", "-1,2499")
     calc.edit("scale", "5")
     assert (calc.text["min"], calc.text["max"], calc.table() is None) == ("0.00008", "5", False)
+    # The residue is of the sum, not of the range: the small end of a large range stays.
+    calc = calc_at("0.0001", "1000000000", "int16", "0", "0-20 mA")
+    assert (calc.text["bias"], calc.text["eng"], analog_rows(calc)[0][1]) == ("0.0001", "0.0001", "0.0001")
     # Editing BIAS keeps the maximum typed, also with more digits than a field writes.
     for high in ("123456.7", "1234567", "123456789.55"):
         calc = calc_at("0", high, "bias", "-30000")
